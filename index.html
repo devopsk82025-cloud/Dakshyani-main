@@ -9,11 +9,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="engineer-dashboard-theme.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/stub-app.css" />
+<link rel="stylesheet" href="stub-freelancer-overrides.css" />
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress"></div>
@@ -31,7 +32,7 @@
     </nav>
     <div class="header-actions">
       <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">☼</button>
-      <button class="btn btn-ghost" data-open-auth="login">Engineer / Partner / Company Login</button>
+      <button class="btn btn-ghost" data-open-auth="login">Freelancer / Partner / Company Login</button>
       <button class="btn btn-ghost" data-admin-entry="true">Admin Login</button>
       <button class="btn btn-primary" data-open-auth="signup">Get started <span>↗</span></button>
     </div>
@@ -131,7 +132,7 @@
   <!-- Engineer workspace -->
   <main class="dashboard hidden" id="engineerDashboard">
     <aside class="sidebar"><a class="brand side-brand" href="#" data-home><span class="brand-mark">DC</span><span>Deeksha <span class="brand-accent">Consultancy</span></span></a><div class="side-label">WORKSPACE</div><button class="side-link active" data-panel="overview">▦ <span>Overview</span></button><button class="side-link" data-panel="projects">⌕ <span>Find projects</span></button><button class="side-link" data-panel="applications">◷ <span>My applications</span></button><button class="side-link" data-panel="profile">◎ <span>My profile</span></button><div class="sidebar-bottom"><button class="side-link" data-home>↩ <span>Back to website</span></button><button class="side-link" data-logout>⇥ <span>Log out</span></button></div></aside>
-    <section class="dash-main"><div class="dash-top"><div><span class="eyebrow">ENGINEER WORKSPACE</span><h1 id="engineerGreeting">Good evening, Alex 👋</h1><p>Here’s what’s happening with your work.</p></div><div class="user-pill"><span class="user-avatar">A</span><span><b id="engineerName">Alex Morgan</b><small>Engineer</small></span></div></div>
+    <section class="dash-main"><div class="dash-top"><div><span class="eyebrow">FREELANCER WORKSPACE</span><h1 id="engineerGreeting">Good evening, Alex 👋</h1><p>Here’s what’s happening with your work.</p></div><div class="user-pill"><span class="user-avatar">A</span><span><b id="engineerName">Alex Morgan</b><small>Engineer</small></span></div></div>
       <div class="dash-panel" id="engineer-overview"><div class="welcome-banner"><div><span class="banner-tag">YOUR NEXT OPPORTUNITY</span><h2>Keep your momentum<br>moving forward.</h2><p>Explore projects that fit your skills and goals.</p><button class="btn btn-light" data-panel="projects">Explore projects ↗</button></div><div class="banner-orb">✳</div></div><div class="metric-grid"><div class="metric-card"><span>Profile completion</span><strong>80%</strong><div class="progress-track"><i style="width:80%"></i></div><small>Almost there — add your portfolio</small></div><div class="metric-card"><span>Applications sent</span><strong id="applicationCount">03</strong><small class="positive">Keep applying to relevant work</small></div><div class="metric-card"><span>Profile views</span><strong>24</strong><small>In the last 30 days</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Recommended projects</h3><p>Opportunities you may like</p></div><button class="text-link" data-panel="projects">View all ↗</button></div><div id="recommendedProjects" class="project-list"></div></div></div>
       <div class="dash-panel hidden" id="engineer-projects"><div class="panel-title"><div><h2>Find projects</h2><p>Explore opportunities and apply to the ones that fit.</p></div><input class="search-input" id="projectSearch" placeholder="Search projects..."></div><div id="allProjects" class="project-list"></div></div>
       <div class="dash-panel hidden" id="engineer-applications"><div class="panel-title"><div><h2>My applications</h2><p>Keep track of your project applications.</p></div></div><div id="myApplications" class="content-card"></div></div>
@@ -162,7 +163,7 @@
       <div class="auth-mode-switch"><button type="button" class="mini-btn active" id="loginMode">Log in</button><button type="button" class="mini-btn" id="signupMode">Create account</button></div>
       <form id="supabaseAuthForm" class="auth-form">
         <label id="nameField" class="hidden">Full name<input id="authName" autocomplete="name" placeholder="Your full name"></label>
-        <label>Account type<select id="authRole"><option value="freelancer">Engineer</option><option value="partner">Partner / Recruitment Agency</option><option value="factory">Company / Factory</option></select></label>
+        <label>Account type<select id="authRole"><option value="freelancer">Freelancer</option><option value="partner">Partner / Recruitment Agency</option><option value="factory">Company / Factory</option></select></label>
         <label>Email address<input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
         <label>Password<input id="authPassword" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required></label>
         <button class="btn btn-primary" id="authSubmit">Log in ↗</button><button type="button" class="modal-back-link" id="resetPassword">Forgot password?</button>
@@ -173,6 +174,7 @@
 <div class="toast" id="toast"></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
+  <script src="stub-freelancer.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
