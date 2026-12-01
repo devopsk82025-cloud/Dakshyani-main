@@ -1,0 +1,13 @@
+Engineer Dashboard JavaScript fix
+
+Updated script.js to guard the legacy #freelancerProfileForm submit listener.
+That form is not present on the current portal page, so the old unguarded
+addEventListener call caused a TypeError and stopped subsequent JavaScript.
+
+Deployment: replace your hosted script.js with this version (or upload the
+complete project folder contents). Then hard-refresh with Ctrl+Shift+R.
+
+Note: This fixes the confirmed null-element runtime error. It does not yet
+prove the separate project/task count issue is resolved. After deploying,
+check the Engineer Portal Console and confirm authenticated queries return
+9 projects and 5 tasks.
