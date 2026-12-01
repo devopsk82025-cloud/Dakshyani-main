@@ -102,6 +102,31 @@ $("#supabaseAuthForm").addEventListener("submit", async e=>{
 $("#resetPassword").addEventListener("click",async()=>{
   try {const email=$("#authEmail").value.trim();if(!email) throw new Error("Enter your email address first.");const {error}=await getSupabase().auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;toast("Password reset email sent if the account exists.");}catch(err){toast(err.message);}
 });
+async function forgotPassword(email) {
+  const { error } =
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`
+    });
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  alert("Password reset link sent to your email!");
+}
+async function resetPassword(newPassword) {
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword
+  });
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  alert("Password updated successfully!");
+}
 async function loadPortal(user, expectedRole=null){
   const sb=getSupabase();
   const {data:profile,error}=await sb.from("profiles").select("id,full_name,email,role,account_status").eq("id",user.id).single();
