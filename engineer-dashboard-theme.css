@@ -124,3 +124,66 @@ body.engineer-template-mode #portalDashboard .btn {border-radius:7px}
  body.engineer-template-mode #portalDashboard .freelancer-welcome {padding:22px 18px;min-height:150px}
  body.engineer-template-mode #portalDashboard .freelancer-welcome-mark {display:none}
 }
+
+/* Dakshyani black-and-white palette override.
+   Existing dashboard layout and behavior rules above are retained. */
+body.engineer-template-mode,
+body.engineer-template-mode.dark-ui {
+  --eng-bg: #000000;
+  --eng-surface: #000000;
+  --eng-surface-2: #000000;
+  --eng-ink: #FFFFFF;
+  --eng-text: #FFFFFF;
+  --eng-muted: #FFFFFF;
+  --eng-line: #FFFFFF;
+  --eng-accent: #FFFFFF;
+  --eng-accent-soft: #000000;
+  background: #000000 !important;
+  color: #FFFFFF !important;
+}
+body.engineer-template-mode #portalDashboard,
+body.engineer-template-mode #portalDashboard .sidebar,
+body.engineer-template-mode #portalDashboard .dash-main,
+body.engineer-template-mode #portalDashboard .content-card,
+body.engineer-template-mode #portalDashboard .metric-card,
+body.engineer-template-mode #portalDashboard .engineer-project-card,
+body.engineer-template-mode #portalDashboard .user-pill {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border-color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+body.engineer-template-mode #portalDashboard h1,
+body.engineer-template-mode #portalDashboard h2,
+body.engineer-template-mode #portalDashboard h3,
+body.engineer-template-mode #portalDashboard p,
+body.engineer-template-mode #portalDashboard span,
+body.engineer-template-mode #portalDashboard label,
+body.engineer-template-mode #portalDashboard small,
+body.engineer-template-mode #portalDashboard .side-link {
+  color: #FFFFFF !important;
+}
+body.engineer-template-mode #portalDashboard .side-link:hover,
+body.engineer-template-mode #portalDashboard .side-link.active {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+}
+body.engineer-template-mode #portalDashboard input,
+body.engineer-template-mode #portalDashboard textarea,
+body.engineer-template-mode #portalDashboard select {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+}
+body.engineer-template-mode #portalDashboard button {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 1px solid #FFFFFF !important;
+  box-shadow: none !important;
+}
+body.engineer-template-mode #portalDashboard .engineer-task-column,
+body.engineer-template-mode #portalDashboard .engineer-task-card {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+}
