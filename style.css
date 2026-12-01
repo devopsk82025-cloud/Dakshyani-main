@@ -228,3 +228,36 @@ body:not(.dark-ui) .engineer-progress-svg .analytics-project-label,body:not(.dar
 body:not(.dark-ui) .engineer-project-card{background:#fff;color:#25324a}body:not(.dark-ui) .engineer-project-description,body:not(.dark-ui) .engineer-project-card-foot{color:#64748b}body:not(.dark-ui) .engineer-progress-svg .analytics-project-label,body:not(.dark-ui) .engineer-progress-svg .analytics-value-label{fill:#25324a}
 @media(max-width:900px){.engineer-task-board{grid-template-columns:repeat(4,245px)}.engineer-project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.engineer-project-grid{grid-template-columns:1fr}.engineer-project-card{padding:14px}.engineer-task-toolbar .search-input{width:100%;min-width:0}.engineer-task-board{grid-template-columns:repeat(4,245px)}.engineer-progress-svg{min-width:620px}.engineer-project-toolbar{align-items:flex-start}}
+
+/* Agency Partner Portal */
+.partner-welcome{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 30px;border:1px solid #344675;border-radius:20px;background:linear-gradient(120deg,#111f49,#24265a 58%,#37306f);color:#fff;margin-bottom:18px;min-height:150px}
+.partner-welcome h2{font:700 clamp(22px,3vw,30px) "Space Grotesk",sans-serif;margin:8px 0;color:#fff}
+.partner-welcome p{max-width:620px;color:#c4cbed;font-size:12px;margin:0;line-height:1.65}
+.partner-kicker{font-size:9px;letter-spacing:2px;font-weight:800;color:#8ee6dd}
+.partner-welcome-mark{font-size:74px;line-height:1;color:#9b8cff;opacity:.75;padding:0 16px}
+.partner-metrics .metric-card{min-height:112px}
+.partner-overview-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:16px}
+.partner-profile-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px;color:var(--muted);font-size:12px}
+.partner-profile-intro p{margin:0;line-height:1.6}
+.partner-form{max-width:900px}
+.partner-consent{display:flex!important;grid-template-columns:18px 1fr!important;align-items:start;gap:10px!important;line-height:1.5}
+.partner-consent input{width:16px!important;height:16px;margin-top:2px}
+.partner-admin-note{display:block;margin-top:8px;color:#9ddfd7;font-size:10px}
+.partner-pipeline-summary{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px}
+.partner-admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:14px}
+.partner-admin-toolbar p{font-size:11px;color:var(--muted);margin:0}
+.partner-admin-card{align-items:center}
+.partner-admin-card small{display:block;color:var(--muted);font-size:10px;margin-top:7px}
+.partner-admin-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:190px}
+.partner-admin-actions select{max-width:180px;border:1px solid var(--line);border-radius:9px;padding:8px;background:#101a3a;color:inherit;font-size:10px}
+.partner-admin-note-input{display:block;width:min(520px,100%);margin-top:9px;border:1px solid var(--line);border-radius:9px;padding:9px;background:#0b1534;color:inherit;font:inherit;font-size:10px}
+.partner-admin-actions .mini-btn{white-space:nowrap}
+.status.status-submitted,.status.status-requested{background:#e9edff;color:#5b63b4}
+.status.status-under_review,.status.status-contacted,.status.status-processing,.status.status-meeting_scheduled{background:#fff2d8;color:#9b6b16}
+.status.status-shortlisted,.status.status-qualified,.status.status-approved{background:#e2f7ef;color:#218365}
+.status.status-placed,.status.status-hired,.status.status-converted,.status.status-paid{background:#d9f7eb;color:#147653}
+.status.status-rejected,.status.status-closed,.status.status-withdrawn{background:#ffe7e7;color:#b64d5a}
+body.dark-ui .partner-welcome{border-color:#344675}
+body.dark-ui .partner-admin-actions select,body.dark-ui .partner-admin-note-input{background:#0a1431;color:#fff;border-color:#34436f}
+body.dark-ui .partner-profile-intro,body.dark-ui .partner-admin-toolbar p{color:#a8b1d0}
+@media(max-width:760px){.partner-overview-grid{grid-template-columns:1fr}.partner-welcome{padding:22px;min-height:130px}.partner-welcome-mark{font-size:48px;padding:0}.partner-admin-toolbar,.partner-profile-intro{align-items:stretch;flex-direction:column}.partner-admin-actions{justify-content:flex-start;width:100%}}

@@ -15,13 +15,17 @@
 
 ## Dashboard features
 - Freelancer: completed and active project counts from applications, admin-assigned rank, editable hourly rate, profile, published projects and applications.
-- Partner / Agency: suggested published opportunities, referral and candidate counts, and commission records.
+- Partner / Agency: agency profile, published opportunities, company referrals, consent-attested candidate submissions, referral pipeline, performance metrics, fixed/percentage commissions and payout requests.
 - Company: publish jobs/projects, manage manpower requests, view suggested freelancer profiles, and mark applications In progress or Completed.
-- Admin: approve accounts, review jobs/referrals/manpower requests, and assign freelancer rank from 0 to 100.
+- Admin: approve accounts, manage agency partners, review candidate/company referral pipelines, configure fixed/percentage commission rules, create commission records and review payout requests, manage jobs/manpower requests, and assign freelancer rank from 0 to 100.
+
+## Agency Partner Portal upgrade
+
+See `PARTNER_PORTAL_DEPLOYMENT.md`. Run `supabase/partner_portal_upgrade.sql` once, then run `supabase/activate_partner_coolreddysravan.sql` after confirming that the email exists in Supabase Auth and `public.profiles`. The activation script sets the account role to `partner` and status to `approved`; it does not create a Supabase Auth user or change a password.
 
 ## Deployment sequence
 1. Back up the GitHub repository currently connected to Vercel.
-2. In Supabase SQL Editor, run `supabase/dashboard_upgrade.sql` once. The base schema and the earlier `profiles` permission fix should already be applied.
+2. Your existing Engineer Dashboard is already deployed and working; do not rerun its previous migrations. For the new agency features, run `supabase/partner_portal_upgrade.sql` once as described in `PARTNER_PORTAL_DEPLOYMENT.md`.
 3. Copy the contents of this `deeksha_work` folder into the root of the GitHub website repository. Keep the existing `supabase-config.js` values; do not replace them with placeholders.
 4. Commit and push to GitHub; wait for Vercel deployment.
 5. Visit `/admin-login.html` for Admin. Other roles use the homepage Login button and select the matching account type.
