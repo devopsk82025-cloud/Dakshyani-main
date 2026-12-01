@@ -1,13 +1,13 @@
-Engineer Dashboard JavaScript fix
+Engineer Dashboard Fix - Version 2
 
-Updated script.js to guard the legacy #freelancerProfileForm submit listener.
-That form is not present on the current portal page, so the old unguarded
-addEventListener call caused a TypeError and stopped subsequent JavaScript.
+Changes in script.js:
+1. Added the missing engineerProjectPercent(project, taskRows) function. The dashboard called this function while rendering project cards, but it was not defined. That ReferenceError interrupted loadEngineerWorkspaceData before the task board could render.
+2. Guarded the optional legacy #freelancerProfileForm listener so a missing form cannot throw a null addEventListener error.
 
-Deployment: replace your hosted script.js with this version (or upload the
-complete project folder contents). Then hard-refresh with Ctrl+Shift+R.
+Expected behavior:
+- The Engineer dashboard should render all assigned projects returned by Supabase.
+- The Engineer task board should render all assigned tasks returned by Supabase.
+- Project completion is calculated from tasks with status done/completed. Projects with no tasks show 0%, unless their project status is completed.
 
-Note: This fixes the confirmed null-element runtime error. It does not yet
-prove the separate project/task count issue is resolved. After deploying,
-check the Engineer Portal Console and confirm authenticated queries return
-9 projects and 5 tasks.
+Deployment:
+Replace the hosted script.js with this version, or deploy the complete folder. Hard-refresh with Ctrl+Shift+R. No Supabase schema or RLS changes are required for this fix.

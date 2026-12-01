@@ -242,6 +242,22 @@ async function loadAdminEngineerData(sb){
  renderRows('adminEngineerPayments',(payments.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.profiles?.full_name||'Engineer')} · ${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}</b><p>${escapeHTML(x.status)} · ${escapeHTML(x.notes||'')}</p></div></article>`));
 }
 
+// Calculate project completion from the tasks assigned to that project.
+// Projects with no tasks remain at 0% unless the administrator marked them completed.
+function engineerProjectPercent(project, taskRows) {
+    const relatedTasks = (taskRows || []).filter(task => task.project_id === project.id);
+
+    if (relatedTasks.length === 0) {
+        return project.status === 'completed' ? 100 : 0;
+    }
+
+    const completedTasks = relatedTasks.filter(task =>
+        ['done', 'completed'].includes(String(task.status || '').toLowerCase())
+    ).length;
+
+    return Math.round((completedTasks / relatedTasks.length) * 100);
+}
+
 function renderEngineerProjectCards(projectRows,taskRows){
  return projectRows.map(p=>{const related=taskRows.filter(t=>t.project_id===p.id),done=related.filter(t=>t.status==='done').length,percent=engineerProjectPercent(p,taskRows);const status=(p.status||'assigned').replaceAll('_',' ');return `<article class="engineer-project-card"><div class="engineer-project-card-top"><span class="engineer-project-icon">▦</span><span class="engineer-status-pill status-${escapeHTML(p.status||'assigned')}">${escapeHTML(status)}</span></div><h3>${escapeHTML(p.title)}</h3><p class="engineer-project-description">${escapeHTML(p.description||'No project description provided.')}</p><div class="engineer-project-progress-head"><span>Project completion</span><b>${percent}%</b></div><div class="rank-progress-track"><i style="width:${percent}%"></i></div><div class="engineer-project-card-foot"><span>${done}/${related.length} tasks done</span><span>Due ${escapeHTML(p.due_date||'Not set')}</span></div></article>`;}).join('');
 }
