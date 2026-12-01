@@ -43,3 +43,7 @@ This update extends the existing Deeksha Consultancy portal. It keeps the existi
 ## Existing portals preserved
 
 The Engineer dashboard logic, Company dashboard logic, existing Admin user/engineer/jobs/manpower sections, and existing authentication/configuration files are retained. This package does not contain or expose a Supabase service-role key.
+
+## Factory requirement assignment to Partner / Agency Workspace
+
+Run `supabase/partner_requirement_assignment_upgrade.sql` after the existing partner portal migration. Admin opens **Partner pipeline**, selects a factory manpower requirement and a partner agency, and assigns it. The requirement then appears under **Assigned job requirements** in that partner's workspace. The partner can update sourcing status, candidate count and progress notes. Those updates appear in the Admin Portal under the same Partner pipeline assignment list. Partners can read only requirements assigned to their own account; they cannot edit the factory's original requirement details. The migration is additive and does not modify the Student/Engineer dashboard tables or role.
