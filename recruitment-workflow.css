@@ -1,0 +1,9 @@
+/* Styles isolated to the additive recruitment workflow; no existing dashboard selectors are overridden. */
+.rw-row{display:flex;justify-content:space-between;gap:16px;padding:16px;margin:10px 0;border:1px solid var(--line,#e7eaf0);border-radius:14px;background:var(--card,#fff)}
+.rw-row p{margin:6px 0;color:var(--muted,#667085);font-size:.92rem;overflow-wrap:anywhere}
+.rw-row small{display:block;color:var(--muted,#667085);margin-top:6px;overflow-wrap:anywhere}
+.rw-empty{padding:18px;border:1px dashed var(--line,#d9dee8);border-radius:12px;color:var(--muted,#667085)}
+.rw-pill{display:inline-flex;padding:4px 9px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:.75rem;font-weight:700;text-transform:capitalize;margin:5px 5px 5px 0}
+.rw-approved,.rw-selected,.rw-joined,.rw-filled{background:#e8f7ee;color:#176b3a}.rw-rejected,.rw-closed{background:#fff0f0;color:#a12a2a}.rw-on-hold,.rw-needs-information{background:#fff7e6;color:#8a5a00}
+.rw-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.rw-actions select{min-width:190px;max-width:100%;padding:9px;border:1px solid var(--line,#d9dee8);border-radius:9px;background:var(--card,#fff);color:inherit}
+#rwFactoryRequirement,#rwPartnerCandidate,#rwAssignPartner,#rwAdminSubmitCandidate{margin:18px 0}
