@@ -149,7 +149,7 @@ function renderPortal(){
  let items= role==="admin"?[{id:"overview",label:"Overview"},{id:"users",label:"User accounts"},{id:"rankings",label:"Engineer rankings"},{id:"engineers",label:"Engineer management"},{id:"jobs",label:"Jobs"},{id:"requests",label:"Manpower requests"},{id:"partners",label:"Partner management"},{id:"partner-submissions",label:"Partner pipeline"},{id:"partner-commissions",label:"Partner commissions"}]
  :role==="factory"?[{id:"overview",label:"Overview"},{id:"jobs",label:"Post a project"},{id:"applications",label:"Project applications"},{id:"talent",label:"Suggested freelancers"},{id:"requests",label:"Manpower requests"}]
  :role==="partner"?[{id:"overview",label:"Overview"},{id:"requirements",label:"Assigned job requirements"},{id:"agency-profile",label:"Agency profile"},{id:"suggested",label:"Opportunities"},{id:"referrals",label:"Company referrals"},{id:"candidates",label:"Submit candidate"},{id:"pipeline",label:"Referral pipeline"},{id:"commissions",label:"Commissions & payouts"},{id:"performance",label:"Performance"}]
- :[{id:"overview",label:"Overview"},{id:"engineerProjects",label:"Projects"},{id:"engineerTasks",label:"Tasks"},{id:"analytics",label:"Performance analytics"},{id:"jobs",label:"Available projects"},{id:"profile",label:"My profile & skills"}];
+ :[{id:"overview",label:"Overview"},{id:"engineerProjects",label:"Projects"},{id:"engineerTasks",label:"Tasks"},{id:"analytics",label:"Performance analytics"},{id:"jobs",label:"Available projects"},{id:"engineerEarnings",label:"My earnings"},{id:"profile",label:"My profile & skills"}];
  portalNav(items);let html='';
  for(const it of items){let body='';
   if(it.id==='overview'){
