@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10112b">
+  <title>Freelancer Login | Deeksha Consultancy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="freelancer-auth.css">
+</head>
+<body>
+  <main class="auth-shell">
+    <a class="brand" href="index.html"><span class="brand-mark">DC</span><span>Deeksha <b>Consultancy</b></span></a>
+    <section class="auth-card">
+      <div class="auth-mark">D</div><p class="eyebrow">FREELANCER WORKSPACE</p>
+      <h1 id="authHeading">Welcome back</h1><p class="intro" id="authIntro">Sign in to view your assigned clients, projects, sprint tasks and profile.</p>
+      <div class="tabs" id="authTabs"><button type="button" class="active" data-mode="login">Log in</button><button type="button" data-mode="register">Register</button></div>
+      <form id="loginForm" class="auth-form">
+        <label id="fullNameWrap" class="hidden">Full name<input id="fullName" autocomplete="name" placeholder="Your full name"></label>
+        <label>Email address<input id="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required></label>
+        <label id="confirmWrap" class="hidden">Confirm password<input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Repeat your password"></label>
+        <button class="primary" id="submitButton" type="submit">Log in securely</button>
+        <button class="text-button" id="forgotButton" type="button">Forgot password?</button>
+      </form>
+      <form id="resetForm" class="auth-form hidden">
+        <label>Email address<input id="resetEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+        <button class="primary" type="submit">Send reset link</button><button class="text-button" id="backToLogin" type="button">Back to login</button>
+      </form>
+      <form id="newPasswordForm" class="auth-form hidden">
+        <label>New password<input id="newPassword" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label>Confirm new password<input id="newPasswordConfirm" type="password" minlength="8" required autocomplete="new-password"></label>
+        <button class="primary" type="submit">Update password</button>
+      </form>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+      <p class="auth-foot">Factory and Company accounts can continue using the main website login.</p>
+      <a class="back-link" href="index.html">← Back to Deeksha Consultancy</a>
+    </section>
+    <p class="copyright">© 2026 Deeksha Consultancy</p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+  <script src="freelancer-auth.js"></script>
+</body></html>
