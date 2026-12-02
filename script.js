@@ -1,3 +1,32 @@
+
+(function(){
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=v=>v?new Date(v).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
+const money=(v,c='INR')=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:c||'INR',maximumFractionDigits:0}).format(Number(v)||0)}catch(e){return `${c} ${Number(v||0).toLocaleString()}`}};
+const label=v=>String(v||'pending').replaceAll('_',' ');
+const menus=[['overview','Overview','⌂','Main'],['invoices','Invoices','▤','Main'],['clients','Clients','♙','Main'],['projects','Projects','▣','Main'],['time-entries','Time entries','◷','Main'],['expenses','Expenses','▧','Main'],['invoice-preview','Invoice preview','▤','Tools'],['payment-tracker','Payment tracker','▥','Tools'],['income-report','Income report','▥','Tools'],['schedule','Schedule','▦','Tools'],['best-clients','Best clients','☆','Tools'],['client-messages','Client messages','▱','Tools'],['reminders','Reminders','♧','Tools'],['team','Team','♙','Workspace'],['notifications','Notifications','♧','Workspace'],['activity','Activity log','⌁','Workspace'],['settings','Settings','⚙','Workspace'],['help','Help center','?','Workspace']];
+let user,sb,toast,goHome,data={projects:[],tasks:[],payments:[],profile:{}},current='overview',query='';
+const icon=(p)=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const icons={search:icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),moon:icon('<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>'),sun:icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),bell:icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')};
+function pct(p){let t=data.tasks.filter(x=>x.project_id===p.id);return t.length?Math.round(t.filter(x=>x.status==='completed').length/t.length*100):(p.status==='completed'?100:0)}
+function stat(name,value,sub,ico){return `<article class="card"><div class="kpi-top"><span class="l">${name}</span><span class="kpi-icon">${ico}</span></div><strong class="v">${value}</strong><small>${sub}</small></article>`}
+function projectCard(p){let ts=data.tasks.filter(t=>t.project_id===p.id),done=ts.filter(t=>t.status==='completed').length,n=pct(p);return `<article class="card project-card"><div class="project-card-top"><span class="project-icon">▣</span><span class="badge ${esc(p.status)}">${esc(label(p.status))}</span></div><h3>${esc(p.title)}</h3><p class="project-desc">${esc(p.description||'No project description provided.')}</p><div class="progress-label"><span>Project completion</span><b>${n}%</b></div><div class="progress"><i style="width:${n}%"></i></div><div class="project-foot"><span>${done}/${ts.length} tasks complete</span><span>Due ${esc(date(p.due_date))}</span></div></article>`}
+function chart(){let now=new Date(),ms=[];for(let i=5;i>=0;i--){let d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push({key:`${d.getFullYear()}-${d.getMonth()+1}`,name:d.toLocaleDateString(undefined,{month:'short'}),paid:0,pending:0})}data.payments.forEach(p=>{let d=new Date(p.created_at||Date.now()),m=ms.find(x=>x.key===`${d.getFullYear()}-${d.getMonth()+1}`);if(m)m[['paid','approved','completed'].includes(p.status)?'paid':'pending']+=Number(p.amount||0)});let max=Math.max(1,...ms.flatMap(m=>[m.paid,m.pending])),points=k=>ms.map((m,i)=>`${40+i*105},${160-m[k]/max*125}`).join(' ');return `<svg class="income-chart" viewBox="0 0 590 205">${[35,77,119,161].map(y=>`<line x1="28" y1="${y}" x2="565" y2="${y}" class="chart-grid"/>`).join('')}<polyline points="${points('paid')}" class="chart-line"/><polyline points="${points('pending')}" class="chart-line pending"/>${ms.map((m,i)=>`<text x="${40+i*105}" y="188" text-anchor="middle">${m.name}</text>`).join('')}</svg>`}
+function overview(){let now=new Date(),paid=data.payments.filter(p=>['paid','approved','completed'].includes(p.status)&&p.created_at&&new Date(p.created_at).getMonth()===now.getMonth()&&new Date(p.created_at).getFullYear()===now.getFullYear()).reduce((a,p)=>a+Number(p.amount||0),0),wait=data.payments.filter(p=>!['paid','approved','completed'].includes(p.status)).reduce((a,p)=>a+Number(p.amount||0),0),done=data.projects.filter(p=>p.status==='completed').length,active=data.projects.filter(p=>['active','in_progress'].includes(p.status)).length,currency=data.payments[0]?.currency||data.profile.rate_currency||'INR',tasksDone=data.tasks.filter(t=>t.status==='completed').length;
+return `<header class="ph"><div><div class="crumb">Workspace / Overview</div><h1>Good ${now.getHours()<12?'morning':now.getHours()<18?'afternoon':'evening'}, ${esc(user.full_name||user.email||'Freelancer')}</h1><p>Invoices, projects and payments for your freelance work.</p></div></header><section class="g g4 stub-kpis">${stat('Earned this month',money(paid,currency),'Paid / approved payments','＄')}${stat('Waiting to be paid',money(wait,currency),'Pending payment records','◷')}${stat('Projects completed',done,`${data.projects.length} assigned projects`,'▣')}${stat('Tasks completed',tasksDone,`${data.tasks.length} assigned tasks`,'✓')}</section><section class="g g21"><article class="card"><h2>Income <small>Last 6 months</small></h2>${chart()}<div class="legend"><span><i class="paid"></i> Paid</span><span><i class="pending"></i> Waiting</span></div></article><article class="card"><h2>Project progress</h2><div class="donut-wrap"><div class="donut" style="--done:${data.projects.length?done/data.projects.length*100:0}%"><div><b>${data.projects.length}</b><small>projects</small></div></div></div><div class="legend vertical"><span><i class="paid"></i> Completed ${done}</span><span><i class="pending"></i> In progress ${active}</span><span><i class="other"></i> Other ${Math.max(0,data.projects.length-done-active)}</span></div></article></section><section class="g g21"><article class="card"><h2>My projects <a href="#" data-tab="projects">View all</a></h2><div class="project-mini-list">${data.projects.slice(0,3).map(projectCard).join('')||'<div class="empty">No projects assigned yet. Projects assigned by Admin will appear here.</div>'}</div></article><article class="card"><h2>Latest activity <a href="#" data-tab="activity">All</a></h2><div class="activity-list">${data.tasks.slice(0,5).map(t=>`<div class="activity-item"><span class="activity-avatar">${esc((t.title||'T')[0])}</span><div><b>${esc(t.title)}</b><small>Task status: ${esc(label(t.status))}</small></div><time>${esc(date(t.updated_at||t.created_at))}</time></div>`).join('')||'<div class="empty">No recent activity yet.</div>'}</div></article></section><article class="card"><h2>Project completion <small>Based on completed tasks</small></h2><div class="project-progress-list">${data.projects.map(p=>`<div class="project-progress-row"><span>${esc(p.title)}</span><div class="progress"><i style="width:${pct(p)}%"></i></div><b>${pct(p)}%</b></div>`).join('')||'<div class="empty">Your progress graph will appear when projects are assigned.</div>'}</div></article>`}
+function projectsPage(){return `<header class="ph"><div><div class="crumb">Workspace / Projects</div><h1>Projects</h1><p>Projects assigned to you by Deeksha Consultancy.</p></div><span class="count-chip">${data.projects.length} projects</span></header><section class="g g3 project-grid">${data.projects.map(projectCard).join('')||'<div class="empty">No projects assigned yet.</div>'}</section>`}
+function tasksPage(){let cols=[['assigned','To do'],['in_progress','In progress'],['blocked','Checking'],['completed','Done']];return `<header class="ph"><div><div class="crumb">Workspace / Tasks</div><h1>Tasks</h1><p>Update task status. Project completion and performance update automatically.</p></div><span class="count-chip">${data.tasks.length} tasks</span></header><section class="task-board">${cols.map(([k,n])=>`<div class="task-column"><h2>${n}<small>${data.tasks.filter(t=>t.status===k).length}</small></h2>${data.tasks.filter(t=>t.status===k).map(t=>`<article class="card task-card"><span class="badge ${k}">${esc(label(k))}</span><h3>${esc(t.title)}</h3><p>${esc(t.engineer_projects?.title||'Project')}</p><small>${esc(t.description||'')}</small><label>Update status<select data-task="${esc(t.id)}"><option value="assigned" ${k==='assigned'?'selected':''}>To do</option><option value="in_progress" ${k==='in_progress'?'selected':''}>In progress</option><option value="blocked" ${k==='blocked'?'selected':''}>Checking</option><option value="completed" ${k==='completed'?'selected':''}>Done</option></select></label></article>`).join('')||'<div class="empty">No tasks</div>'}</div>`).join('')}</section>`}
+function performance(){let done=data.tasks.filter(t=>t.status==='completed').length,avg=data.projects.length?Math.round(data.projects.reduce((a,p)=>a+pct(p),0)/data.projects.length):0;return `<header class="ph"><div><div class="crumb">Workspace / Performance</div><h1>Performance analytics</h1><p>Project completion is calculated from your assigned tasks.</p></div></header><section class="g g4">${stat('Projects',data.projects.length,'Assigned projects','▣')}${stat('Completed projects',data.projects.filter(p=>p.status==='completed').length,'Admin project status','✓')}${stat('Tasks completed',`${done}/${data.tasks.length}`,'Task progress','☷')}${stat('Average completion',`${avg}%`,'Across assigned projects','↗')}</section><article class="card"><h2>Project completion graph</h2><div class="project-progress-list">${data.projects.map(p=>`<div class="project-progress-row"><span>${esc(p.title)}</span><div class="progress"><i style="width:${pct(p)}%"></i></div><b>${pct(p)}%</b></div>`).join('')||'<div class="empty">The graph will appear after projects are assigned.</div>'}</div></article>`}
+function payments(){let total=data.payments.reduce((a,p)=>a+Number(p.amount||0),0);return `<header class="ph"><div><div class="crumb">Tools / Payment tracker</div><h1>Payment tracker</h1><p>Payment records entered by the Deeksha administrator.</p></div></header><section class="g g3">${stat('Payment records',data.payments.length,'All records','▤')}${stat('Total amount',money(total,data.payments[0]?.currency||'INR'),'All statuses','＄')}${stat('Waiting',data.payments.filter(p=>!['paid','approved','completed'].includes(p.status)).length,'Pending records','◷')}</section><article class="card"><h2>Payment history</h2><div class="table-wrap"><table><thead><tr><th>Project</th><th>Amount</th><th>Status</th><th>Date</th><th>Notes</th></tr></thead><tbody>${data.payments.map(p=>`<tr><td>${esc(p.engineer_projects?.title||'General payment')}</td><td>${money(p.amount,p.currency)}</td><td><span class="badge ${esc(p.status)}">${esc(label(p.status))}</span></td><td>${esc(date(p.created_at))}</td><td>${esc(p.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="5">No payment records yet.</td></tr>'}</tbody></table></div></article>`}
+function profilePage(){let p=data.profile||{},repos=p.github_projects||[];return `<header class="ph"><div><div class="crumb">Workspace / Profile</div><h1>My profile</h1><p>Update your professional information, skills and GitHub portfolio.</p></div></header><article class="card"><form id="stubProfileForm" class="form-grid"><label>Professional title<input name="professional_title" value="${esc(p.professional_title||'')}" placeholder="e.g. Full-stack Developer"></label><label>Skills <small>Separate skills with commas</small><input name="skills" value="${esc((p.skills||[]).join(', '))}" placeholder="JavaScript, SQL, UI design"></label><label class="wide">About me<textarea name="bio" rows="4">${esc(p.bio||'')}</textarea></label><label>Portfolio URL<input name="portfolio_url" type="url" value="${esc(p.portfolio_url||'')}" placeholder="https://"></label><label>GitHub profile URL<input name="github_url" type="url" value="${esc(p.github_url||'')}" placeholder="https://github.com/username"></label><label>GitHub projects <small>One per line: Name | URL | description</small><textarea name="github_projects_text" rows="5">${esc(repos.map(r=>[r.name,r.url,r.description].filter(Boolean).join(' | ')).join('\n'))}</textarea></label><label>Experience (years)<input type="number" min="0" step="0.5" name="experience_years" value="${esc(p.experience_years??'')}"></label><label>Hourly rate<input type="number" min="0" step="1" name="hourly_rate" value="${esc(p.hourly_rate??'')}"></label><label>Currency<select name="rate_currency"><option value="INR" ${p.rate_currency!=='USD'?'selected':''}>INR</option><option value="USD" ${p.rate_currency==='USD'?'selected':''}>USD</option></select></label><div class="wide rank-note">Your rank is assigned by Admin and cannot be edited here.</div><div class="wide"><button class="btn pri" type="submit">Save profile</button></div></form></article><article class="card profile-preview"><h2>Skills and GitHub preview</h2><div class="tags">${(p.skills||[]).map(s=>`<span>${esc(s)}</span>`).join('')||'<small>No skills added yet.</small>'}</div>${p.github_url?`<p><a href="${esc(p.github_url)}" target="_blank" rel="noopener">↗ Open GitHub profile</a></p>`:''}${repos.map(r=>`<p><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name||r.url)}</a> — ${esc(r.description||'')}</p>`).join('')}</article>`}
+function emptyPage(title,desc){return `<header class="ph"><div><div class="crumb">Workspace / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div></header><article class="card"><div class="empty-state"><b>${esc(title)} is not connected yet</b><p>This page matches the Stub template navigation, but the current Deeksha database does not yet contain this module. No demo records are shown.</p></div></article>`}
+function content(tab){switch(tab){case'overview':return overview();case'projects':return projectsPage();case'tasks':return tasksPage();case'performance':return performance();case'payment-tracker':return payments();case'income-report':return `<header class="ph"><div><div class="crumb">Tools / Income report</div><h1>Income report</h1><p>Income based on Admin payment records.</p></div></header><article class="card"><h2>Income trend</h2>${chart()}</article>`;case'schedule':return `<header class="ph"><div><div class="crumb">Tools / Schedule</div><h1>Schedule</h1><p>Upcoming project and task deadlines.</p></div></header><article class="card table-wrap"><table><thead><tr><th>Item</th><th>Project</th><th>Due</th><th>Status</th></tr></thead><tbody>${[...data.projects.map(p=>({title:p.title,project:p.title,due:p.due_date,status:p.status})),...data.tasks.map(t=>({title:t.title,project:t.engineer_projects?.title,due:t.due_date,status:t.status}))].filter(x=>x.due).sort((a,b)=>new Date(a.due)-new Date(b.due)).map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.project||'—')}</td><td>${esc(date(x.due))}</td><td>${esc(label(x.status))}</td></tr>`).join('')||'<tr><td colspan="4">No due dates available.</td></tr>'}</tbody></table></article>`;case'profile':case'settings':case'team':return profilePage();case'invoices':return emptyPage('Invoices','Manage invoices issued for your freelance work.');case'invoice-preview':return emptyPage('Invoice preview','Preview invoice documents.');case'clients':case'best-clients':return emptyPage(tab==='clients'?'Clients':'Best clients','View client records connected to your projects.');case'time-entries':return emptyPage('Time entries','Record and review hours worked.');case'expenses':return emptyPage('Expenses','Track work-related expenses.');case'client-messages':return emptyPage('Client messages','Messages from project contacts.');case'reminders':return emptyPage('Reminders','Keep track of important follow-ups.');case'notifications':return emptyPage('Notifications','Updates about projects, tasks and payments.');case'activity':return emptyPage('Activity log','Recent account and workspace activity.');default:return emptyPage('Help center','Guidance for using your freelancer workspace.')}}
+function open(tab){current=tab;document.querySelectorAll('#stubNav [data-tab]').forEach(a=>a.setAttribute('aria-current',a.dataset.tab===tab?'page':'false'));let host=document.getElementById('stubContent');host.innerHTML=content(tab);host.querySelectorAll('[data-tab]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();open(a.dataset.tab)}));host.querySelectorAll('[data-task]').forEach(s=>s.addEventListener('change',async()=>{s.disabled=true;let {error}=await sb.from('engineer_tasks').update({status:s.value}).eq('id',s.dataset.task).eq('assigned_to',user.id);if(error){toast(error.message);s.disabled=false;return}toast('Task status updated.');await load();open(current)}));let f=document.getElementById('stubProfileForm');if(f)f.addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f).entries());d.user_id=user.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.github_projects=(d.github_projects_text||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{let [name,url,description]=x.split('|').map(v=>v.trim());return{name:name||'GitHub project',url:url||'',description:description||''}}).filter(x=>x.url);delete d.github_projects_text;d.experience_years=d.experience_years===''?null:Number(d.experience_years);d.hourly_rate=d.hourly_rate===''?null:Number(d.hourly_rate);let {error}=await sb.from('freelancer_profiles').upsert(d,{onConflict:'user_id'});if(error){toast(error.message);return}toast('Profile saved.');await load();open('profile')});let q=document.getElementById('stubSearch');if(q&&query){q.value=query;host.querySelectorAll('.project-card,.task-card,tr').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(query))}}
+async function load(){let id=user.id;let [p,t,pay,fp]=await Promise.all([sb.from('engineer_projects').select('id,title,description,status,start_date,due_date,created_at').eq('assigned_engineer_id',id).order('created_at',{ascending:false}),sb.from('engineer_tasks').select('id,title,description,status,priority,due_date,project_id,created_at,updated_at,engineer_projects(title)').eq('assigned_to',id).order('created_at',{ascending:false}),sb.from('engineer_payments').select('id,amount,currency,status,notes,created_at,project_id,engineer_projects(title)').eq('engineer_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('professional_title,skills,bio,portfolio_url,github_url,github_projects,experience_years,hourly_rate,rate_currency,rank_level').eq('user_id',id).maybeSingle()]);for(let r of [p,t,pay,fp])if(r.error)throw r.error;data={projects:p.data||[],tasks:t.data||[],payments:pay.data||[],profile:fp.data||{}};open(current)}
+function shell(){document.body.dataset.app='stub';let host=document.getElementById('portalDashboard');host.className='stub-portal';host.innerHTML=`<div class="app stub-app"><aside class="sb"><a class="brand" href="#" id="stubHome"><span class="mk">D</span><span>Deeksha<small>Freelancer workspace</small></span></a><nav class="nav" id="stubNav"></nav><div class="foot">Deeksha Consultancy<br><small>Freelancer portal</small></div></aside><section class="main"><div class="tb"><label class="search">${icons.search}<input id="stubSearch" type="search" placeholder="Search projects, tasks, payments"></label><span class="sp"></span><button class="ib" id="stubTheme" aria-label="Toggle theme">${icons.moon}</button><button class="ib" id="stubBell" aria-label="Notifications">${icons.bell}<span class="dot"></span></button><span class="av">${esc((user.full_name||user.email||'F').slice(0,1).toUpperCase())}</span></div><main class="ct" id="stubContent"><div class="empty">Loading workspace…</div></main></section></div>`;document.getElementById('stubNav').innerHTML=['Main','Tools','Workspace'].map(g=>`<div class="lbl">${g}</div>`+menus.filter(m=>m[3]===g).map(m=>`<a href="#" data-tab="${m[0]}"><span class="stub-nav-symbol">${m[2]}</span><span>${m[1]}</span></a>`).join('')).join('');document.getElementById('stubNav').querySelectorAll('[data-tab]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();open(a.dataset.tab)}));document.getElementById('stubHome').addEventListener('click',e=>{e.preventDefault();goHome()});document.getElementById('stubBell').addEventListener('click',()=>open('notifications'));let saved='light';try{saved=localStorage.getItem('theme-stub')||'light'}catch(e){}document.documentElement.dataset.theme=saved;let theme=document.getElementById('stubTheme');theme.innerHTML=saved==='dark'?icons.sun:icons.moon;theme.addEventListener('click',()=>{let next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('theme-stub',next)}catch(e){}theme.innerHTML=next==='dark'?icons.sun:icons.moon});document.getElementById('stubSearch').addEventListener('input',e=>{query=e.target.value.toLowerCase();open(current)});open('overview')}
+window.renderStubFreelancerDashboard=function(p,getClient,toastCallback,homeCallback){user=p;sb=getClient();toast=toastCallback;goHome=homeCallback;document.getElementById('landing')?.classList.add('hidden');document.getElementById('siteHeader')?.classList.add('hidden');let host=document.getElementById('portalDashboard');host.classList.remove('hidden');shell();load().catch(e=>{document.getElementById('stubContent').innerHTML=`<div class="empty-state"><b>Could not load freelancer data.</b><p>${esc(e.message||e)}</p><p>Check the existing Supabase table names, columns and RLS policies.</p></div>`})};
+})();
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const sampleProjects = [
@@ -57,15 +86,15 @@ function openAuth(mode="login", role="") {
   $("#authModal").classList.remove("hidden");
   $("#nameField").classList.toggle("hidden", authMode !== "signup");
   $("#authTitle").textContent = authMode === "signup" ? "Create your account." : "Sign in to your account.";
-  $("#authSubtitle").textContent = authMode === "signup" ? "Register as an engineer, partner or company/factory." : "Use your registered email and password.";
+  $("#authSubtitle").textContent = authMode === "signup" ? "Register as an engineer, Factory or Company." : "Use your registered email and password.";
   $("#authSubmit").textContent = authMode === "signup" ? "Create account ↗" : "Log in ↗";
   $("#loginMode").classList.toggle("active", authMode === "login");
   $("#signupMode").classList.toggle("active", authMode === "signup");
-  if (role && ["freelancer","partner","factory"].includes(role)) $("#authRole").value = role;
+  if (role && ["freelancer","partner","company","admin"].includes(role)) $("#authRole").value = role;
 }
 function closeAuth(){ $("#authModal").classList.add("hidden"); }
-$$("[data-open-auth]").forEach(b=>b.addEventListener("click",()=>openAuth("login")));
-$$(`[data-admin-entry]`).forEach(b=>b.addEventListener("click",()=>{ location.href="admin-login.html"; }));
+$$("[data-open-auth]").forEach(b=>b.addEventListener("click",()=>openAuth(b.dataset.openAuth||"login",b.dataset.role||"")));
+$$(`[data-admin-entry]`).forEach(b=>b.addEventListener("click",()=>openAuth("login","admin")));
 $("#closeModal").addEventListener("click",closeAuth);
 $("#authModal").addEventListener("click",e=>{if(e.target.id==="authModal")closeAuth()});
 $("#loginMode").addEventListener("click",()=>openAuth("login"));
@@ -102,31 +131,6 @@ $("#supabaseAuthForm").addEventListener("submit", async e=>{
 $("#resetPassword").addEventListener("click",async()=>{
   try {const email=$("#authEmail").value.trim();if(!email) throw new Error("Enter your email address first.");const {error}=await getSupabase().auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;toast("Password reset email sent if the account exists.");}catch(err){toast(err.message);}
 });
-async function forgotPassword(email) {
-  const { error } =
-    await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`
-    });
-
-  if (error) {
-    alert(error.message);
-    return;
-  }
-
-  alert("Password reset link sent to your email!");
-}
-async function resetPassword(newPassword) {
-  const { error } = await supabase.auth.updateUser({
-    password: newPassword
-  });
-
-  if (error) {
-    alert(error.message);
-    return;
-  }
-
-  alert("Password updated successfully!");
-}
 async function loadPortal(user, expectedRole=null){
   const sb=getSupabase();
   const {data:profile,error}=await sb.from("profiles").select("id,full_name,email,role,account_status").eq("id",user.id).single();
@@ -140,71 +144,51 @@ function portalPanel(title,desc,body){return `<div class="content-card"><div cla
 function showPortalTab(tab){$$('[data-portal-tab]').forEach(b=>b.classList.toggle('active',b.dataset.portalTab===tab));const node=document.querySelector(`[data-portal-section="${tab}"]`);$$('[data-portal-section]').forEach(x=>x.classList.add('hidden'));if(node)node.classList.remove('hidden');}
 function renderPortal(){
  const p=activeProfile, role=p.role, name=p.full_name||p.email||"User";
- document.body.classList.toggle("engineer-template-mode", role==="freelancer");
+ if(role==="freelancer"){renderStubFreelancerDashboard(p,getSupabase,toast,goHome);return;}
  $("#landing").classList.add("hidden");$("#siteHeader")?.classList.add("hidden");$("#freelancerDashboard")?.classList.add("hidden");$("#companyDashboard")?.classList.add("hidden");$("#portalDashboard").classList.remove("hidden");
  $("#portalGreeting").textContent=`Welcome, ${name} 👋`;
  $("#portalUserName").textContent=name;$("#portalAvatar").textContent=name.charAt(0).toUpperCase();
  $("#portalUserRole").textContent=roleLabel(role);$("#portalRoleLabel").textContent=roleLabel(role).toUpperCase()+" WORKSPACE";
  $("#portalStatus").textContent="Your account is connected to Supabase.";
- let items= role==="admin"?[{id:"overview",label:"Overview"},{id:"users",label:"User accounts"},{id:"rankings",label:"Engineer rankings"},{id:"engineers",label:"Engineer management"},{id:"jobs",label:"Jobs"},{id:"requests",label:"Manpower requests"},{id:"partners",label:"Partner management"},{id:"partner-submissions",label:"Partner pipeline"},{id:"partner-commissions",label:"Partner commissions"}]
- :role==="factory"?[{id:"overview",label:"Overview"},{id:"jobs",label:"Post a project"},{id:"applications",label:"Project applications"},{id:"talent",label:"Suggested freelancers"},{id:"requests",label:"Manpower requests"}]
- :role==="partner"?[{id:"overview",label:"Overview"},{id:"requirements",label:"Assigned job requirements"},{id:"agency-profile",label:"Agency profile"},{id:"suggested",label:"Opportunities"},{id:"referrals",label:"Company referrals"},{id:"candidates",label:"Submit candidate"},{id:"pipeline",label:"Referral pipeline"},{id:"commissions",label:"Commissions & payouts"},{id:"performance",label:"Performance"}]
+ let items= role==="admin"?[{id:"overview",label:"Overview"},{id:"users",label:"User accounts"},{id:"rankings",label:"Freelancer rankings"},{id:"engineers",label:"Freelancer management"},{id:"jobs",label:"Jobs"},{id:"requests",label:"Manpower requests"},{id:"partners",label:"Factory referrals"}]
+ :role==="company"?[{id:"overview",label:"Overview"},{id:"jobs",label:"Post a project"},{id:"applications",label:"Project applications"},{id:"talent",label:"Suggested freelancers"},{id:"requests",label:"Manpower requests"}]
+ :role==="partner"?[{id:"overview",label:"Overview"},{id:"suggested",label:"Suggested opportunities"},{id:"referrals",label:"Submit referral"},{id:"candidates",label:"Submit candidate"},{id:"commissions",label:"Commissions"}]
  :[{id:"overview",label:"Overview"},{id:"engineerProjects",label:"Projects"},{id:"engineerTasks",label:"Tasks"},{id:"analytics",label:"Performance analytics"},{id:"jobs",label:"Available projects"},{id:"engineerEarnings",label:"My earnings"},{id:"profile",label:"My profile & skills"}];
  portalNav(items);let html='';
  for(const it of items){let body='';
   if(it.id==='overview'){
-   if(role==='freelancer') body=`<section class="freelancer-welcome"><div><span class="freelancer-kicker">ENGINEER WORKSPACE</span><h2>Your work. Your growth.</h2><p>Track projects assigned by Admin, update tasks and follow your performance.</p><button class="mini-btn" type="button" data-jump-tab="profile">Complete my profile</button></div><div class="freelancer-welcome-mark">✦</div></section><div class="metric-grid portal-metrics freelancer-metrics"><div class="metric-card"><span>Assigned projects</span><strong id="engineerOverviewTotal">—</strong><small>Projects assigned by Admin</small></div><div class="metric-card"><span>In progress</span><strong id="engineerOverviewActive">—</strong><small>Projects currently underway</small></div><div class="metric-card"><span>Completed projects</span><strong id="engineerOverviewCompleted">—</strong><small>Projects with all tasks completed</small></div><div class="metric-card"><span>Admin rank score</span><strong id="freelancerRankScore">—</strong><small id="freelancerRankLabel">Assigned by admin</small></div></div><div class="freelancer-overview-grid"><div class="content-card rank-summary"><div class="card-heading"><div><h3>Your current rank</h3><p>Assigned and updated by Deeksha admin</p></div><span class="rank-medal" id="freelancerRankMedal">★</span></div><div class="rank-name" id="freelancerRank">Not ranked</div><div class="rank-progress-track"><i id="freelancerRankProgress" style="width:0%"></i></div><div class="rank-foot"><span>0</span><b id="freelancerRankScoreFoot">0 / 100</b><span>100</span></div><p class="rank-readonly-note">Your rank is read-only. Contact the administrator if you have a question about your score.</p></div><div class="content-card profile-strength"><div class="card-heading"><div><h3>Profile strength</h3><p>Complete your details to improve your visibility</p></div><strong id="freelancerProfilePercent">0%</strong></div><div class="rank-progress-track"><i id="freelancerProfileProgress" style="width:0%"></i></div><div id="freelancerProfileHint" class="form-note">Add your professional details and skills.</div><div class="profile-strength-meta"><span>Hourly rate</span><b id="freelancerRate">Not set</b></div></div></div><div class="content-card freelancer-chart-card"><div class="card-heading"><div><h3>Project progress</h3><p>Progress is calculated from your assigned tasks</p></div><button class="mini-btn" type="button" data-jump-tab="engineerProjects">View projects</button></div><div id="engineerOverviewProjectProgress" class="engineer-project-grid"></div></div><div class="freelancer-overview-grid"><div class="content-card"><div class="card-heading"><div><h3>My skills</h3><p>Skills shown on your engineer profile</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Edit skills</button></div><div id="engineerOverviewSkills" class="skill-tags engineer-skill-tags"></div></div><div class="content-card"><div class="card-heading"><div><h3>GitHub & portfolio</h3><p>Your code and project work</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Update links</button></div><div id="engineerOverviewGithub" class="github-project-list"></div></div></div><div class="content-card"><div class="card-heading"><div><h3>Recommended opportunities</h3><p>Published company jobs you can apply for</p></div><button type="button" class="mini-btn" data-jump-tab="jobs">View available projects</button></div><div id="freelancerSuggested" class="project-list"></div></div>`;
-   else if(role==='partner') body=`<section class="partner-welcome"><div><span class="partner-kicker">AGENCY PARTNER WORKSPACE</span><h2>Build relationships. Grow placements.</h2><p>Manage client leads, candidate submissions and commission activity in one place.</p></div><div class="partner-welcome-mark">✦</div></section><div class="metric-grid portal-metrics partner-metrics"><div class="metric-card"><span>Company referrals</span><strong id="partnerReferralCount">—</strong><small>Business leads submitted</small></div><div class="metric-card"><span>Candidates submitted</span><strong id="partnerCandidateCount">—</strong><small>Candidate pipeline</small></div><div class="metric-card"><span>Successful placements</span><strong id="partnerPlacementCount">—</strong><small>Marked placed / hired</small></div><div class="metric-card"><span>Commission earned</span><strong id="partnerCommissionTotal">—</strong><small>Approved and paid</small></div></div><div class="partner-overview-grid"><div class="content-card"><div class="card-heading"><div><h3>Latest activity</h3><p>Your recent candidate and company referral updates</p></div></div><div id="partnerRecentActivity" class="project-list"></div></div><div class="content-card"><div class="card-heading"><div><h3>Commission snapshot</h3><p>Amounts across all currencies</p></div></div><div id="partnerCommissionSnapshot" class="project-list"></div></div></div><div class="content-card"><div class="card-heading"><div><h3>Recommended opportunities</h3><p>Current published jobs suitable for candidate referrals</p></div><button class="mini-btn" type="button" data-jump-tab="suggested">View all</button></div><div id="partnerSuggested" class="project-list"></div></div>`;
-   else if(role==='factory') body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Projects posted</span><strong id="companyJobsCount">—</strong><small>Your published and draft jobs</small></div><div class="metric-card"><span>Manpower requests</span><strong id="companyRequestsCount">—</strong><small>Requests submitted</small></div><div class="metric-card"><span>Suggested freelancers</span><strong id="companyTalentCount">—</strong><small>Profiles matching the portal</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Suggested freelancers</h3><p>Discover talent profiles available in the portal</p></div></div><div id="companySuggestedTalent" class="talent-grid"></div></div>`;
-   else body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Registered accounts</span><strong id="adminUserCount">—</strong><small>All portal users</small></div><div class="metric-card"><span>Pending approvals</span><strong id="adminPendingCount">—</strong><small>Awaiting review</small></div><div class="metric-card"><span>Published projects</span><strong id="adminJobCount">—</strong><small>Open opportunities</small></div><div class="metric-card"><span>Agency partners</span><strong id="adminPartnerCount">—</strong><small>Partner accounts</small></div></div><p>Manage account approvals, project listings, manpower requests and partner referrals from the menu.</p>`;
+   if(role==='freelancer') body=`<section class="freelancer-welcome"><div><span class="freelancer-kicker">FREELANCER WORKSPACE</span><h2>Your work. Your growth.</h2><p>Track projects assigned by Admin, update tasks and follow your performance.</p><button class="mini-btn" type="button" data-jump-tab="profile">Complete my profile</button></div><div class="freelancer-welcome-mark">✦</div></section><div class="metric-grid portal-metrics freelancer-metrics"><div class="metric-card"><span>Assigned projects</span><strong id="engineerOverviewTotal">—</strong><small>Projects assigned by Admin</small></div><div class="metric-card"><span>In progress</span><strong id="engineerOverviewActive">—</strong><small>Projects currently underway</small></div><div class="metric-card"><span>Completed projects</span><strong id="engineerOverviewCompleted">—</strong><small>Projects with all tasks completed</small></div><div class="metric-card"><span>Admin rank score</span><strong id="freelancerRankScore">—</strong><small id="freelancerRankLabel">Assigned by admin</small></div></div><div class="freelancer-overview-grid"><div class="content-card rank-summary"><div class="card-heading"><div><h3>Your current rank</h3><p>Assigned and updated by Deeksha admin</p></div><span class="rank-medal" id="freelancerRankMedal">★</span></div><div class="rank-name" id="freelancerRank">Not ranked</div><div class="rank-progress-track"><i id="freelancerRankProgress" style="width:0%"></i></div><div class="rank-foot"><span>0</span><b id="freelancerRankScoreFoot">0 / 100</b><span>100</span></div><p class="rank-readonly-note">Your rank is read-only. Contact the administrator if you have a question about your score.</p></div><div class="content-card profile-strength"><div class="card-heading"><div><h3>Profile strength</h3><p>Complete your details to improve your visibility</p></div><strong id="freelancerProfilePercent">0%</strong></div><div class="rank-progress-track"><i id="freelancerProfileProgress" style="width:0%"></i></div><div id="freelancerProfileHint" class="form-note">Add your professional details and skills.</div><div class="profile-strength-meta"><span>Hourly rate</span><b id="freelancerRate">Not set</b></div></div></div><div class="content-card freelancer-chart-card"><div class="card-heading"><div><h3>Project progress</h3><p>Progress is calculated from your assigned tasks</p></div><button class="mini-btn" type="button" data-jump-tab="engineerProjects">View projects</button></div><div id="engineerOverviewProjectProgress" class="engineer-project-grid"></div></div><div class="freelancer-overview-grid"><div class="content-card"><div class="card-heading"><div><h3>My skills</h3><p>Skills shown on your freelancer profile</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Edit skills</button></div><div id="engineerOverviewSkills" class="skill-tags engineer-skill-tags"></div></div><div class="content-card"><div class="card-heading"><div><h3>GitHub & portfolio</h3><p>Your code and project work</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Update links</button></div><div id="engineerOverviewGithub" class="github-project-list"></div></div></div><div class="content-card"><div class="card-heading"><div><h3>Recommended opportunities</h3><p>Published company jobs you can apply for</p></div><button type="button" class="mini-btn" data-jump-tab="jobs">View available projects</button></div><div id="freelancerSuggested" class="project-list"></div></div>`;
+   else if(role==='partner') body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Referrals submitted</span><strong id="partnerReferralCount">—</strong><small>Your submitted business leads</small></div><div class="metric-card"><span>Candidates submitted</span><strong id="partnerCandidateCount">—</strong><small>Your candidate pipeline</small></div><div class="metric-card"><span>Commission earned</span><strong id="partnerCommissionTotal">—</strong><small>Approved and paid amounts</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Suggested opportunities</h3><p>Published opportunities you can refer candidates for</p></div></div><div id="partnerSuggested" class="project-list"></div></div>`;
+   else if(role==='company') body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Projects posted</span><strong id="companyJobsCount">—</strong><small>Your published and draft jobs</small></div><div class="metric-card"><span>Manpower requests</span><strong id="companyRequestsCount">—</strong><small>Requests submitted</small></div><div class="metric-card"><span>Suggested freelancers</span><strong id="companyTalentCount">—</strong><small>Profiles matching the portal</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Suggested freelancers</h3><p>Discover talent profiles available in the portal</p></div></div><div id="companySuggestedTalent" class="talent-grid"></div></div>`;
+   else body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Registered accounts</span><strong id="adminUserCount">—</strong><small>All portal users</small></div><div class="metric-card"><span>Pending approvals</span><strong id="adminPendingCount">—</strong><small>Awaiting review</small></div><div class="metric-card"><span>Published projects</span><strong id="adminJobCount">—</strong><small>Open opportunities</small></div></div><p>Manage account approvals, project listings, manpower requests and partner referrals from the menu.</p>`;
   }
   else if(it.id==='users')body='<div id="adminUsers" class="project-list">Loading accounts…</div>';
   else if(it.id==='rankings')body=`<p class="form-note rank-admin-intro">Assign a score from 0 to 100. Rank labels are calculated automatically and shown in each engineer dashboard. Only administrators can change scores.</p><input class="search-input" id="rankSearch" placeholder="Search freelancers by name or email"><div id="adminRankings" class="project-list rank-admin-list">Loading freelancer rankings…</div>`;
-  else if(it.id==='engineers' && role==='admin')body=`<div class="engineer-admin-grid"><form id="adminEngineerProjectForm" class="project-form"><h3>Create and assign project</h3><label>Project title<input name="title" required maxlength=180></label><label>Engineer<select name="engineer_id" id="adminEngineerSelect" required><option value="">Loading approved engineers…</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><div class="form-row"><label>Start date<input name="start_date" type="date"></label><label>Due date<input name="due_date" type="date"></label></div><label>Project status<select name="status"><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="on_hold">On hold</option><option value="completed">Completed</option></select></label><button class="btn btn-primary">Create project</button></form><form id="adminEngineerTaskForm" class="project-form"><h3>Create and assign task</h3><label>Project<select name="project_id" id="adminEngineerProjectSelect" required><option value="">Create a project first</option></select></label><label>Task title<input name="title" required maxlength="180"></label><label>Instructions<textarea name="description" rows="3"></textarea></label><label>Due date<input name="due_date" type="date"></label><label>Priority
-    <select name="priority">
-        <option value="medium">Medium</option>
-        <option value="low">Low</option>
-        <option value="high">High</option>
-        <option value="urgent">Urgent</option>
-    </select>
-</label><button class="btn btn-primary">Assign task</button></form><form id="adminEngineerPaymentForm" class="project-form"><h3>Add payment / earnings</h3><label>Engineer<select name="engineer_id" class="admin-engineer-select" required><option value="">Loading engineers…</option></select></label><label>Project<select name="project_id" class="admin-project-select"><option value="">Optional</option></select></label><div class="form-row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>INR</option><option>USD</option></select></label></div><label>Payment status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Save payment record</button></form></div><h3>Assigned engineer projects</h3><div id="adminEngineerProjects" class="project-list">Loading…</div><h3>Assigned engineer tasks</h3><div id="adminEngineerTasks" class="project-list">Loading…</div><h3>Payment records</h3><div id="adminEngineerPayments" class="project-list">Loading…</div>`;
-  else if(it.id==='jobs' && role==='factory')body=`<form id="createJobForm" class="project-form"><label>Project / job title<input name="title" required></label><label>Job type<select name="job_type"><option value="freelance">Freelance project</option><option value="permanent">Permanent</option><option value="temporary">Temporary</option><option value="contract">Contract</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><label>Skills (comma separated)<input name="skills"></label><div class="form-row"><label>Location<input name="location"></label><label>Vacancies<input name="vacancies" type="number" min="1" value="1"></label></div><div class="form-row"><label>Minimum budget (₹)<input name="salary_min" type="number" min="0"></label><label>Maximum budget (₹)<input name="salary_max" type="number" min="0"></label></div><button class="btn btn-primary">Publish project</button></form><div id="factoryJobs" class="project-list"></div>`;
+  else if(it.id==='engineers' && role==='admin')body=`<div class="engineer-admin-grid"><form id="adminEngineerProjectForm" class="project-form"><h3>Create and assign project</h3><label>Project title<input name="title" required maxlength=180></label><label>Engineer<select name="engineer_id" id="adminEngineerSelect" required><option value="">Loading approved engineers…</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><div class="form-row"><label>Start date<input name="start_date" type="date"></label><label>Due date<input name="due_date" type="date"></label></div><label>Project status<select name="status"><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="on_hold">On hold</option><option value="completed">Completed</option></select></label><button class="btn btn-primary">Create project</button></form><form id="adminEngineerTaskForm" class="project-form"><h3>Create and assign task</h3><label>Project<select name="project_id" id="adminEngineerProjectSelect" required><option value="">Create a project first</option></select></label><label>Task title<input name="title" required maxlength="180"></label><label>Instructions<textarea name="description" rows="3"></textarea></label><label>Due date<input name="due_date" type="date"></label><label>Priority<select name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></label><button class="btn btn-primary">Assign task</button></form><form id="adminEngineerPaymentForm" class="project-form"><h3>Add payment / earnings</h3><label>Engineer<select name="engineer_id" class="admin-engineer-select" required><option value="">Loading engineers…</option></select></label><label>Project<select name="project_id" class="admin-project-select"><option value="">Optional</option></select></label><div class="form-row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>INR</option><option>USD</option></select></label></div><label>Payment status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Save payment record</button></form></div><h3>Assigned freelancer projects</h3><div id="adminEngineerProjects" class="project-list">Loading…</div><h3>Assigned engineer tasks</h3><div id="adminEngineerTasks" class="project-list">Loading…</div><h3>Payment records</h3><div id="adminEngineerPayments" class="project-list">Loading…</div>`;
+  else if(it.id==='jobs' && role==='company')body=`<form id="createJobForm" class="project-form"><label>Project / job title<input name="title" required></label><label>Job type<select name="job_type"><option value="freelance">Freelance project</option><option value="permanent">Permanent</option><option value="temporary">Temporary</option><option value="contract">Contract</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><label>Skills (comma separated)<input name="skills"></label><div class="form-row"><label>Location<input name="location"></label><label>Vacancies<input name="vacancies" type="number" min="1" value="1"></label></div><div class="form-row"><label>Minimum budget (₹)<input name="salary_min" type="number" min="0"></label><label>Maximum budget (₹)<input name="salary_max" type="number" min="0"></label></div><button class="btn btn-primary">Publish project</button></form><div id="factoryJobs" class="project-list"></div>`;
   else if(it.id==='jobs' && role==='admin')body='<div id="adminJobs" class="project-list">Loading jobs…</div>';
   else if(it.id==='jobs')body='<div id="availableJobs" class="project-list">Loading projects…</div>';
-  else if(it.id==='applications' && role==='factory')body='<div id="companyApplications" class="project-list">Loading project applications…</div>';
+  else if(it.id==='applications' && role==='company')body='<div id="companyApplications" class="project-list">Loading project applications…</div>';
   else if(it.id==='analytics' && role==='freelancer')body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Total assigned projects</span><strong id="analyticsProjectsTotal">—</strong><small>Projects assigned by Admin</small></div><div class="metric-card"><span>Completed projects</span><strong id="analyticsProjectsCompleted">—</strong><small>All assigned tasks completed</small></div><div class="metric-card"><span>Task completion rate</span><strong id="analyticsTaskCompletion">—</strong><small>Completed tasks divided by all tasks</small></div></div><div class="content-card freelancer-chart-card"><div class="card-heading"><div><h3>Project completion</h3><p>Completion percentage calculated from completed tasks in each project</p></div></div><div id="engineerAnalyticsChart" class="engineer-analytics-chart"></div><div id="engineerAnalyticsProjectProgress" class="engineer-project-grid"></div></div><div class="content-card"><div class="card-heading"><div><h3>Task status breakdown</h3><p>Live status of tasks assigned to you</p></div></div><div id="engineerTaskStatusBreakdown" class="status-breakdown"></div></div>`;
   else if(it.id==='applications' && role==='freelancer')body='<h3>Projects assigned by Admin</h3><div id="engineerMyProjectsOverview" class="project-list">Loading assigned projects…</div><h3 style="margin-top:24px">Company job applications</h3><div id="myPortalApplications" class="project-list">Loading applications…</div>';
   else if(it.id==='applications')body='<div id="myPortalApplications" class="project-list">Loading applications…</div>'; 
-  else if(it.id==='requests')body=role==='factory'?`<form id="manpowerRequestForm" class="project-form"><label>Facility / company name<input name="facility_name" required></label><label>Industry<input name="industry"></label><label>Contact person<input name="contact_person" required></label><label>Contact email<input name="contact_email" type="email" required></label><label>Phone<input name="contact_phone"></label><label>Roles required<input name="roles_required" required></label><div class="form-row"><label>Headcount<input name="headcount" type="number" min="1" required></label><label>Location<input name="location" required></label></div><label>Employment type<select name="employment_type"><option value="temporary">Temporary</option><option value="permanent">Permanent</option><option value="contract">Contract</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Submit manpower request</button></form><div id="factoryRequests" class="project-list"></div>`:'<div id="adminRequests" class="project-list">Loading requests…</div>';
-  else if(it.id==='requirements' && role==='partner')body=`<div class="content-card"><div class="card-heading"><div><h3>Assigned job requirements</h3><p>Requirements assigned to your agency by Deekistha Admin. Update your sourcing progress and notes; the Admin Portal will show your updates.</p></div></div><div id="partnerAssignedRequirements" class="project-list">Loading assigned requirements…</div></div>`;
-  else if(it.id==='agency-profile')body=`<div class="partner-profile-intro"><p>Complete your agency details so the Deeksha team can identify your organization and coordinate referrals.</p><span id="partnerProfileCompletion" class="status">Profile not completed</span></div><form id="partnerAgencyProfileForm" class="project-form partner-form"><div class="form-row"><label>Agency / company name<input name="agency_name" required maxlength="180" placeholder="Your recruitment agency"></label><label>Primary contact person<input name="contact_person" required></label></div><div class="form-row"><label>Business email<input name="contact_email" type="email" required></label><label>Business phone<input name="phone" type="tel"></label></div><div class="form-row"><label>Website<input name="website" type="url" placeholder="https://"></label><label>Business registration number<input name="registration_number"></label></div><div class="form-row"><label>Country<input name="country" required></label><label>City / region<input name="city"></label></div><label>Office address<textarea name="address" rows="2"></textarea></label><label>Recruitment specialties (comma separated)<input name="specialties_text" placeholder="IT, healthcare, manufacturing"></label><label>Service regions (comma separated)<input name="service_regions_text" placeholder="United States, India"></label><label>About your agency<textarea name="about" rows="3"></textarea></label><label>Preferred commission / payout contact email<input name="payout_contact_email" type="email"></label><button class="btn btn-primary">Save agency profile</button></form>`;
-  else if(it.id==='referrals')body=`<form id="referralForm" class="project-form partner-form"><h3>Introduce a company or hiring lead</h3><div class="form-row"><label>Contact person<input name="contact_name" required></label><label>Company / client name<input name="company_name" required></label></div><div class="form-row"><label>Contact email<input name="contact_email" type="email"></label><label>Contact phone<input name="contact_phone" type="tel"></label></div><div class="form-row"><label>Lead type<select name="lead_type"><option value="hiring_requirement">Hiring requirement</option><option value="staffing_contract">Staffing contract</option><option value="business_partnership">Business partnership</option><option value="other">Other</option></select></label><label>Estimated opportunity value<input name="estimated_value" type="number" min="0" step="0.01"></label></div><label>Currency<select name="currency"><option value="USD">USD</option><option value="INR">INR</option></select></label><label>Opportunity details<textarea name="opportunity_notes" rows="4" required placeholder="Hiring needs, roles, headcount, location, timeline..."></textarea></label><button class="btn btn-primary">Submit company referral</button></form><div class="content-card"><h3>My company referrals</h3><div id="partnerMyReferrals" class="project-list">Loading referrals…</div></div>`;
-  else if(it.id==='candidates')body=`<form id="candidateForm" class="project-form partner-form"><h3>Submit a candidate</h3><div class="form-row"><label>Candidate full name<input name="candidate_name" required></label><label>Candidate email<input name="candidate_email" type="email"></label></div><div class="form-row"><label>Phone<input name="candidate_phone" type="tel"></label><label>Professional title<input name="candidate_title" placeholder="Senior Java Developer"></label></div><label>Related opportunity<select name="job_id" id="partnerCandidateJob"><option value="">General candidate submission</option></select></label><label>Skills (comma separated)<input name="skills" required placeholder="Java, AWS, Kubernetes"></label><div class="form-row"><label>Experience years<input name="experience_years" type="number" min="0" step="0.5"></label><label>Current location<input name="location"></label></div><div class="form-row"><label>LinkedIn profile URL<input name="linkedin_url" type="url" placeholder="https://linkedin.com/in/..."></label><label>Resume URL (private link)<input name="resume_url" type="url" placeholder="Secure document link"></label></div><label>Availability<select name="availability"><option value="immediate">Immediate</option><option value="2_weeks">Within 2 weeks</option><option value="1_month">Within a month</option><option value="not_sure">To be confirmed</option></select></label><label>Candidate notes<textarea name="notes" rows="3"></textarea></label><label class="partner-consent"><input type="checkbox" name="consent_confirmed" value="true" required> I confirm the candidate has given permission for me to share their information with Deeksha Consultancy for recruitment purposes.</label><button class="btn btn-primary">Submit candidate for review</button></form><div class="content-card"><h3>My submitted candidates</h3><div id="partnerMyCandidates" class="project-list">Loading candidates…</div></div>`;
-  else if(it.id==='pipeline')body=`<div class="partner-pipeline-summary" id="partnerPipelineSummary"></div><div class="content-card"><div class="card-heading"><div><h3>Candidate pipeline</h3><p>Track the progress of candidates submitted by your agency</p></div></div><div id="partnerPipelineCandidates" class="project-list"></div></div><div class="content-card"><div class="card-heading"><div><h3>Company lead pipeline</h3><p>Track company referrals and sales progress</p></div></div><div id="partnerPipelineReferrals" class="project-list"></div></div>`;
-  else if(it.id==='performance')body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Candidate conversion</span><strong id="partnerConversionRate">—</strong><small>Placements divided by candidates</small></div><div class="metric-card"><span>Open company leads</span><strong id="partnerOpenLeads">—</strong><small>Leads not yet converted or closed</small></div><div class="metric-card"><span>Pending commission</span><strong id="partnerPendingCommission">—</strong><small>Awaiting admin approval</small></div></div><div class="content-card"><h3>Monthly activity</h3><div id="partnerMonthlyActivity" class="project-list"></div></div>`;
+  else if(it.id==='requests')body=role==='company'?`<form id="manpowerRequestForm" class="project-form"><label>Facility / company name<input name="facility_name" required></label><label>Industry<input name="industry"></label><label>Contact person<input name="contact_person" required></label><label>Contact email<input name="contact_email" type="email" required></label><label>Phone<input name="contact_phone"></label><label>Roles required<input name="roles_required" required></label><div class="form-row"><label>Headcount<input name="headcount" type="number" min="1" required></label><label>Location<input name="location" required></label></div><label>Employment type<select name="employment_type"><option value="temporary">Temporary</option><option value="permanent">Permanent</option><option value="contract">Contract</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Submit manpower request</button></form><div id="factoryRequests" class="project-list"></div>`:'<div id="adminRequests" class="project-list">Loading requests…</div>';
+  else if(it.id==='referrals')body=`<form id="referralForm" class="project-form"><label>Contact name<input name="contact_name" required></label><label>Company name<input name="company_name"></label><label>Contact email<input name="contact_email" type="email"></label><label>Contact phone<input name="contact_phone"></label><label>Opportunity notes<textarea name="opportunity_notes"></textarea></label><button class="btn btn-primary">Submit referral</button></form>`;
+  else if(it.id==='candidates')body=`<form id="candidateForm" class="project-form"><label>Candidate name<input name="candidate_name" required></label><label>Candidate email<input name="candidate_email" type="email"></label><label>Phone<input name="candidate_phone"></label><label>Professional title<input name="candidate_title"></label><label>Skills (comma separated)<input name="skills"></label><label>Experience years<input name="experience_years" type="number" min="0" step="0.5"></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Submit candidate</button></form>`;
   else if(it.id==='engineerProjects' && role==='freelancer')body='<div class="engineer-project-toolbar"><span class="form-note">Projects assigned to you by the administrator</span><span id="engineerProjectCount" class="status">0 projects</span></div><div id="engineerMyProjects" class="engineer-project-grid">Loading assigned projects…</div>';
   else if(it.id==='engineerTasks' && role==='freelancer')body='<div class="engineer-task-toolbar"><p class="form-note">Move your tasks forward by updating their status. Changes refresh project completion and analytics.</p><input id="engineerTaskSearch" class="search-input" placeholder="Search tasks or projects…"></div><div id="engineerMyTasks" class="engineer-task-board">Loading assigned tasks…</div>';
   else if(it.id==='engineerEarnings' && role==='freelancer')body='<div id="engineerMyEarnings" class="project-list">Loading earnings…</div>';
   else if(it.id==='profile')body=`<form id="freelancerProfileSupabase" class="project-form"><label>Professional title<input name="professional_title" placeholder="e.g. Frontend Developer"></label><label>Skills (comma separated)<input name="skills" placeholder="HTML, CSS, JavaScript"></label><label>About you<textarea name="bio" rows="4"></textarea></label><label>Portfolio URL<input name="portfolio_url" type="url" placeholder="https://your-portfolio.example"></label><label>GitHub profile URL<input name="github_url" type="url" placeholder="https://github.com/yourname"></label><label>GitHub projects (one per line: Project name | URL | short description)<textarea name="github_projects_text" rows="5" placeholder="Portfolio site | https://github.com/you/project | Responsive portfolio
 Task manager | https://github.com/you/task-manager | Full-stack task app"></textarea></label><label>Experience years<input name="experience_years" type="number" min="0" step="0.5"></label><div class="form-row"><label>Expected hourly rate (₹)<input name="hourly_rate" type="number" min="0" step="1" placeholder="e.g. 800"></label><label>Rate currency<select name="rate_currency"><option value="INR">INR (₹)</option><option value="USD">USD ($)</option></select></label></div><p class="form-note">Your rank is assigned by the Deeksha administrator and cannot be changed here.</p><button class="btn btn-primary">Save profile</button></form>`;
-  else if(it.id==='partners')body=`<div class="partner-admin-toolbar"><p>Review agency partner accounts, approval status and agency profiles.</p><input id="adminPartnerSearch" class="search-input" placeholder="Search partner agencies…"></div><div id="adminPartnerList" class="project-list">Loading partner agencies…</div>`;
-  else if(it.id==='partner-submissions')body=`<div class="content-card"><div class="card-heading"><div><h3>Assign job requirements to partners</h3><p>Choose a factory manpower requirement and the agency responsible for sourcing.</p></div></div><form id="adminRequirementAssignForm" class="project-form"><label>Factory job requirement<select name="manpower_request_id" id="adminRequirementSelect" required><option value="">Loading requirements…</option></select></label><label>Partner / agency<select name="partner_id" id="adminRequirementPartnerSelect" required><option value="">Loading partners…</option></select></label><label>Instructions for partner<textarea name="admin_instructions" rows="2" placeholder="Skills priority, interview timeline, special requirements…"></textarea></label><button class="btn btn-primary">Assign requirement</button></form><div id="adminRequirementAssignments" class="project-list">Loading assignments…</div></div><div class="content-card"><h3>Company referrals</h3><div id="adminPartnerReferrals" class="project-list">Loading referrals…</div></div><div class="content-card"><h3>Candidate submissions</h3><div id="adminPartnerCandidates" class="project-list">Loading candidates…</div></div>`;
-  else if(it.id==='partner-commissions')body=`<div class="content-card"><div class="card-heading"><div><h3>Set partner commission rule</h3><p>Choose a fixed fee or percentage of the agreed base amount.</p></div></div><form id="adminPartnerRuleForm" class="project-form"><label>Partner agency<select name="partner_id" id="adminPartnerRuleSelect" required><option value="">Loading partners…</option></select></label><div class="form-row"><label>Commission type<select name="commission_type"><option value="fixed">Fixed amount</option><option value="percentage">Percentage</option></select></label><label>Fixed amount / percentage rate<input name="rate_value" type="number" min="0.01" step="0.01" required></label></div><label>Currency<select name="currency"><option value="USD">USD</option><option value="INR">INR</option></select></label><label>Applies to<select name="applies_to"><option value="candidate_placement">Candidate placement</option><option value="company_referral">Company referral</option><option value="both">Both</option></select></label><label>Rule notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Save commission rule</button></form><div id="adminPartnerRules" class="project-list"></div></div><div class="content-card"><h3>Create commission record</h3><form id="adminPartnerCommissionForm" class="project-form"><label>Partner agency<select name="partner_id" class="admin-partner-select" required><option value="">Loading partners…</option></select></label><div class="form-row"><label>Commission type<select name="commission_type"><option value="fixed">Fixed amount</option><option value="percentage">Percentage of base amount</option></select></label><label>Currency<select name="currency"><option value="USD">USD</option><option value="INR">INR</option></select></label></div><div class="form-row"><label>Fixed commission amount<input name="fixed_amount" type="number" min="0.01" step="0.01"></label><label>Base amount (percentage only)<input name="base_amount" type="number" min="0" step="0.01"></label></div><label>Percentage rate<input name="rate_value" type="number" min="0.01" max="100" step="0.01"></label><div class="form-row"><label>Source type<select name="source_type"><option value="candidate_placement">Candidate placement</option><option value="company_referral">Company referral</option><option value="other">Other</option></select></label><label>Source record ID (optional)<input name="source_id" placeholder="Candidate / referral UUID"></label></div><label>Description<input name="description" required></label><button class="btn btn-primary">Create commission</button></form></div><div class="content-card"><h3>Commission ledger</h3><div id="adminPartnerCommissions" class="project-list"></div></div><div class="content-card"><h3>Partner payout requests</h3><div id="adminPartnerPayouts" class="project-list"></div></div>`;
+  else if(it.id==='partners')body='<div id="adminReferrals" class="project-list">Loading referrals…</div>';
   else if(it.id==='suggested')body='<div id="partnerSuggestedList" class="project-list">Loading suggested opportunities…</div>';
   else if(it.id==='talent')body='<div id="factorySuggestedList" class="talent-grid">Loading suggested freelancers…</div>';
-  else if(it.id==='commissions')body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Pending</span><strong id="partnerCommissionPending">—</strong></div><div class="metric-card"><span>Approved</span><strong id="partnerCommissionApproved">—</strong></div><div class="metric-card"><span>Paid</span><strong id="partnerCommissionPaid">—</strong></div></div><div class="content-card"><div class="card-heading"><div><h3>Commission ledger</h3><p>Fixed and percentage commissions are calculated and approved by Admin</p></div></div><div id="partnerCommissions" class="project-list">Loading commissions…</div></div><div class="content-card"><div class="card-heading"><div><h3>Payout requests</h3><p>Request a payout for approved commissions</p></div></div><form id="partnerPayoutForm" class="project-form"><div class="form-row"><label>Amount<input name="requested_amount" type="number" min="1" step="0.01" required></label><label>Currency<select name="currency"><option value="USD">USD</option><option value="INR">INR</option></select></label></div><label>Payment method preference<select name="payment_method"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option><option value="other">Other / discuss with Admin</option></select></label><label>Payment contact email<input name="payment_email" type="email" required></label><label>Notes<textarea name="notes" rows="2"></textarea></label><button class="btn btn-primary">Request payout</button></form><div id="partnerPayoutRequests" class="project-list"></div></div>`;
+  else if(it.id==='commissions')body='<div id="partnerCommissions" class="project-list">Loading commissions…</div>';
   html+=`<div class="dash-panel ${it.id==='overview'?'':'hidden'}" data-portal-section="${it.id}">${portalPanel(it.label,'Manage this area securely.',body)}</div>`;
  }
  $("#portalContent").innerHTML=html;wirePortalForms();$$("[data-jump-tab]").forEach(b=>b.addEventListener("click",()=>showPortalTab(b.dataset.jumpTab)));loadPortalData().catch(e=>toast(e.message));showPortalTab('overview');
 }
-function roleLabel(r){
-    return ({
-        freelancer: 'Freelancer',
-        partner: 'Partner / Agency',
-        factory: 'Company / Factory',
-        admin: 'Administrator'
-    })[r] || r;
-}
+function roleLabel(r){return ({freelancer:'Freelancer',partner:'Factory',company:'Company',admin:'Administrator'})[r]||r;}
 function rankLabel(score){const n=Number(score)||0;if(n>=95)return 'Platinum';if(n>=80)return 'Gold';if(n>=60)return 'Silver';if(n>=40)return 'Bronze';return 'Beginner';}
 function profileCompletion(profile){if(!profile)return 0;const checks=[!!profile.professional_title,Array.isArray(profile.skills)&&profile.skills.length>0,!!profile.bio,!!profile.portfolio_url,profile.experience_years!==null&&profile.experience_years!==undefined,profile.hourly_rate!==null&&profile.hourly_rate!==undefined];return Math.round(checks.filter(Boolean).length/checks.length*100);}
 function makeActivityChart(apps){const now=new Date();const buckets=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);buckets.push({key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleDateString(undefined,{month:'short'}),count:0});}for(const a of apps){if(!a.created_at)continue;const d=new Date(a.created_at);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;const b=buckets.find(x=>x.key===key);if(b)b.count++;}const max=Math.max(1,...buckets.map(x=>x.count));const pts=buckets.map((b,i)=>`${30+i*104},${130-(b.count/max)*95}`).join(' ');return `<svg class="freelancer-chart" viewBox="0 0 560 170" role="img" aria-label="Applications submitted over the last six months"><line x1="25" y1="135" x2="540" y2="135"/><line x1="25" y1="85" x2="540" y2="85"/><line x1="25" y1="35" x2="540" y2="35"/><polyline points="${pts}"/><g>${buckets.map((b,i)=>`<circle cx="${30+i*104}" cy="${130-(b.count/max)*95}" r="4"/><text x="${30+i*104}" y="158" text-anchor="middle">${b.label}</text>`).join('')}</g></svg>`;}
@@ -213,13 +197,8 @@ function wirePortalForms(){
  const sb=getSupabase();
  const job=$('#createJobForm');if(job)job.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(job);d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.vacancies=Number(d.vacancies);d.salary_min=d.salary_min?Number(d.salary_min):null;d.salary_max=d.salary_max?Number(d.salary_max):null;d.factory_id=activeProfile.id;d.status='published';const {error}=await sb.from('jobs').insert(d);if(error)toast(error.message);else{toast('Project published.');job.reset();loadPortalData();}});
  const mf=$('#manpowerRequestForm');if(mf)mf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(mf);d.headcount=Number(d.headcount);d.factory_id=activeProfile.id;const {error}=await sb.from('manpower_requests').insert(d);if(error)toast(error.message);else{toast('Manpower request submitted.');mf.reset();loadPortalData();}});
- const rf=$('#referralForm');if(rf)rf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(rf);d.partner_id=activeProfile.id;d.estimated_value=d.estimated_value?Number(d.estimated_value):null;const {error}=await sb.from('referrals').insert(d);if(error)toast(error.message);else{toast('Company referral submitted for review.');rf.reset();loadPortalData();}});
- const cf=$('#candidateForm');if(cf)cf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(cf);d.partner_id=activeProfile.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.experience_years=d.experience_years?Number(d.experience_years):null;d.job_id=d.job_id||null;d.consent_confirmed=!!cf.elements.namedItem('consent_confirmed')?.checked;if(!d.consent_confirmed){toast('Please confirm candidate consent before submitting.');return;}const {error}=await sb.from('candidate_submissions').insert(d);if(error)toast(error.message);else{toast('Candidate submitted for review.');cf.reset();loadPortalData();}});
- const apf=$('#partnerAgencyProfileForm');if(apf)apf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(apf);d.partner_id=activeProfile.id;d.specialties=(d.specialties_text||'').split(',').map(x=>x.trim()).filter(Boolean);d.service_regions=(d.service_regions_text||'').split(',').map(x=>x.trim()).filter(Boolean);delete d.specialties_text;delete d.service_regions_text;const {error}=await sb.from('partner_agency_profiles').upsert(d,{onConflict:'partner_id'});toast(error?error.message:'Agency profile saved.');if(!error)loadPortalData();});
- const ppf=$('#partnerPayoutForm');if(ppf)ppf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(ppf);d.partner_id=activeProfile.id;d.requested_amount=Number(d.requested_amount);const [commissionResult,payoutResult]=await Promise.all([sb.from('commissions').select('amount,currency,status').eq('partner_id',activeProfile.id),sb.from('partner_payout_requests').select('requested_amount,currency,status').eq('partner_id',activeProfile.id)]);if(commissionResult.error||payoutResult.error){toast((commissionResult.error||payoutResult.error).message);return;}const currency=d.currency||'USD';const approved=commissionResult.data.filter(x=>x.currency===currency&&x.status==='approved').reduce((sum,x)=>sum+Number(x.amount||0),0);const alreadyRequested=payoutResult.data.filter(x=>x.currency===currency&&!['rejected'].includes(x.status)).reduce((sum,x)=>sum+Number(x.requested_amount||0),0);const available=Math.max(0,approved-alreadyRequested);if(d.requested_amount>available){toast(`Available ${currency} commission for payout is ${available.toFixed(2)}. Reduce the requested amount or wait for more commissions to be approved.`);return;}const {error}=await sb.from('partner_payout_requests').insert(d);toast(error?error.message:'Payout request submitted to Admin.');if(!error){ppf.reset();loadPortalData();}});
- const arf=$('#adminRequirementAssignForm');if(arf)arf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(arf);d.assigned_by=activeProfile.id;const {error}=await sb.from('partner_requirement_assignments').upsert(d,{onConflict:'manpower_request_id,partner_id'});toast(error?error.message:'Job requirement assigned to partner.');if(!error){arf.reset();loadPortalData();}});
- const prf=$('#adminPartnerRuleForm');if(prf)prf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(prf);d.rate_value=Number(d.rate_value);d.is_active=true;if(d.commission_type==='percentage'&&d.rate_value>100){toast('Percentage commission rate cannot exceed 100%.');return;}const {error}=await sb.from('partner_commission_rules').insert(d);toast(error?error.message:'Commission rule saved.');if(!error){prf.reset();loadPortalData();}});
- const pcf=$('#adminPartnerCommissionForm');if(pcf)pcf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(pcf);const type=d.commission_type;if(type==='percentage'&&Number(d.rate_value)>100){toast('Percentage commission rate cannot exceed 100%.');return;}const amount=type==='fixed'?Number(d.fixed_amount):Number(d.base_amount)*Number(d.rate_value)/100;if(!Number.isFinite(amount)||amount<=0){toast('Enter a valid fixed amount or base amount and percentage rate.');return;}const payload={partner_id:d.partner_id,amount,currency:d.currency,status:'pending',commission_type:type,rate_value:type==='percentage'?Number(d.rate_value):null,base_amount:type==='percentage'?Number(d.base_amount):null,source_type:d.source_type,source_id:d.source_id||null,description:d.description};const {error}=await sb.from('commissions').insert(payload);toast(error?error.message:`Commission created: ${d.currency} ${amount.toFixed(2)} (pending approval).`);if(!error){pcf.reset();loadPortalData();}});
+ const rf=$('#referralForm');if(rf)rf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(rf);d.partner_id=activeProfile.id;const {error}=await sb.from('referrals').insert(d);if(error)toast(error.message);else{toast('Referral submitted.');rf.reset();loadPortalData();}});
+ const cf=$('#candidateForm');if(cf)cf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(cf);d.partner_id=activeProfile.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.experience_years=d.experience_years?Number(d.experience_years):null;const {error}=await sb.from('candidate_submissions').insert(d);if(error)toast(error.message);else{toast('Candidate submitted.');cf.reset();loadPortalData();}});
  const pf=$('#freelancerProfileSupabase');if(pf)pf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(pf);d.user_id=activeProfile.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.github_projects=(d.github_projects_text||'').split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const [name,url,description]=line.split('|').map(x=>x.trim());return {name:name||'GitHub project',url:url||'',description:description||''};}).filter(x=>x.url);delete d.github_projects_text;d.experience_years=d.experience_years?Number(d.experience_years):null;d.hourly_rate=d.hourly_rate?Number(d.hourly_rate):null;const {error}=await sb.from('freelancer_profiles').upsert(d);toast(error?error.message:'Profile and rate saved.');if(!error)loadPortalData();});
  const ep=$('#adminEngineerProjectForm');if(ep)ep.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(ep);d.created_by=activeProfile.id;d.assigned_engineer_id=d.engineer_id;delete d.engineer_id;d.start_date=d.start_date||null;d.due_date=d.due_date||null;const {error}=await sb.from('engineer_projects').insert(d);toast(error?error.message:'Project created and assigned.');if(!error){ep.reset();loadPortalData();}});
  const et=$('#adminEngineerTaskForm');if(et)et.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(et);d.created_by=activeProfile.id;const {data:project,error:projectError}=await sb.from('engineer_projects').select('assigned_engineer_id').eq('id',d.project_id).single();if(projectError){toast(projectError.message);return;}d.assigned_to=project.assigned_engineer_id;d.due_date=d.due_date||null;const {error}=await sb.from('engineer_tasks').insert(d);toast(error?error.message:'Task assigned.');if(!error){et.reset();loadPortalData();}});
@@ -239,7 +218,6 @@ async function loadPortalData(){
   $$('[data-approve-user]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;const {error}=await sb.from('profiles').update({account_status:'approved'}).eq('id',b.dataset.approveUser);toast(error?error.message:'Account approved.');if(!error)loadPortalData();else b.disabled=false;}));
   $$('[data-save-rank]').forEach(b=>b.addEventListener('click',async()=>{const input=b.closest(".project-item")?.querySelector("[data-rank-value]");const rank=Number(input?.value);if(!Number.isInteger(rank)||rank<0||rank>100){toast('Rank must be a whole number from 0 to 100.');return;}b.disabled=true;const {error}=await sb.from('freelancer_profiles').upsert({user_id:b.dataset.saveRank,rank_level:rank});toast(error?error.message:`Rank updated: ${rankLabel(rank)} (${rank}/100).`);b.disabled=false;if(!error)loadPortalData();}));
   await loadAdminEngineerData(sb);
-  await loadPartnerAdminData(sb);
  } else if(role==='freelancer'){
   const [j,a,fp]=await Promise.all([sb.from('jobs').select('id,title,job_type,description,skills,location,vacancies,salary_min,salary_max').eq('status','published').order('created_at',{ascending:false}),sb.from('applications').select('id,status,created_at,jobs(title)').eq('freelancer_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('professional_title,skills,bio,portfolio_url,github_url,github_projects,experience_years,hourly_rate,rate_currency,rank_level').eq('user_id',id).maybeSingle()]);
   if(j.error)throw j.error;if(a.error)throw a.error;if(fp.error)throw fp.error;
@@ -251,51 +229,10 @@ async function loadPortalData(){
   if(fp.data){const f=$('#freelancerProfileSupabase');if(f){for(const [k,v] of Object.entries(fp.data)){const el=f.elements.namedItem(k);if(el)el.value=Array.isArray(v)?v.join(', '):(v??'');}const gh=f.elements.namedItem('github_projects_text');if(gh)gh.value=(fp.data.github_projects||[]).map(x=>[x.name,x.url,x.description].filter(Boolean).join(' | ')).join('\n');}}
   await loadEngineerWorkspaceData(sb,id);
  } else if(role==='partner'){
-  const [r,c,j,cm,profile,payouts,rules,assignedReqs]=await Promise.all([
-   sb.from('referrals').select('id,status,contact_name,company_name,contact_email,lead_type,created_at,admin_notes').eq('partner_id',id).order('created_at',{ascending:false}),
-   sb.from('candidate_submissions').select('id,status,candidate_name,candidate_title,skills,experience_years,location,created_at,admin_notes,job_id').eq('partner_id',id).order('created_at',{ascending:false}),
-   sb.from('jobs').select('id,title,job_type,location,skills,salary_min,salary_max').eq('status','published').order('created_at',{ascending:false}),
-   sb.from('commissions').select('id,amount,currency,status,commission_type,rate_value,base_amount,description,created_at,paid_at').eq('partner_id',id).order('created_at',{ascending:false}),
-   sb.from('partner_agency_profiles').select('*').eq('partner_id',id).maybeSingle(),
-   sb.from('partner_payout_requests').select('id,requested_amount,currency,status,payment_method,payment_email,created_at,admin_notes,paid_at').eq('partner_id',id).order('created_at',{ascending:false}),
-   sb.from('partner_commission_rules').select('id,commission_type,rate_value,currency,applies_to,notes,is_active').eq('partner_id',id).eq('is_active',true),
-   sb.from('partner_requirement_assignments').select('id,manpower_request_id,partner_id,status,partner_notes,candidate_count,admin_instructions,created_at,updated_at,manpower_requests(id,facility_name,industry,roles_required,headcount,location,employment_type,expected_start_date,notes,status,contact_person)').eq('partner_id',id).order('created_at',{ascending:false})
-  ]);
-  for(const q of [r,c,j,cm,profile,payouts,rules,assignedReqs])if(q.error)throw q.error;
-  const referrals=r.data||[], candidates=c.data||[], jobs=j.data||[], commissions=cm.data||[], payoutRows=payouts.data||[], assignedRequirements=assignedReqs.data||[];
-  const put=(key,value)=>{const el=document.getElementById(key);if(el)el.textContent=String(value)};
-  const placed=candidates.filter(x=>['placed','hired','completed'].includes(String(x.status||'').toLowerCase())).length;
-  put('partnerReferralCount',referrals.length);put('partnerCandidateCount',candidates.length);put('partnerPlacementCount',placed);
-  const currencyTotals=(rows,filter)=>rows.filter(filter).reduce((acc,x)=>{const cur=x.currency||'USD';acc[cur]=(acc[cur]||0)+Number(x.amount||0);return acc;},{});
-  const approvedTotals=currencyTotals(commissions,x=>['approved','paid'].includes(x.status));
-  const pendingTotals=currencyTotals(commissions,x=>['pending','submitted'].includes(x.status));
-  const paidTotals=currencyTotals(commissions,x=>x.status==='paid');
-  const fmtTotals=obj=>Object.entries(obj).map(([cur,val])=>`${cur==='USD'?'$':cur==='INR'?'₹':cur+' '}${val.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`).join(' · ')||'—';
-  put('partnerCommissionTotal',fmtTotals(approvedTotals));put('partnerPendingCommission',fmtTotals(pendingTotals));
-  put('partnerCommissionPending',fmtTotals(pendingTotals));put('partnerCommissionApproved',fmtTotals(currencyTotals(commissions,x=>x.status==='approved')));put('partnerCommissionPaid',fmtTotals(paidTotals));
-  put('partnerOpenLeads',referrals.filter(x=>!['converted','closed','rejected'].includes(String(x.status||'').toLowerCase())).length);
-  put('partnerConversionRate',candidates.length?`${Math.round(placed/candidates.length*100)}%`:'0%');
-  renderRows('partnerSuggested',(jobs).slice(0,5).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Open opportunity</span></article>`));
-  renderRows('partnerSuggestedList',jobs.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}${x.salary_min||x.salary_max?` · ${x.salary_min||'—'}–${x.salary_max||'—'}`:''}</p></div><span class="status">Published</span></article>`));
-  const profileForm=$('#partnerAgencyProfileForm');
-  if(profileForm){const d=profile.data||{};for(const [k,v] of Object.entries(d)){const el=profileForm.elements.namedItem(k);if(el)el.value=Array.isArray(v)?v.join(', '):(v??'');}const st=profileForm.elements.namedItem('specialties_text');if(st)st.value=(d.specialties||[]).join(', ');const sr=profileForm.elements.namedItem('service_regions_text');if(sr)sr.value=(d.service_regions||[]).join(', ');const done=['agency_name','contact_person','contact_email','phone','country'].filter(k=>d[k]).length;put('partnerProfileCompletion',`${Math.round(done/5*100)}% profile complete`);}
-  const jobSelect=$('#partnerCandidateJob');if(jobSelect)jobSelect.innerHTML='<option value="">General candidate submission</option>'+jobs.map(x=>`<option value="${x.id}">${escapeHTML(x.title)}</option>`).join('');
-  renderRows('partnerAssignedRequirements',assignedRequirements.length?assignedRequirements.map(a=>{const q=a.manpower_requests||{};return `<article class="project-item partner-requirement-card"><div><b>${escapeHTML(q.facility_name||'Factory requirement')} — ${escapeHTML(q.roles_required||'Role not specified')}</b><p>${escapeHTML(q.industry||'Industry not specified')} · ${Number(q.headcount||0)} vacancies · ${escapeHTML(q.location||'Location not specified')} · ${escapeHTML(q.employment_type||'')}</p><p>${escapeHTML(q.notes||'No additional factory notes')}${a.admin_instructions?`<br><strong>Admin instructions:</strong> ${escapeHTML(a.admin_instructions)}`:''}</p><div class="form-row"><label>Sourcing status<select data-requirement-status="${a.id}">${['assigned','reviewing','sourcing','candidates_submitted','on_hold','completed'].map(v=>`<option value="${v}" ${a.status===v?'selected':''}>${v.replaceAll('_',' ')}</option>`).join('')}</select></label><label>Candidates sourced<input type="number" min="0" step="1" data-requirement-count="${a.id}" value="${Number(a.candidate_count||0)}"></label></div><label>Update / notes<textarea rows="2" data-requirement-notes="${a.id}" placeholder="Progress, candidate availability, blockers…">${escapeHTML(a.partner_notes||'')}</textarea></label><button class="mini-btn" data-save-requirement="${a.id}">Save update for Admin</button></div><span class="status">${escapeHTML(a.status||'assigned')}</span></article>`;}):['<div class="empty-state">No job requirements have been assigned to your agency yet. Please ask Admin to assign a factory requirement from Admin Portal → Partner pipeline.</div>']);
-  $$('[data-save-requirement]').forEach(b=>b.addEventListener('click',async()=>{const rid=b.dataset.saveRequirement;const patch={status:$(`[data-requirement-status="${rid}"]`)?.value||'assigned',candidate_count:Number($(`[data-requirement-count="${rid}"]`)?.value||0),partner_notes:$(`[data-requirement-notes="${rid}"]`)?.value||'',updated_at:new Date().toISOString()};b.disabled=true;const {error}=await sb.from('partner_requirement_assignments').update(patch).eq('id',rid).eq('partner_id',id);toast(error?error.message:'Sourcing update saved and visible to Admin.');if(!error)loadPortalData();else b.disabled=false;}));
-  renderRows('partnerMyReferrals',referrals.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.company_name||'Company lead')}</b><p>${escapeHTML(x.contact_name)} · ${escapeHTML(x.lead_type||'Business lead')} · ${new Date(x.created_at).toLocaleDateString()}${x.paid_at?' · Paid '+new Date(x.paid_at).toLocaleDateString():''}</p>${x.admin_notes?`<small class="partner-admin-note">Admin: ${escapeHTML(x.admin_notes)}</small>`:''}</div><span class="status status-${escapeHTML(x.status||'submitted')}">${escapeHTML(x.status||'submitted')}</span></article>`));
-  renderRows('partnerMyCandidates',candidates.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.candidate_name)}</b><p>${escapeHTML(x.candidate_title||'Candidate')} · ${(x.skills||[]).map(escapeHTML).join(', ')} · ${x.experience_years??'—'} years</p>${x.admin_notes?`<small class="partner-admin-note">Admin: ${escapeHTML(x.admin_notes)}</small>`:''}</div><span class="status status-${escapeHTML(x.status||'submitted')}">${escapeHTML(x.status||'submitted')}</span></article>`));
-  const activity=[...candidates.map(x=>({kind:'Candidate',title:x.candidate_name,status:x.status,created_at:x.created_at})),...referrals.map(x=>({kind:'Company lead',title:x.company_name||x.contact_name,status:x.status,created_at:x.created_at}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,6);
-  const pipelineEl=document.getElementById('partnerPipelineSummary');if(pipelineEl){const stages=[['Submitted',candidates.filter(x=>['submitted','pending'].includes(String(x.status||'').toLowerCase())).length],['Under review',candidates.filter(x=>['under_review','shortlisted','interviewing','offered'].includes(String(x.status||'').toLowerCase())).length],['Placed',placed],['Rejected',candidates.filter(x=>String(x.status||'').toLowerCase()==='rejected').length]];pipelineEl.innerHTML=stages.map(([label,count])=>`<span class="status">${label}: ${count}</span>`).join('');}
-  renderRows('partnerRecentActivity',activity.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${x.kind} · ${new Date(x.created_at).toLocaleDateString()}</p></div><span class="status">${escapeHTML(x.status||'submitted')}</span></article>`));
-  renderRows('partnerCommissionSnapshot',commissions.slice(0,5).map(x=>`<article class="project-item"><div><b>${x.currency==='INR'?'₹':x.currency==='USD'?'$':escapeHTML(x.currency+' ')}${Number(x.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</b><p>${escapeHTML(x.description||x.commission_type||'Commission')}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  renderRows('partnerPipelineCandidates',candidates.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.candidate_name)}</b><p>${escapeHTML(x.candidate_title||'Candidate')} · ${new Date(x.created_at).toLocaleDateString()}</p>${x.admin_notes?`<small class="partner-admin-note">${escapeHTML(x.admin_notes)}</small>`:''}</div><span class="status">${escapeHTML(x.status||'submitted')}</span></article>`));
-  renderRows('partnerPipelineReferrals',referrals.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.company_name||'Company lead')}</b><p>${escapeHTML(x.contact_name)} · ${new Date(x.created_at).toLocaleDateString()}</p>${x.admin_notes?`<small class="partner-admin-note">${escapeHTML(x.admin_notes)}</small>`:''}</div><span class="status">${escapeHTML(x.status||'submitted')}</span></article>`));
-  renderRows('partnerCommissions',commissions.map(x=>`<article class="project-item"><div><b>${x.currency==='INR'?'₹':x.currency==='USD'?'$':escapeHTML(x.currency+' ')}${Number(x.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</b><p>${escapeHTML(x.description||'Commission')} · ${escapeHTML(x.commission_type||'fixed')}${x.commission_type==='percentage'&&x.rate_value?` (${x.rate_value}% of ${x.base_amount})`:''}</p><small>${x.created_at?new Date(x.created_at).toLocaleDateString():''}${x.paid_at?' · Paid '+new Date(x.paid_at).toLocaleDateString():''}</small></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  renderRows('partnerPayoutRequests',payoutRows.map(x=>`<article class="project-item"><div><b>${x.currency==='INR'?'₹':'$'}${Number(x.requested_amount).toLocaleString()}</b><p>${escapeHTML(x.payment_method)} · ${escapeHTML(x.payment_email)} · ${new Date(x.created_at).toLocaleDateString()}</p>${x.admin_notes?`<small>${escapeHTML(x.admin_notes)}</small>`:''}</div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  renderRows('partnerMonthlyActivity',activity.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${x.kind} · ${new Date(x.created_at).toLocaleDateString()}</p></div><span class="status">${escapeHTML(x.status||'submitted')}</span></article>`));
-  // Show active partner-specific rules without exposing other agencies' commercial terms.
-  const ruleEl=document.getElementById('partnerCommissionSnapshot');if(ruleEl&&rules.data?.length){ruleEl.insertAdjacentHTML('beforeend',rules.data.map(x=>`<article class="project-item"><div><b>${x.commission_type==='percentage'?`${x.rate_value}%`:`${x.currency==='INR'?'₹':'$'}${Number(x.rate_value).toLocaleString()}`} commission rule</b><p>${escapeHTML(x.applies_to)} · ${escapeHTML(x.notes||'Active agency rule')}</p></div><span class="status">Active rule</span></article>`).join(''));}
- } else if(role==='factory'){
+  const [r,c,j,cm]=await Promise.all([sb.from('referrals').select('id,status,contact_name,company_name,created_at').eq('partner_id',id),sb.from('candidate_submissions').select('id,status,candidate_name,created_at').eq('partner_id',id),sb.from('jobs').select('id,title,job_type,location,skills,salary_min,salary_max').eq('status','published').order('created_at',{ascending:false}),sb.from('commissions').select('amount,currency,status').eq('partner_id',id)]);
+  for(const q of [r,c,j,cm])if(q.error)throw q.error;const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('partnerReferralCount',r.data.length);put('partnerCandidateCount',c.data.length);const earned=cm.data.filter(x=>['approved','paid'].includes(x.status));const byCurrency=earned.reduce((acc,x)=>{acc[x.currency]=(acc[x.currency]||0)+Number(x.amount||0);return acc;},{});put('partnerCommissionTotal',Object.entries(byCurrency).map(([cur,val])=>`${cur==='USD'?'$':'₹'}${val.toLocaleString()}`).join(' + ')||'₹0');
+  renderRows('partnerSuggested',(j.data||[]).slice(0,8).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Open opportunity</span></article>`));renderRows('partnerSuggestedList',(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Suggested</span></article>`));renderRows('partnerCommissions',cm.data.map(x=>`<article class="project-item"><div><b>${x.currency==='USD'?'$':'₹'}${Number(x.amount).toLocaleString()}</b><p>Commission record</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
+ } else if(role==='company'){
   const [j,m,t,apps]=await Promise.all([sb.from('jobs').select('title,job_type,status,location').eq('factory_id',id).order('created_at',{ascending:false}),sb.from('manpower_requests').select('facility_name,roles_required,headcount,status').eq('factory_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('user_id,professional_title,skills,experience_years,hourly_rate,rate_currency,profiles!inner(full_name,role)').limit(12),sb.from('applications').select('id,status,freelancer_id,jobs!inner(title,factory_id)').eq('jobs.factory_id',id).order('created_at',{ascending:false})]);
   if(j.error)throw j.error;if(m.error)throw m.error;if(t.error)throw t.error;if(apps.error)throw apps.error;const talentRows=(t.data||[]).filter(x=>x.profiles?.role==='freelancer');
   const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('companyJobsCount',j.data.length);put('companyRequestsCount',m.data.length);put('companyTalentCount',talentRows.length);
@@ -303,42 +240,6 @@ async function loadPortalData(){
   const talentHtml=talentRows.map(x=>`<article class="talent-card-small"><div class="talent-avatar">${escapeHTML((x.profiles?.full_name||'F').charAt(0).toUpperCase())}</div><h4>${escapeHTML(x.profiles?.full_name||'Freelancer')}</h4><p>${escapeHTML(x.professional_title||'Professional')}</p><div class="skill-tags">${(x.skills||[]).slice(0,4).map(z=>`<span>${escapeHTML(z)}</span>`).join('')}</div><p>${x.experience_years??'—'} years experience · ${x.hourly_rate?`${x.rate_currency==='USD'?'$':'₹'}${Number(x.hourly_rate).toLocaleString()}/hr`:'Rate not listed'}</p></article>`).join('');{const el=document.getElementById('companySuggestedTalent');if(el)el.innerHTML=talentRows.length?talentRows.map(x=>`<article class="talent-card-small"><div class="talent-avatar">${escapeHTML((x.profiles?.full_name||'F').charAt(0).toUpperCase())}</div><h4>${escapeHTML(x.profiles?.full_name||'Freelancer')}</h4><p>${escapeHTML(x.professional_title||'Professional')}</p><div class="skill-tags">${(x.skills||[]).slice(0,4).map(z=>`<span>${escapeHTML(z)}</span>`).join('')}</div><p>${x.experience_years??'—'} years experience · ${x.hourly_rate?`${x.rate_currency==='USD'?'$':'₹'}${Number(x.hourly_rate).toLocaleString()}/hr`:'Rate not listed'}</p></article>`).join(''):'<div class="empty-state">No freelancer profiles are available yet.</div>'; }renderRows('factorySuggestedList',talentRows.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.profiles?.full_name||'Freelancer')}</b><p>${escapeHTML(x.professional_title||'Professional')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Suggested</span></article>`));
  }
 }
-async function loadPartnerAdminData(sb){
- const [partners,profiles,referrals,candidates,commissions,rules,payouts,requirements,assignments]=await Promise.all([
-  sb.from('profiles').select('id,full_name,email,role,account_status,created_at').eq('role','partner').order('created_at',{ascending:false}),
-  sb.from('partner_agency_profiles').select('*'),
-  sb.from('referrals').select('id,partner_id,contact_name,company_name,contact_email,status,lead_type,created_at,admin_notes').order('created_at',{ascending:false}),
-  sb.from('candidate_submissions').select('id,partner_id,candidate_name,candidate_email,candidate_title,status,created_at,admin_notes').order('created_at',{ascending:false}),
-  sb.from('commissions').select('id,partner_id,amount,currency,status,commission_type,rate_value,base_amount,description,created_at').order('created_at',{ascending:false}),
-  sb.from('partner_commission_rules').select('id,partner_id,commission_type,rate_value,currency,applies_to,notes,is_active').order('created_at',{ascending:false}),
-  sb.from('partner_payout_requests').select('id,partner_id,requested_amount,currency,status,payment_method,payment_email,created_at,admin_notes').order('created_at',{ascending:false}),
-  sb.from('manpower_requests').select('id,facility_name,roles_required,headcount,location,status,created_at').order('created_at',{ascending:false}),
-  sb.from('partner_requirement_assignments').select('id,manpower_request_id,partner_id,status,partner_notes,candidate_count,admin_instructions,updated_at,manpower_requests(facility_name,roles_required,headcount,location)').order('updated_at',{ascending:false})
- ]);
- for(const q of [partners,profiles,referrals,candidates,commissions,rules,payouts,requirements,assignments])if(q.error)throw q.error;
- const partnerRows=partners.data||[], profileRows=profiles.data||[];const partnerCountEl=document.getElementById('adminPartnerCount');if(partnerCountEl)partnerCountEl.textContent=String(partnerRows.length);
- const partnerName=id=>{const u=partnerRows.find(x=>x.id===id);const a=profileRows.find(x=>x.partner_id===id);return a?.agency_name||u?.full_name||u?.email||'Partner agency';};
- const options=partnerRows.map(x=>`<option value="${x.id}">${escapeHTML(partnerName(x.id))} · ${escapeHTML(x.email||'')}</option>`).join('');
- ['adminPartnerRuleSelect'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='<option value="">Choose partner agency</option>'+options;});
- $$('.admin-partner-select').forEach(el=>el.innerHTML='<option value="">Choose partner agency</option>'+options);
- const reqSelect=document.getElementById('adminRequirementSelect');if(reqSelect)reqSelect.innerHTML='<option value="">Choose factory requirement</option>'+(requirements.data||[]).map(q=>`<option value="${q.id}">${escapeHTML(q.facility_name)} — ${escapeHTML(q.roles_required)} (${q.headcount} · ${escapeHTML(q.location||'')})</option>`).join('');
- const reqPartnerSelect=document.getElementById('adminRequirementPartnerSelect');if(reqPartnerSelect)reqPartnerSelect.innerHTML='<option value="">Choose partner agency</option>'+options;
- const reqName=id=>{const u=partnerRows.find(x=>x.id===id);const a=profileRows.find(x=>x.partner_id===id);return a?.agency_name||u?.full_name||u?.email||'Partner agency';};
- renderRows('adminRequirementAssignments',(assignments.data||[]).map(a=>{const q=a.manpower_requests||{};return `<article class="project-item"><div><b>${escapeHTML(q.facility_name||'Factory')} — ${escapeHTML(q.roles_required||'Requirement')}</b><p>Partner: ${escapeHTML(reqName(a.partner_id))} · ${Number(q.headcount||0)} vacancies · ${escapeHTML(q.location||'')}</p><p>Status: <strong>${escapeHTML(a.status||'assigned')}</strong> · Candidates sourced: ${Number(a.candidate_count||0)}</p><p>${escapeHTML(a.partner_notes||'No partner update yet')}</p>${a.admin_instructions?`<small>Admin instructions: ${escapeHTML(a.admin_instructions)}</small>`:''}</div><span class="status">Updated ${a.updated_at?new Date(a.updated_at).toLocaleString():''}</span></article>`;}));
- renderRows('adminPartnerList',partnerRows.map(x=>{const a=profileRows.find(z=>z.partner_id===x.id)||{};return `<article class="project-item partner-admin-card"><div><b>${escapeHTML(a.agency_name||x.full_name||'Partner agency')}</b><p>${escapeHTML(x.email||'')} · ${escapeHTML(a.country||'Country not set')}${a.city?' / '+escapeHTML(a.city):''}</p><small>Contact: ${escapeHTML(a.contact_person||x.full_name||'Not set')} · ${escapeHTML(a.phone||'No phone')} · Registered ${x.created_at?new Date(x.created_at).toLocaleDateString():''}</small><p>${escapeHTML((a.specialties||[]).join(', ')||'Specialties not added')}</p></div><div class="partner-admin-actions"><span class="status">${escapeHTML(x.account_status)}</span><select data-partner-status-select="${x.id}" aria-label="Partner account status"><option value="approved" ${x.account_status==='approved'?'selected':''}>Approved / Active</option><option value="pending" ${x.account_status==='pending'?'selected':''}>Pending</option><option value="rejected" ${x.account_status==='rejected'?'selected':''}>Rejected / Deactivated</option></select><button class="mini-btn" data-save-partner-status="${x.id}">Save status</button></div></article>`;}));
- const search=document.getElementById('adminPartnerSearch');if(search)search.oninput=()=>{const q=search.value.toLowerCase();$$('#adminPartnerList .partner-admin-card').forEach(row=>row.classList.toggle('hidden',!row.textContent.toLowerCase().includes(q)));};
- renderRows('adminPartnerReferrals',(referrals.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.company_name||'Company lead')} · ${escapeHTML(partnerName(x.partner_id))}</b><p>${escapeHTML(x.contact_name)} · ${escapeHTML(x.contact_email||'')} · ${escapeHTML(x.lead_type||'Lead')} · ${new Date(x.created_at).toLocaleDateString()}</p><textarea class="partner-admin-note-input" data-referral-note="${x.id}" rows="2" placeholder="Admin review notes">${escapeHTML(x.admin_notes||'')}</textarea></div><div class="partner-admin-actions"><select data-referral-status="${x.id}">${['pending','submitted','contacted','meeting_scheduled','qualified','converted','closed','rejected'].map(v=>`<option value="${v}" ${x.status===v?'selected':''}>${v.replaceAll('_',' ')}</option>`).join('')}</select><button class="mini-btn" data-save-referral="${x.id}">Update lead</button></div></article>`));
- renderRows('adminPartnerCandidates',(candidates.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.candidate_name)} · ${escapeHTML(partnerName(x.partner_id))}</b><p>${escapeHTML(x.candidate_title||'Candidate')} · ${escapeHTML(x.candidate_email||'')} · ${new Date(x.created_at).toLocaleDateString()}</p><textarea class="partner-admin-note-input" data-candidate-note="${x.id}" rows="2" placeholder="Admin review notes">${escapeHTML(x.admin_notes||'')}</textarea></div><div class="partner-admin-actions"><select data-candidate-status="${x.id}">${['pending','submitted','under_review','shortlisted','interviewing','offered','placed','hired','rejected','withdrawn'].map(v=>`<option value="${v}" ${x.status===v?'selected':''}>${v.replaceAll('_',' ')}</option>`).join('')}</select><button class="mini-btn" data-save-candidate="${x.id}">Update candidate</button></div></article>`));
- renderRows('adminPartnerRules',(rules.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(partnerName(x.partner_id))} · ${x.commission_type==='percentage'?`${x.rate_value}%`:`${x.currency==='INR'?'₹':'$'}${Number(x.rate_value).toLocaleString()}`}</b><p>${escapeHTML(x.applies_to)} · ${escapeHTML(x.notes||'')}</p></div><span class="status">${x.is_active?'Active':'Inactive'}</span></article>`));
- renderRows('adminPartnerCommissions',(commissions.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(partnerName(x.partner_id))} · ${x.currency==='INR'?'₹':x.currency==='USD'?'$':escapeHTML(x.currency+' ')}${Number(x.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</b><p>${escapeHTML(x.description||'Commission')} · ${escapeHTML(x.commission_type||'fixed')}</p></div><div class="partner-admin-actions"><select data-commission-status="${x.id}">${['pending','approved','paid'].map(v=>`<option value="${v}" ${x.status===v?'selected':''}>${v}</option>`).join('')}</select><button class="mini-btn" data-save-commission="${x.id}">Update</button></div></article>`));
- renderRows('adminPartnerPayouts',(payouts.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(partnerName(x.partner_id))} · ${x.currency==='INR'?'₹':'$'}${Number(x.requested_amount).toLocaleString()}</b><p>${escapeHTML(x.payment_method)} · ${escapeHTML(x.payment_email)} · ${new Date(x.created_at).toLocaleDateString()}</p><textarea class="partner-admin-note-input" data-payout-note="${x.id}" rows="2" placeholder="Admin payout note">${escapeHTML(x.admin_notes||'')}</textarea></div><div class="partner-admin-actions"><select data-payout-status="${x.id}">${['requested','approved','processing','paid','rejected'].map(v=>`<option value="${v}" ${x.status===v?'selected':''}>${v}</option>`).join('')}</select><button class="mini-btn" data-save-payout="${x.id}">Update payout</button></div></article>`));
- $$('[data-save-partner-status]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.savePartnerStatus;const value=$(`[data-partner-status-select="${id}"]`)?.value;b.disabled=true;const {error}=await sb.from('profiles').update({account_status:value}).eq('id',id).eq('role','partner');toast(error?error.message:'Partner account status updated.');if(!error)loadPortalData();else b.disabled=false;}));
- $$('[data-save-referral]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.saveReferral;const status=$(`[data-referral-status="${id}"]`)?.value;const admin_notes=$(`[data-referral-note="${id}"]`)?.value||'';b.disabled=true;const {error}=await sb.from('referrals').update({status,admin_notes}).eq('id',id);toast(error?error.message:'Company referral updated.');if(!error)loadPortalData();else b.disabled=false;}));
- $$('[data-save-candidate]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.saveCandidate;const status=$(`[data-candidate-status="${id}"]`)?.value;const admin_notes=$(`[data-candidate-note="${id}"]`)?.value||'';b.disabled=true;const {error}=await sb.from('candidate_submissions').update({status,admin_notes}).eq('id',id);toast(error?error.message:'Candidate status updated.');if(!error)loadPortalData();else b.disabled=false;}));
- $$('[data-save-commission]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.saveCommission;const status=$(`[data-commission-status="${id}"]`)?.value;const patch={status};if(status==='approved')patch.approved_at=new Date().toISOString();if(status==='paid')patch.paid_at=new Date().toISOString();b.disabled=true;const {error}=await sb.from('commissions').update(patch).eq('id',id);toast(error?error.message:'Commission status updated.');if(!error)loadPortalData();else b.disabled=false;}));
- $$('[data-save-payout]').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.savePayout;const status=$(`[data-payout-status="${id}"]`)?.value;const admin_notes=$(`[data-payout-note="${id}"]`)?.value||'';const patch={status,admin_notes};if(status==='paid')patch.paid_at=new Date().toISOString();b.disabled=true;const {error}=await sb.from('partner_payout_requests').update(patch).eq('id',id);toast(error?error.message:'Payout request updated.');if(!error)loadPortalData();else b.disabled=false;}));
-}
-
 async function loadAdminEngineerData(sb){
  const [users,projects,tasks,payments]=await Promise.all([
   sb.from('profiles').select('id,full_name,email').eq('role','freelancer').eq('account_status','approved').order('full_name'),
@@ -355,540 +256,67 @@ async function loadAdminEngineerData(sb){
  renderRows('adminEngineerTasks',(tasks.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.engineer_projects?.title||'Project')} · ${escapeHTML(x.status)} · ${escapeHTML(x.priority)}</p></div></article>`));
  renderRows('adminEngineerPayments',(payments.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.profiles?.full_name||'Engineer')} · ${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}</b><p>${escapeHTML(x.status)} · ${escapeHTML(x.notes||'')}</p></div></article>`));
 }
-
-// Calculate project completion from the tasks assigned to that project.
-// Projects with no tasks remain at 0% unless the administrator marked them completed.
-function engineerProjectPercent(project, taskRows) {
-    const relatedTasks = (taskRows || []).filter(task => task.project_id === project.id);
-
-    if (relatedTasks.length === 0) {
-        return project.status === 'completed' ? 100 : 0;
-    }
-
-    const completedTasks = relatedTasks.filter(task =>
-        ['done', 'completed'].includes(String(task.status || '').toLowerCase())
-    ).length;
-
-    return Math.round((completedTasks / relatedTasks.length) * 100);
-}
-
+function engineerProjectPercent(project,tasks){const rows=tasks.filter(t=>t.project_id===project.id);return rows.length?Math.round(rows.filter(t=>t.status==='completed').length/rows.length*100):(project.status==='completed'?100:0);}
 function renderEngineerProjectCards(projectRows,taskRows){
- return projectRows.map(p=>{const related=taskRows.filter(t=>t.project_id===p.id),done=related.filter(t=>t.status==='done').length,percent=engineerProjectPercent(p,taskRows);const status=(p.status||'assigned').replaceAll('_',' ');return `<article class="engineer-project-card"><div class="engineer-project-card-top"><span class="engineer-project-icon">▦</span><span class="engineer-status-pill status-${escapeHTML(p.status||'assigned')}">${escapeHTML(status)}</span></div><h3>${escapeHTML(p.title)}</h3><p class="engineer-project-description">${escapeHTML(p.description||'No project description provided.')}</p><div class="engineer-project-progress-head"><span>Project completion</span><b>${percent}%</b></div><div class="rank-progress-track"><i style="width:${percent}%"></i></div><div class="engineer-project-card-foot"><span>${done}/${related.length} tasks done</span><span>Due ${escapeHTML(p.due_date||'Not set')}</span></div></article>`;}).join('');
+ return projectRows.map(p=>{const related=taskRows.filter(t=>t.project_id===p.id),done=related.filter(t=>t.status==='completed').length,percent=engineerProjectPercent(p,taskRows);const status=(p.status||'assigned').replaceAll('_',' ');return `<article class="engineer-project-card"><div class="engineer-project-card-top"><span class="engineer-project-icon">▦</span><span class="engineer-status-pill status-${escapeHTML(p.status||'assigned')}">${escapeHTML(status)}</span></div><h3>${escapeHTML(p.title)}</h3><p class="engineer-project-description">${escapeHTML(p.description||'No project description provided.')}</p><div class="engineer-project-progress-head"><span>Project completion</span><b>${percent}%</b></div><div class="rank-progress-track"><i style="width:${percent}%"></i></div><div class="engineer-project-card-foot"><span>${done}/${related.length} tasks done</span><span>Due ${escapeHTML(p.due_date||'Not set')}</span></div></article>`;}).join('');
 }
-function renderEngineerAnalyticsChart(projectRows, taskRows) {
-    const host = $('#engineerAnalyticsChart');
-
-    if (!host) return;
-
-    if (!projectRows.length) {
-        host.innerHTML = '<div class="empty-state">Your project completion graph will appear when an administrator assigns a project.</div>';
-        return;
-    }
-
-    const width = 760;
-    const rowH = 58;
-    const left = 210;
-    const right = 70;
-    const top = 28;
-    const height = top + projectRows.length * rowH + 28;
-    const plotW = width - left - right;
-
-    const grid = [0, 25, 50, 75, 100].map(v => {
-        const x = left + plotW * v / 100;
-
-        return `
-            <line
-                x1="${x}"
-                y1="${top - 8}"
-                x2="${x}"
-                y2="${height - 20}"
-                class="analytics-grid-line"
-            />
-            <text
-                x="${x}"
-                y="${height - 4}"
-                text-anchor="middle"
-                class="analytics-axis-label"
-            >${v}%</text>
-        `;
-    }).join('');
-
-    const bars = projectRows.map((p, i) => {
-        const y = top + i * rowH;
-
-        const percent = engineerProjectPercent(p, taskRows);
-
-        const done = taskRows.filter(t =>
-            t.project_id === p.id && t.status === 'done'
-        ).length;
-
-        const total = taskRows.filter(t =>
-            t.project_id === p.id
-        ).length;
-
-        const projectTitle = (p.title || 'Untitled project');
-
-        return `
-            <text
-                x="${left - 14}"
-                y="${y + 18}"
-                text-anchor="end"
-                class="analytics-project-label"
-            >${escapeHTML(projectTitle.length > 27 ? projectTitle.slice(0, 26) + '…' : projectTitle)}</text>
-
-            <rect
-                x="${left}"
-                y="${y}"
-                width="${plotW}"
-                height="18"
-                rx="9"
-                class="analytics-bar-track"
-            />
-
-            <rect
-                x="${left}"
-                y="${y}"
-                width="${plotW * percent / 100}"
-                height="18"
-                rx="9"
-                class="analytics-bar-fill"
-            />
-
-            <text
-                x="${left + plotW + 12}"
-                y="${y + 14}"
-                class="analytics-value-label"
-            >${percent}%</text>
-
-            <text
-                x="${left}"
-                y="${y + 35}"
-                class="analytics-sub-label"
-            >${done} of ${total} tasks completed</text>
-        `;
-    }).join('');
-
-    host.innerHTML = `
-        <div class="engineer-chart-scroll">
-            <svg
-                class="engineer-progress-svg"
-                viewBox="0 0 ${width} ${height}"
-                role="img"
-                aria-label="Project completion graph"
-            >
-                ${grid}
-                ${bars}
-            </svg>
-        </div>
-    `;
+function renderEngineerAnalyticsChart(projectRows,taskRows){
+ const host=$('#engineerAnalyticsChart');if(!host)return;if(!projectRows.length){host.innerHTML='<div class="empty-state">Your project completion graph will appear when an administrator assigns a project.</div>';return;}
+ const width=760,rowH=58,left=210,right=70,top=28,height=top+projectRows.length*rowH+28,plotW=width-left-right;
+ const grid=[0,25,50,75,100].map(v=>{const x=left+plotW*v/100;return `<line x1="${x}" y1="${top-8}" x2="${x}" y2="${height-20}" class="analytics-grid-line"/><text x="${x}" y="${height-4}" text-anchor="middle" class="analytics-axis-label">${v}%</text>`;}).join('');
+ const bars=projectRows.map((p,i)=>{const y=top+i*rowH,percent=engineerProjectPercent(p,taskRows),done=taskRows.filter(t=>t.project_id===p.id&&t.status==='completed').length,total=taskRows.filter(t=>t.project_id===p.id).length;return `<text x="${left-14}" y="${y+18}" text-anchor="end" class="analytics-project-label">${escapeHTML(p.title.length>27?p.title.slice(0,26)+'…':p.title)}</text><rect x="${left}" y="${y}" width="${plotW}" height="18" rx="9" class="analytics-bar-track"/><rect x="${left}" y="${y}" width="${plotW*percent/100}" height="18" rx="9" class="analytics-bar-fill"/><text x="${left+plotW+12}" y="${y+14}" class="analytics-value-label">${percent}%</text><text x="${left}" y="${y+35}" class="analytics-sub-label">${done} of ${total} tasks completed</text>`;}).join('');
+ host.innerHTML=`<div class="engineer-chart-scroll"><svg class="engineer-progress-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Project completion graph">${grid}${bars}</svg></div>`;
 }
-async function loadEngineerWorkspaceData(sb, id) {
-
-    const [projects, tasks, payments] = await Promise.all([
-
-        sb.from('engineer_projects')
-            .select('id,title,description,status,start_date,due_date')
-            .eq('assigned_engineer_id', id)
-            .order('created_at', { ascending: false }),
-
-        sb.from('engineer_tasks')
-            .select('id,title,description,status,priority,due_date,project_id,engineer_projects(title)')
-            .eq('assigned_to', id)
-            .order('created_at', { ascending: false }),
-
-        sb.from('engineer_payments')
-            .select('id,amount,currency,status,notes,created_at,engineer_projects(title)')
-            .eq('engineer_id', id)
-            .order('created_at', { ascending: false })
-
-    ]);
-
-    for (const q of [projects, tasks, payments]) {
-        if (q.error) throw q.error;
-    }
-
-    const projectRows = projects.data || [];
-    const taskRows = tasks.data || [];
-
-    // PROJECT COUNTS
-
-    const completedProjects = projectRows.filter(
-        p => p.status === 'completed'
-    ).length;
-
-    const activeProjects = projectRows.filter(
-        p => ['in_progress', 'active'].includes(p.status)
-    ).length;
-
-    // TASK COMPLETION
-
-    const completedTasks = taskRows.filter(
-        t => t.status === 'done'
-    ).length;
-
-    const taskRate = taskRows.length
-        ? Math.round(completedTasks / taskRows.length * 100)
-        : 0;
-
-    // UPDATE OVERVIEW COUNTERS
-
-    const put = (elementId, value) => {
-        const node = document.getElementById(elementId);
-
-        if (node) {
-            node.textContent = String(value);
-        }
-    };
-
-    put('engineerOverviewTotal', projectRows.length);
-    put('engineerOverviewActive', activeProjects);
-    put('engineerOverviewCompleted', completedProjects);
-
-    put('analyticsProjectsTotal', projectRows.length);
-    put('analyticsProjectsCompleted', completedProjects);
-    put('analyticsTaskCompletion', `${taskRate}%`);
-
-    // PROJECT CARDS
-
-    const cards = renderEngineerProjectCards(
-        projectRows,
-        taskRows
-    );
-
-    const overviewProgress = $('#engineerOverviewProjectProgress');
-
-    if (overviewProgress) {
-        overviewProgress.innerHTML =
-            cards || '<div class="empty-state">No projects assigned yet.</div>';
-    }
-
-    const projectsHost = $('#engineerMyProjects');
-
-    if (projectsHost) {
-        projectsHost.innerHTML =
-            cards || '<div class="empty-state">No projects assigned yet.</div>';
-    }
-
-    put(
-        'engineerProjectCount',
-        `${projectRows.length} project${projectRows.length === 1 ? '' : 's'}`
-    );
-
-    renderRows(
-        'engineerMyProjectsOverview',
-        projectRows.map(p => `
-            <article class="project-item">
-                <div>
-                    <b>${escapeHTML(p.title)}</b>
-                    <p>
-                        ${escapeHTML((p.status || 'assigned').replaceAll('_', ' '))}
-                        · Due ${escapeHTML(p.due_date || '—')}
-                    </p>
-                </div>
-            </article>
-        `)
-    );
-
-    // PERFORMANCE ANALYTICS GRAPH
-
-    renderEngineerAnalyticsChart(projectRows, taskRows);
-
-    const analyticsProgress = $('#engineerAnalyticsProjectProgress');
-
-    if (analyticsProgress) {
-        analyticsProgress.innerHTML =
-            cards || '<div class="empty-state">No projects assigned yet.</div>';
-    }
-
-    // FREELANCER SKILLS
-
-    const skillHost = $('#engineerOverviewSkills');
-
-    if (skillHost) {
-
-        const skills = window.__engineerProfileSkills || [];
-
-        skillHost.innerHTML = skills.length
-            ? skills.map(x => `<span>${escapeHTML(x)}</span>`).join('')
-            : '<span class="form-note">Add your skills in My profile & skills.</span>';
-    }
-
-    // GITHUB PROFILE AND PROJECTS
-
-    const githubHost = $('#engineerOverviewGithub');
-
-    if (githubHost) {
-
-        const profile = window.__engineerProfileData || {};
-        const repos = profile.github_projects || [];
-
-        githubHost.innerHTML =
-            (profile.github_url
-                ? `<a class="github-profile-link"
-                     href="${escapeHTML(profile.github_url)}"
-                     target="_blank"
-                     rel="noopener noreferrer">
-                     ↗ Open GitHub profile
-                   </a>`
-                : ''
-            ) +
-
-            (repos.length
-                ? repos.map(r => `
-                    <a class="github-project-item"
-                       href="${escapeHTML(r.url)}"
-                       target="_blank"
-                       rel="noopener noreferrer">
-                        <b>${escapeHTML(r.name || 'GitHub project')}</b>
-                        <small>${escapeHTML(r.description || r.url)}</small>
-                    </a>
-                `).join('')
-                : '<span class="form-note">Add GitHub projects in My profile & skills.</span>'
-            );
-    }
-
-    // TASK STATUS BREAKDOWN
-
-    const statusKeys = [
-        'todo',
-        'in_progress',
-        'review',
-        'done'
-    ];
-
-    const statusBreakdown = statusKeys.map(st => ({
-        status: st,
-        count: taskRows.filter(t => t.status === st).length
-    }));
-
-    const statusNode = $('#engineerTaskStatusBreakdown');
-
-    if (statusNode) {
-
-        statusNode.innerHTML = statusBreakdown.map(x => `
-            <div class="status-breakdown-row">
-                <span>${x.status.replaceAll('_', ' ')}</span>
-
-                <div class="status-track">
-                    <i style="width:${
-                        taskRows.length
-                            ? x.count / taskRows.length * 100
-                            : 0
-                    }%"></i>
-                </div>
-
-                <b>${x.count}</b>
-            </div>
-        `).join('');
-    }
-
-    // TASK BOARD COLUMNS
-
-    const taskColumns = [
-        ['todo', 'To do'],
-        ['in_progress', 'In progress'],
-        ['review', 'Checking'],
-        ['done', 'Done']
-    ];
-
-    const tasksHost = $('#engineerMyTasks');
-
-    if (tasksHost) {
-
-        tasksHost.innerHTML = taskColumns.map(([key, label]) => {
-
-            const rows = taskRows.filter(t => t.status === key);
-
-            return `
-                <section class="engineer-task-column">
-
-                    <header>
-                        <h3>${label}</h3>
-                        <span>${rows.length}</span>
-                    </header>
-
-                    <div class="engineer-task-column-body">
-
-                        ${rows.length
-                            ? rows.map(x => {
-
-                                const priority = x.priority || 'medium';
-
-                                return `
-                                    <article class="engineer-task-card">
-
-                                        <div class="engineer-task-card-meta">
-
-                                            <span class="task-priority priority-${escapeHTML(priority)}">
-                                                ${escapeHTML(priority)}
-                                            </span>
-
-                                            <small>
-                                                ${escapeHTML(x.due_date || 'No due date')}
-                                            </small>
-
-                                        </div>
-
-                                        <h4>${escapeHTML(x.title)}</h4>
-
-                                        <p>
-                                            ${escapeHTML(x.engineer_projects?.title || 'Project')}
-                                        </p>
-
-                                        ${x.description
-                                            ? `<small class="engineer-task-description">
-                                                ${escapeHTML(x.description)}
-                                               </small>`
-                                            : ''
-                                        }
-
-                                        <label class="engineer-task-update">
-
-                                            Update status
-
-                                            <select
-                                                data-engineer-task-status="${x.id}"
-                                                data-previous-status="${x.status}"
-                                            >
-
-                                                <option value="todo"
-                                                    ${x.status === 'todo' ? 'selected' : ''}>
-                                                    To do
-                                                </option>
-
-                                                <option value="in_progress"
-                                                    ${x.status === 'in_progress' ? 'selected' : ''}>
-                                                    In progress
-                                                </option>
-
-                                                <option value="review"
-                                                    ${x.status === 'review' ? 'selected' : ''}>
-                                                    Checking
-                                                </option>
-
-                                                <option value="done"
-                                                    ${x.status === 'done' ? 'selected' : ''}>
-                                                    Done
-                                                </option>
-
-                                            </select>
-
-                                        </label>
-
-                                    </article>
-                                `;
-
-                            }).join('')
-                            : '<div class="engineer-task-empty">No tasks</div>'
-                        }
-
-                    </div>
-
-                </section>
-            `;
-
-        }).join('');
-    }
-
-    // TASK SEARCH
-
-    const taskSearch = $('#engineerTaskSearch');
-
-    if (taskSearch && tasksHost) {
-
-        taskSearch.addEventListener('input', () => {
-
-            const q = taskSearch.value.toLowerCase();
-
-            tasksHost.querySelectorAll('.engineer-task-card').forEach(card => {
-
-                card.classList.toggle(
-                    'hidden',
-                    !card.textContent.toLowerCase().includes(q)
-                );
-
-            });
-
-        });
-    }
-
-    // SAVE TASK STATUS CHANGES
-
-    $$('[data-engineer-task-status]').forEach(el => {
-
-        el.addEventListener('change', async () => {
-
-            const previous = el.dataset.previousStatus || el.value;
-
-            el.disabled = true;
-
-            const { error } = await sb
-                .from('engineer_tasks')
-                .update({ status: el.value })
-                .eq('id', el.dataset.engineerTaskStatus)
-                .eq('assigned_to', id);
-
-            if (error) {
-
-                toast(error.message);
-
-                el.value = previous;
-                el.disabled = false;
-
-                return;
-            }
-
-            el.dataset.previousStatus = el.value;
-
-            toast('Task progress saved. Refreshing project progress and analytics.');
-
-            try {
-
-                await loadPortalData();
-
-            } catch (refreshError) {
-
-                toast(`Task saved, but dashboard refresh failed: ${refreshError.message}`);
-
-                el.disabled = false;
-            }
-
-        });
-
-    });
-
-    // FREELANCER EARNINGS
-
-    renderRows(
-        'engineerMyEarnings',
-
-        (payments.data || []).map(x => `
-            <article class="project-item">
-
-                <div>
-                    <b>
-                        ${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}
-                    </b>
-
-                    <p>
-                        ${escapeHTML(x.engineer_projects?.title || 'General payment')}
-                        · ${escapeHTML(x.notes || '')}
-                    </p>
-                </div>
-
-                <span class="status">
-                    ${escapeHTML(x.status)}
-                </span>
-
-            </article>
-        `)
-    );
-
+async function loadEngineerWorkspaceData(sb,id){
+ const [projects,tasks,payments]=await Promise.all([
+  sb.from('engineer_projects').select('id,title,description,status,start_date,due_date').eq('assigned_engineer_id',id).order('created_at',{ascending:false}),
+  sb.from('engineer_tasks').select('id,title,description,status,priority,due_date,project_id,engineer_projects(title)').eq('assigned_to',id).order('created_at',{ascending:false}),
+  sb.from('engineer_payments').select('id,amount,currency,status,notes,created_at,engineer_projects(title)').eq('engineer_id',id).order('created_at',{ascending:false})
+ ]);
+ for(const q of [projects,tasks,payments])if(q.error)throw q.error;
+ const projectRows=projects.data||[],taskRows=tasks.data||[];
+ const completedProjects=projectRows.filter(p=>p.status==='completed').length;
+ const activeProjects=projectRows.filter(p=>['in_progress','active'].includes(p.status)).length;
+ const completedTasks=taskRows.filter(t=>t.status==='completed').length;
+ const taskRate=taskRows.length?Math.round(completedTasks/taskRows.length*100):0;
+ const put=(elementId,value)=>{const node=document.getElementById(elementId);if(node)node.textContent=String(value);};
+ put('engineerOverviewTotal',projectRows.length);
+ put('engineerOverviewActive',activeProjects);
+ put('engineerOverviewCompleted',completedProjects);
+ put('analyticsProjectsTotal',projectRows.length);
+ put('analyticsProjectsCompleted',completedProjects);
+ put('analyticsTaskCompletion',`${taskRate}%`);
+ const cards=renderEngineerProjectCards(projectRows,taskRows);
+ const overviewProgress=$('#engineerOverviewProjectProgress');if(overviewProgress)overviewProgress.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
+ const projectsHost=$('#engineerMyProjects');if(projectsHost)projectsHost.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
+ put('engineerProjectCount',`${projectRows.length} project${projectRows.length===1?'':'s'}`);
+ renderRows('engineerMyProjectsOverview',projectRows.map(p=>`<article class="project-item"><div><b>${escapeHTML(p.title)}</b><p>${escapeHTML(p.status.replaceAll('_',' '))} · Due ${escapeHTML(p.due_date||'—')}</p></div></article>`));
+ renderEngineerAnalyticsChart(projectRows,taskRows);
+ const analyticsProgress=$('#engineerAnalyticsProjectProgress');if(analyticsProgress)analyticsProgress.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
+ const skillHost=$('#engineerOverviewSkills');if(skillHost){const skills=window.__engineerProfileSkills||[];skillHost.innerHTML=skills.length?skills.map(x=>`<span>${escapeHTML(x)}</span>`).join(''):'<span class="form-note">Add your skills in My profile & skills.</span>'; }
+ const githubHost=$('#engineerOverviewGithub');if(githubHost){const profile=window.__engineerProfileData||{};const repos=profile.github_projects||[];githubHost.innerHTML=(profile.github_url?`<a class="github-profile-link" href="${escapeHTML(profile.github_url)}" target="_blank" rel="noopener noreferrer">↗ Open GitHub profile</a>`:'')+ (repos.length?repos.map(r=>`<a class="github-project-item" href="${escapeHTML(r.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHTML(r.name||'GitHub project')}</b><small>${escapeHTML(r.description||r.url)}</small></a>`).join(''):'<span class="form-note">Add GitHub projects in My profile & skills.</span>');}
+ const statusKeys=['assigned','in_progress','blocked','completed'];
+ const statusBreakdown=statusKeys.map(st=>({status:st,count:taskRows.filter(t=>t.status===st).length}));
+ const statusNode=$('#engineerTaskStatusBreakdown');
+ if(statusNode){statusNode.innerHTML=statusBreakdown.map(x=>`<div class="status-breakdown-row"><span>${x.status.replaceAll('_',' ')}</span><div class="status-track"><i style="width:${taskRows.length?x.count/taskRows.length*100:0}%"></i></div><b>${x.count}</b></div>`).join('')||'<div class="empty-state">No tasks assigned yet.</div>';}
+ const taskColumns=[['assigned','To do'],['in_progress','In progress'],['blocked','Checking'],['completed','Done']];
+ const tasksHost=$('#engineerMyTasks');if(tasksHost){tasksHost.innerHTML=taskColumns.map(([key,label])=>{const rows=taskRows.filter(t=>t.status===key);return `<section class="engineer-task-column"><header><h3>${label}</h3><span>${rows.length}</span></header><div class="engineer-task-column-body">${rows.length?rows.map(x=>`<article class="engineer-task-card"><div class="engineer-task-card-meta"><span class="task-priority priority-${escapeHTML(x.priority||'normal')}">${escapeHTML(x.priority||'normal')}</span><small>${escapeHTML(x.due_date||'No due date')}</small></div><h4>${escapeHTML(x.title)}</h4><p>${escapeHTML(x.engineer_projects?.title||'Project')}</p>${x.description?`<small class="engineer-task-description">${escapeHTML(x.description)}</small>`:''}<label class="engineer-task-update">Update status<select data-engineer-task-status="${x.id}" data-previous-status="${x.status}"><option value="assigned" ${x.status==='assigned'?'selected':''}>To do</option><option value="in_progress" ${x.status==='in_progress'?'selected':''}>In progress</option><option value="blocked" ${x.status==='blocked'?'selected':''}>Checking / blocked</option><option value="completed" ${x.status==='completed'?'selected':''}>Done</option></select></label></article>`).join(''):'<div class="engineer-task-empty">No tasks</div>'}</div></section>`;}).join('');}
+ const taskSearch=$('#engineerTaskSearch');if(taskSearch&&tasksHost)taskSearch.addEventListener('input',()=>{const q=taskSearch.value.toLowerCase();tasksHost.querySelectorAll('.engineer-task-card').forEach(card=>card.classList.toggle('hidden',!card.textContent.toLowerCase().includes(q)));});
+ $$('[data-engineer-task-status]').forEach(el=>el.addEventListener('change',async()=>{
+  const previous=el.dataset.previousStatus||el.value;
+  el.disabled=true;
+  const {error}=await sb.from('engineer_tasks').update({status:el.value}).eq('id',el.dataset.engineerTaskStatus);
+  if(error){toast(error.message);el.value=previous;el.disabled=false;return;}
+  el.dataset.previousStatus=el.value;
+  toast('Task progress saved. Project status and dashboard analytics are refreshing.');
+  try{await loadPortalData();}catch(refreshError){toast(`Task saved, but dashboard refresh failed: ${refreshError.message}`);el.disabled=false;}
+ }));
+ renderRows('engineerMyEarnings',(payments.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}</b><p>${escapeHTML(x.engineer_projects?.title||'General payment')} · ${escapeHTML(x.notes||'')}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
 }
 function renderRows(id,rows){const el=document.getElementById(id);if(el)el.innerHTML=rows.length?rows.join(''):'<div class="empty-state">No records yet.</div>';}
 $('#portalLogout').addEventListener('click',async()=>{try{await getSupabase().auth.signOut();activeProfile=null;goHome();toast('Logged out.');}catch(e){toast(e.message);}});
 $$('[data-portal-home]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();goHome();}));
-function goHome(){ document.body.classList.remove('engineer-template-mode'); $('#siteHeader')?.classList.remove('hidden');$('#landing').classList.remove('hidden');$('#portalDashboard').classList.add('hidden');$('#freelancerDashboard')?.classList.add('hidden');$('#companyDashboard')?.classList.add('hidden');window.scrollTo(0,0); }
+function goHome(){ $('#siteHeader')?.classList.remove('hidden');$('#landing').classList.remove('hidden');$('#portalDashboard').classList.add('hidden');$('#freelancerDashboard')?.classList.add('hidden');$('#companyDashboard')?.classList.add('hidden');window.scrollTo(0,0); }
 (async()=>{try{const sb=getSupabase();const {data:{session}}=await sb.auth.getSession();if(session?.user)await loadPortal(session.user);}catch(e){console.info('Supabase auto-login not active:',e.message);}})();
 
 function projectCard(p,showApply=true){
@@ -907,15 +335,7 @@ function renderApplications(){
 }
 $("#projectSearch").addEventListener("input",e=>{$("#allProjects").innerHTML=allProjectData().filter(p=>(p.title+" "+p.skill+" "+p.company).toLowerCase().includes(e.target.value.toLowerCase())).map(p=>projectCard(p)).join("")||'<div class="empty-state">No matching projects found.</div>';bindApplyButtons()});
 function bindApplyButtons(){$$("[data-apply]").forEach(b=>b.addEventListener("click",()=>{const p=allProjectData().find(x=>x.id===Number(b.dataset.apply));if(p&&!applications.some(a=>a.id===p.id)){applications.push(p);localStorage.setItem("deekshaConsultancyApplications",JSON.stringify(applications));renderProjects();toast("Application submitted in this demo.");}}))}
-// This legacy demo form is not present on every portal page. Guard it so
-// its absence cannot stop the remaining dashboard JavaScript from running.
-const freelancerProfileForm = $("#freelancerProfileForm");
-if (freelancerProfileForm) {
-  freelancerProfileForm.addEventListener("submit", e => {
-    e.preventDefault();
-    toast("Profile saved in this demo session.");
-  });
-}
+$("#freelancerProfileForm").addEventListener("submit",e=>{e.preventDefault();toast("Profile saved in this demo session.")});
 $("#postProjectForm").addEventListener("submit",e=>{
  e.preventDefault();const p={id:Date.now(),title:$("#newProjectTitle").value,skill:$("#newProjectSkill").value,budget:"₹"+Number($("#newProjectBudget").value).toLocaleString("en-IN"),time:$("#newProjectTimeline").value,company:$("#companyName").textContent};
  postedProjects.unshift(p);localStorage.setItem("deekshaConsultancyProjects",JSON.stringify(postedProjects));e.target.reset();renderCompanyProjects();$("#activeProjectCount").textContent=String(postedProjects.length+2).padStart(2,"0");activatePanel("company","manage");toast("Project published in this demo.");
