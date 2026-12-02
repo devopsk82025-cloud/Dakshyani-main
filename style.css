@@ -466,3 +466,35 @@ body.nav-open .sb{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}.burge
   .hero-visual { min-height:350px; height:350px; }
   .hero h1 { letter-spacing:-1.8px; }
 }
+
+/* Freelancer workspace: requested six-section navigation and three-stage sprint board */
+#stubNav .lbl{margin-top:8px;font-weight:800;letter-spacing:.09em}
+#stubNav a{min-height:42px}
+.sprint-board{grid-template-columns:repeat(3,minmax(230px,1fr));gap:16px;overflow-x:auto;padding:4px 2px 14px}
+.sprint-column{min-width:230px;min-height:280px;background:var(--surface-2,#f3f4f6);border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:13px}
+.sprint-column>h2{display:flex;align-items:center;justify-content:space-between;padding:4px 3px 14px;font-size:13px;color:var(--ink,#111827)}
+.sprint-column>h2 small{display:grid;place-items:center;min-width:25px;height:25px;padding:0 7px;border-radius:20px;background:var(--surface,#fff);border:1px solid var(--line,#e5e7eb);font-size:11px}
+.sprint-task-card{background:var(--surface,#fff);color:var(--ink,#111827);border:1px solid var(--line,#e5e7eb);box-shadow:0 4px 14px #00000008;padding:13px;margin:0 0 10px}
+.sprint-task-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sprint-task-top>small{color:var(--muted,#6b7280);font-size:10px}
+.sprint-task-card h3{font-size:13px;margin:10px 0 5px;color:var(--ink,#111827)}
+.sprint-task-card>p{font-size:11px;color:var(--muted,#6b7280);margin:0 0 8px}
+.sprint-task-card>small{display:block;color:var(--text,#374151);font-size:10px;line-height:1.5;margin:0 0 9px}
+.sprint-task-card label{display:grid;gap:5px;margin-top:12px;font-size:10px;color:var(--muted,#6b7280)}
+.sprint-task-card select{width:100%;border:1px solid var(--line,#e5e7eb);border-radius:8px;padding:8px;background:var(--surface,#fff);color:var(--ink,#111827);font-size:11px}
+.sprint-blocked-note{display:inline-block;margin:4px 0;padding:4px 7px;border-radius:6px;background:var(--warn-bg,#fef3c7);color:var(--warn,#a16207);font-size:9px}
+.sprint-empty{min-height:100px;display:grid;place-items:center;text-align:center;border:1px dashed var(--line,#d1d5db);background:transparent;color:var(--muted,#6b7280);font-size:11px}
+.sprint-board-footnote,.muted-note{color:var(--muted,#6b7280);font-size:11px;line-height:1.6}
+.client-info-note{padding:14px 16px;border:1px solid var(--line,#e5e7eb);border-radius:11px;background:var(--surface-2,#f3f4f6);margin-bottom:14px}
+.client-info-note b{font-size:12px;color:var(--ink,#111827)}.client-info-note p{font-size:11px;color:var(--muted,#6b7280);margin:5px 0 0;line-height:1.6}
+.assigned-client-list{display:grid;gap:10px}.assigned-client-card{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line,#e5e7eb);border-radius:11px;background:var(--surface,#fff)}
+.assigned-client-card>div{min-width:0;flex:1}.assigned-client-card b{font-size:12px;color:var(--ink,#111827)}.assigned-client-card p{font-size:11px;margin:3px 0;color:var(--text,#374151)}.assigned-client-card small{font-size:10px;color:var(--muted,#6b7280)}
+.client-avatar{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:var(--surface-2,#f3f4f6);border:1px solid var(--line,#e5e7eb);font-weight:800;color:var(--ink,#111827)}
+.feedback-panel{margin-top:14px}.feedback-panel .empty-state{padding:18px 4px}
+[data-theme=dark] .sprint-column{background:var(--surface-2,#1e222b);border-color:var(--line,#2a2f3a)}
+[data-theme=dark] .sprint-task-card,[data-theme=dark] .assigned-client-card{background:var(--surface,#171a21);border-color:var(--line,#2a2f3a);color:var(--ink,#f3f4f6)}
+[data-theme=dark] .sprint-task-card h3,[data-theme=dark] .assigned-client-card b,[data-theme=dark] .client-info-note b{color:var(--ink,#f3f4f6)}
+[data-theme=dark] .sprint-task-card select{background:var(--surface-2,#1e222b);border-color:var(--line,#2a2f3a);color:var(--ink,#f3f4f6)}
+[data-theme=dark] .client-info-note{background:var(--surface-2,#1e222b);border-color:var(--line,#2a2f3a)}
+@media(max-width:900px){.sprint-board{grid-template-columns:repeat(3,minmax(245px,1fr))}}
+@media(max-width:640px){.sprint-board{grid-template-columns:repeat(3,minmax(245px,1fr));margin-right:-4px}.assigned-client-card{align-items:flex-start;flex-wrap:wrap}.assigned-client-card>.badge{margin-left:48px}}
