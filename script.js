@@ -438,6 +438,11 @@ function activatePanel(role, panel) {
     renderProjects();
   }
 
+  // Freelancer Feedback.
+  if (role === "freelancer" && panel === "feedback") {
+  loadFreelancerProjectFeedback();
+  }
+
   // Company panels.
   if (role === "company" && panel === "manage") {
     renderCompanyProjects();
@@ -470,7 +475,12 @@ function activatePanel(role, panel) {
     initializeAdminProjectManagement();
     loadAdminProjects();
   }
-    // Admin Company Management.
+    // Admin Job Review & Assignment.
+  if (role === "admin" && panel === "feedback-management") {
+  loadAdminFreelancerProjectFeedback();
+  }
+
+  // Admin Company Management.
   if (role === "admin" && panel === "companies") {
     loadAdminCompanies();
     loadAdminCompanyFeedback();
@@ -1346,6 +1356,8 @@ $("#freelancerProfileForm").addEventListener("submit", async e => {
 });
 
 
+
+
 document.getElementById("postProjectForm").addEventListener("submit", async e => {
   e.preventDefault();
 
@@ -1354,7 +1366,7 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
 
   if (button) {
     button.disabled = true;
-    button.textContent = "Publishing...";
+    button.textContent = "Submitting for review...";
   }
 
   try {
@@ -1386,7 +1398,7 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
         skills: skill.split(",").map(s => s.trim()).filter(Boolean),
         vacancies: 1,
         project_budget: budget,
-        status: "published"
+        status: "draft"
       })
       .select("id")
       .single();
@@ -1403,9 +1415,9 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
 
     if (facilityError) {
       console.error("Timeline save error:", facilityError);
-      toast("Project published, but timeline could not be saved.");
+      toast("Project submitted for Admin review, but timeline could not be saved.");
     } else {
-      toast("Project published successfully!");
+      toast("Project submitted successfully! Waiting for Admin approval.");
     }
 
     form.reset();
@@ -2238,6 +2250,861 @@ document.getElementById("uploadResume")
 // ==========================================
 
 
+// ==========================================
+// ADMIN: LOAD COMPANY JOBS FOR REVIEW
+// ==========================================
+
+async function loadAdminJobReviews() {
+  const container = document.getElementById("adminJobReviewList");
+
+  if (!container) return;
+
+  // Bind the Assign & Publish button only once.
+  if (container.dataset.publishHandlerBound !== "true") {
+    container.dataset.publishHandlerBound = "true";
+
+    container.addEventListener("click", async function(event) {
+      const button = event.target.closest(".admin-publish-job-btn");
+
+      if (!button) return;
+
+      const jobId = button.dataset.jobId;
+      const card = button.closest(".admin-job-review-card");
+
+      if (!jobId || !card) return;
+
+      const selectedFreelancers = Array.from(
+        card.querySelectorAll(
+          ".job-review-freelancer-checkbox:checked"
+        )
+      ).map(input => input.value);
+
+      if (selectedFreelancers.length === 0) {
+        toast("Please select at least one freelancer.");
+        return;
+      }
+
+      const originalText = button.textContent;
+
+      try {
+        button.disabled = true;
+        button.textContent = "Assigning & Publishing...";
+
+        const { data: { user }, error: authError } =
+          await authClient.auth.getUser();
+
+        if (authError) throw authError;
+        if (!user) throw new Error("Please log in again.");
+
+        // First, assign the selected freelancers to this job.
+        const assignments = selectedFreelancers.map(freelancerId => ({
+          job_id: jobId,
+          freelancer_id: freelancerId,
+          assigned_by: user.id
+        }));
+
+        const { error: assignmentError } = await authClient
+          .from("job_freelancer_assignments")
+          .upsert(assignments, {
+            onConflict: "job_id,freelancer_id",
+            ignoreDuplicates: true
+          });
+
+        if (assignmentError) throw assignmentError;
+
+        // Publish only after the assignments have been saved.
+        const { data: updatedJob, error: publishError } = await authClient
+          .from("jobs")
+          .update({
+            status: "published",
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", jobId)
+          .eq("status", "draft")
+          .select("id");
+
+        if (publishError) throw publishError;
+
+        if (!updatedJob || updatedJob.length === 0) {
+          throw new Error(
+            "Assignments were saved, but the job was not published. Please refresh and check its status."
+          );
+        }
+
+        toast("Job assigned and published successfully!");
+
+        await loadAdminJobReviews();
+
+      } catch (error) {
+        console.error("Job assignment/publishing error:", error);
+        toast(error.message || "Could not assign and publish this job.");
+
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
+  }
+
+  container.textContent = "Loading Company submissions...";
+
+  try {
+    const { data: jobs, error: jobsError } = await authClient
+      .from("jobs")
+      .select(`
+        id,
+        title,
+        description,
+        skills,
+        location,
+        vacancies,
+        job_type,
+        salary_min,
+        salary_max,
+        project_budget,
+        factory_id,
+        created_at,
+        status
+      `)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false });
+
+    if (jobsError) throw jobsError;
+    console.log("Admin review - jobs returned:", jobs);
+    console.log("Admin review - jobs count:", jobs?.length ?? 0);
+
+    const { data: { user: adminUser }, error: adminAuthError } =
+      await authClient.auth.getUser();
+
+    console.log("Admin review - logged-in user:", adminUser?.id);
+    console.log("Admin review - auth error:", adminAuthError);
+
+    const { data: freelancers, error: freelancersError } = await authClient
+      .from("profiles")
+      .select("id, full_name, email, professional_title, skills, account_status")
+      .eq("role", "freelancer")
+      .eq("account_status", "approved")
+      .order("full_name", { ascending: true });
+
+    if (freelancersError) throw freelancersError;
+
+    if (!jobs || jobs.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No Company job submissions are waiting for review.</div>';
+      return;
+    }
+
+    container.innerHTML = jobs.map(job => {
+      const skills = Array.isArray(job.skills)
+        ? job.skills.join(", ")
+        : job.skills || "Not specified";
+
+      const freelancerOptions = (freelancers || []).map(freelancer => `
+        <label class="job-review-freelancer-option">
+          <input
+            type="checkbox"
+            class="job-review-freelancer-checkbox"
+            value="${escapeHTML(freelancer.id)}"
+          >
+          <span>
+            <strong>${escapeHTML(freelancer.full_name || "Unnamed Freelancer")}</strong>
+            <small>
+              ${escapeHTML(freelancer.professional_title || freelancer.email || "Freelancer")}
+            </small>
+          </span>
+        </label>
+      `).join("");
+
+      return `
+        <article class="content-card admin-job-review-card"
+          data-job-id="${escapeHTML(job.id)}">
+
+          <h3>${escapeHTML(job.title)}</h3>
+
+          <p>${escapeHTML(job.description || "No description provided.")}</p>
+
+          <div class="project-meta">
+            <span>Type: ${escapeHTML(job.job_type || "Not specified")}</span>
+            <span>Vacancies: ${escapeHTML(job.vacancies ?? "Not specified")}</span>
+            <span>Location: ${escapeHTML(job.location || "Not specified")}</span>
+          </div>
+
+          <p><strong>Skills:</strong> ${escapeHTML(skills)}</p>
+
+          <p><strong>Company Profile ID:</strong> ${escapeHTML(job.factory_id)}</p>
+
+          <div class="job-review-assignment">
+            <h4>Select Freelancers</h4>
+
+            ${
+              freelancerOptions ||
+              '<p>No approved freelancers are available for assignment.</p>'
+            }
+          </div>
+
+          <button
+            type="button"
+            class="mini-btn admin-publish-job-btn"
+            data-job-id="${escapeHTML(job.id)}"
+            ${freelancerOptions ? "" : "disabled"}
+          >
+            Assign & Publish Job
+          </button>
+
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Admin job review loading error:", error);
+
+    container.innerHTML =
+      `<div class="empty-state">Could not load job submissions: ${escapeHTML(error.message)}</div>`;
+  }
+}
+
+
+
+// ==========================================
+// ADMIN: LOAD ALL FREELANCER PROFILES
+// ==========================================
+// Admin creates a feedback request for a specific Freelancer project.
+async function openProjectFeedbackRequest(projectId, freelancerId, projectTitle) {
+  try {
+    const requestMessage = window.prompt(
+      `Enter your feedback request for: ${projectTitle}`
+    );
+
+    if (requestMessage === null) return;
+
+    if (!requestMessage.trim()) {
+      toast("Please enter a feedback request.");
+      return;
+    }
+
+    const { data: { user }, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError) throw userError;
+    if (!user) throw new Error("Admin login session not found.");
+
+    const { error } = await authClient
+      .from("freelancer_project_feedback")
+      .insert({
+        project_id: projectId,
+        freelancer_id: freelancerId,
+        requested_by: user.id,
+        request_message: requestMessage.trim(),
+        feedback_status: "pending"
+      });
+
+    if (error) throw error;
+
+    toast("Project feedback request sent successfully!");
+
+  } catch (error) {
+    console.error("Project feedback request error:", error);
+    toast(error.message || "Could not send feedback request.");
+  }
+}
+// Load project feedback requests for the logged-in Freelancer.
+async function loadFreelancerProjectFeedback() {
+  const container = document.getElementById("freelancerProjectFeedbackList");
+  if (!container) return;
+
+  container.textContent = "Loading your project feedback requests...";
+
+  try {
+    const { data: { user }, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError) throw userError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { data: feedback, error: feedbackError } =
+      await authClient
+        .from("freelancer_project_feedback")
+        .select("*")
+        .eq("freelancer_id", user.id)
+        .order("created_at", { ascending: false });
+
+    if (feedbackError) throw feedbackError;
+
+    container.replaceChildren();
+
+    if (!feedback || feedback.length === 0) {
+      const emptyMessage = document.createElement("p");
+      emptyMessage.textContent = "You don't have any project feedback requests yet.";
+      container.appendChild(emptyMessage);
+      return;
+    }
+
+    const projectIds = [...new Set(feedback.map(item => item.project_id))];
+
+    const { data: projects, error: projectsError } =
+      await authClient
+        .from("engineer_projects")
+        .select("id, title")
+        .in("id", projectIds);
+
+    if (projectsError) throw projectsError;
+
+    const projectMap = new Map(
+      (projects || []).map(project => [project.id, project.title])
+    );
+
+    feedback.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "content-card freelancer-project-feedback-card";
+
+      const projectTitle = document.createElement("h3");
+      projectTitle.textContent =
+        projectMap.get(item.project_id) || "Project";
+
+      const requestLabel = document.createElement("strong");
+      requestLabel.textContent = "Admin's Request";
+
+      const requestMessage = document.createElement("p");
+      requestMessage.textContent = item.request_message;
+
+      const status = document.createElement("p");
+      status.textContent = "Status: " + item.feedback_status;
+
+      card.append(
+        projectTitle,
+        requestLabel,
+        requestMessage,
+        status
+      );
+
+      if (item.feedback_status === "pending") {
+        const replyForm = document.createElement("form");
+        replyForm.className = "freelancer-project-feedback-reply-form";
+
+        const replyLabel = document.createElement("label");
+        replyLabel.textContent = "Your Reply";
+
+        const replyInput = document.createElement("textarea");
+        replyInput.required = true;
+        replyInput.rows = 4;
+        replyInput.placeholder = "Enter your project update or feedback...";
+        replyInput.className = "form-control";
+
+                // Freelancer star rating.
+        let selectedRating = Number(item.freelancer_rating) || 0;
+
+        const ratingLabels = {
+          1: "Worst",
+          2: "Needs Improvement",
+          3: "Good",
+          4: "Better",
+          5: "Excellent"
+        };
+
+        const ratingHeading = document.createElement("strong");
+        ratingHeading.textContent = "Rate Your Project Experience";
+
+        const ratingStars = document.createElement("div");
+        ratingStars.style.display = "flex";
+        ratingStars.style.gap = "8px";
+        ratingStars.style.margin = "10px 0";
+
+        const starButtons = [];
+
+        function updateStarDisplay() {
+          starButtons.forEach((star, index) => {
+            star.textContent = index < selectedRating ? "★" : "☆";
+            star.style.color = index < selectedRating ? "#f5b301" : "#999";
+          });
+        }
+
+        for (let stars = 1; stars <= 5; stars++) {
+          const starButton = document.createElement("button");
+          starButton.type = "button";
+          starButton.textContent = "☆";
+          starButton.style.fontSize = "30px";
+          starButton.style.border = "none";
+          starButton.style.background = "transparent";
+          starButton.style.cursor = "pointer";
+          starButton.style.padding = "2px";
+          starButton.title = ratingLabels[stars];
+
+          starButton.addEventListener("click", () => {
+            selectedRating = stars;
+            updateStarDisplay();
+            ratingLabel.textContent = ratingLabels[stars];
+          });
+
+          starButtons.push(starButton);
+          ratingStars.appendChild(starButton);
+        }
+
+        const ratingLabel = document.createElement("p");
+        ratingLabel.textContent = selectedRating
+          ? ratingLabels[selectedRating]
+          : "Select 1 to 5 stars";
+
+        updateStarDisplay();
+
+        const submitButton = document.createElement("button");
+        submitButton.type = "submit";
+        submitButton.className = "btn btn-primary";
+        submitButton.textContent = "Send Reply & Rating";
+
+        replyLabel.appendChild(replyInput);
+        replyForm.append(
+          replyLabel,
+          ratingHeading,
+          ratingStars,
+          ratingLabel,
+          submitButton
+        );
+
+        replyForm.addEventListener("submit", async event => {
+          event.preventDefault();
+
+          const reply = replyInput.value.trim();
+
+          if (!reply) {
+            toast("Please enter your reply.");
+            return;
+          }
+
+          if (!selectedRating || selectedRating < 1 || selectedRating > 5) {
+            toast("Please select a star rating from 1 to 5.");
+            return;
+          }
+
+          submitButton.disabled = true;
+          submitButton.textContent = "Sending...";
+
+          try {
+            const { error } = await authClient
+              .from("freelancer_project_feedback")
+              .update({
+                freelancer_reply: reply,
+                freelancer_rating: selectedRating,
+                freelancer_rating_label: ratingLabels[selectedRating],
+                freelancer_rated_at: new Date().toISOString(),
+                feedback_status: "responded",
+                replied_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+              })
+              .eq("id", item.id);
+
+            if (error) throw error;
+
+            toast("Your project feedback reply was sent!");
+            await loadFreelancerProjectFeedback();
+
+          } catch (error) {
+            console.error("Freelancer feedback reply error:", error);
+            toast(error.message || "Could not send your reply.");
+            submitButton.disabled = false;
+            submitButton.textContent = "Send Reply";
+          }
+        });
+
+        card.appendChild(replyForm);
+
+      } else {
+        const replyLabel = document.createElement("strong");
+        replyLabel.textContent = "Your Reply";
+
+        const replyMessage = document.createElement("p");
+        replyMessage.textContent =
+          item.freelancer_reply || "No reply submitted.";
+
+        card.append(replyLabel, replyMessage);
+      }
+
+      container.appendChild(card);
+    });
+
+  } catch (error) {
+    console.error("Freelancer project feedback loading error:", error);
+    container.textContent =
+      error.message || "Could not load project feedback requests.";
+  }
+}
+
+// Load Freelancer project feedback in Admin Feedback Management.
+async function loadAdminFreelancerProjectFeedback() {
+  const container = document.getElementById("adminFreelancerProjectFeedback");
+  if (!container) return;
+
+  // Preserve dropdown selections when the feedback list refreshes.
+  const previousFreelancer = container.dataset.selectedFreelancer || "";
+  const previousProject = container.dataset.selectedProject || "";
+
+  container.textContent = "Loading Freelancer project feedback...";
+
+  try {
+    const { data: feedback, error } = await authClient
+      .from("freelancer_project_feedback")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const feedbackItems = feedback || [];
+
+    // Load ALL Freelancer profiles, including those without feedback requests.
+    const { data: freelancers, error: freelancersError } = await authClient
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("role", "freelancer")
+      .order("full_name", { ascending: true });
+
+    if (freelancersError) throw freelancersError;
+
+    // Load all projects assigned to registered Freelancers.
+    const freelancerProfileIds = (freelancers || []).map(person => person.id);
+
+    let projects = [];
+
+    if (freelancerProfileIds.length > 0) {
+      const { data: projectData, error: projectsError } = await authClient
+        .from("engineer_projects")
+        .select("id, title, assigned_engineer_id")
+        .in("assigned_engineer_id", freelancerProfileIds)
+        .order("created_at", { ascending: false });
+
+      if (projectsError) throw projectsError;
+
+      projects = projectData || [];
+    }
+
+    const projectMap = new Map(
+      (projects || []).map(project => [project.id, project.title])
+    );
+
+    const freelancerMap = new Map(
+      (freelancers || []).map(person => [
+        person.id,
+        person.full_name || person.email || "Freelancer"
+      ])
+    );
+
+    // Create Freelancer dropdown.
+    const freelancerLabel = document.createElement("label");
+    freelancerLabel.textContent = "Select Freelancer";
+
+    const freelancerSelect = document.createElement("select");
+    freelancerSelect.className = "form-control";
+
+    const allFreelancersOption = document.createElement("option");
+    allFreelancersOption.value = "";
+    allFreelancersOption.textContent = "All Freelancers";
+    freelancerSelect.appendChild(allFreelancersOption);
+
+    [...(freelancers || []).map(person => person.id)]
+      .sort((a, b) =>
+        (freelancerMap.get(a) || "").localeCompare(
+          freelancerMap.get(b) || ""
+        )
+      )
+      .forEach(id => {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = freelancerMap.get(id) || "Freelancer";
+        freelancerSelect.appendChild(option);
+      });
+
+    freelancerSelect.value = previousFreelancer;
+
+    // Create Project dropdown.
+    const projectLabel = document.createElement("label");
+    projectLabel.textContent = "Select Project";
+
+    const projectSelect = document.createElement("select");
+    projectSelect.className = "form-control";
+
+    const feedbackList = document.createElement("div");
+    feedbackList.className = "admin-freelancer-feedback-list";
+
+    // Admin feedback request comments.
+    const commentsLabel = document.createElement("label");
+    commentsLabel.textContent = "Comments / Feedback Request";
+
+    const commentsInput = document.createElement("textarea");
+    commentsInput.className = "form-control";
+    commentsInput.placeholder =
+      "Write your questions or instructions for the Freelancer...";
+    commentsInput.rows = 4;
+
+    const sendFeedbackButton = document.createElement("button");
+    sendFeedbackButton.type = "button";
+    sendFeedbackButton.className = "btn btn-primary";
+    sendFeedbackButton.textContent = "Send Feedback Request";
+
+    container.replaceChildren(
+      freelancerLabel,
+      freelancerSelect,
+      projectLabel,
+      projectSelect,
+      commentsLabel,
+      commentsInput,
+      sendFeedbackButton,
+      feedbackList
+    );
+    // Send project feedback request from Admin Feedback Management.
+    sendFeedbackButton.addEventListener("click", async () => {
+      const selectedFreelancer = freelancerSelect.value;
+      const selectedProject = projectSelect.value;
+      const requestMessage = commentsInput.value.trim();
+
+      if (!selectedFreelancer) {
+        toast("Please select a Freelancer.");
+        return;
+      }
+
+      if (!selectedProject) {
+        toast("Please select a project.");
+        return;
+      }
+
+      if (!requestMessage) {
+        toast("Please enter your comments or feedback request.");
+        return;
+      }
+
+      sendFeedbackButton.disabled = true;
+      sendFeedbackButton.textContent = "Sending...";
+
+      try {
+        const {
+          data: { user },
+          error: userError
+        } = await authClient.auth.getUser();
+
+        if (userError) throw userError;
+        if (!user) throw new Error("Admin login session not found.");
+
+        const { error: insertError } = await authClient
+          .from("freelancer_project_feedback")
+          .insert({
+            project_id: selectedProject,
+            freelancer_id: selectedFreelancer,
+            requested_by: user.id,
+            request_message: requestMessage,
+            feedback_status: "pending"
+          });
+
+        if (insertError) throw insertError;
+
+        toast("Feedback request sent successfully!");
+
+        await loadAdminFreelancerProjectFeedback();
+
+      } catch (error) {
+        console.error("Send feedback request error:", error);
+        toast(error.message || "Could not send feedback request.");
+
+        sendFeedbackButton.disabled = false;
+        sendFeedbackButton.textContent = "Send Feedback Request";
+      }
+    });
+
+    function updateProjectOptions() {
+      const selectedFreelancer = freelancerSelect.value;
+
+      const availableProjects = projects.filter(project =>
+        !selectedFreelancer ||
+        project.assigned_engineer_id === selectedFreelancer
+      );
+
+      const availableProjectIds = [
+        ...new Set(availableProjects.map(project => project.id))
+      ];
+
+      projectSelect.replaceChildren();
+
+      const allProjectsOption = document.createElement("option");
+      allProjectsOption.value = "";
+      allProjectsOption.textContent = "All Projects";
+      projectSelect.appendChild(allProjectsOption);
+
+      availableProjectIds
+        .sort((a, b) =>
+          (projectMap.get(a) || "").localeCompare(
+            projectMap.get(b) || ""
+          )
+        )
+        .forEach(id => {
+          const option = document.createElement("option");
+          option.value = id;
+          option.textContent = projectMap.get(id) || "Project";
+          projectSelect.appendChild(option);
+        });
+
+      if (
+        previousProject &&
+        availableProjectIds.includes(previousProject) &&
+        !projectSelect.dataset.userChanged
+      ) {
+        projectSelect.value = previousProject;
+      } else {
+        projectSelect.value = "";
+      }
+
+      renderFeedback();
+    }
+
+    function renderFeedback() {
+      const selectedFreelancer = freelancerSelect.value;
+      const selectedProject = projectSelect.value;
+
+      container.dataset.selectedFreelancer = selectedFreelancer;
+      container.dataset.selectedProject = selectedProject;
+
+      const filteredFeedback = feedbackItems.filter(item =>
+        (!selectedFreelancer ||
+          item.freelancer_id === selectedFreelancer) &&
+        (!selectedProject ||
+          item.project_id === selectedProject)
+      );
+
+      feedbackList.replaceChildren();
+
+      if (filteredFeedback.length === 0) {
+        feedbackList.textContent = "No feedback found for this selection.";
+        return;
+      }
+
+      filteredFeedback.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "admin-freelancer-task";
+
+        const projectTitle = document.createElement("h4");
+        projectTitle.textContent =
+          projectMap.get(item.project_id) || "Project";
+
+        const freelancerName = document.createElement("p");
+        freelancerName.textContent =
+          "Freelancer: " +
+          (freelancerMap.get(item.freelancer_id) || "Unknown Freelancer");
+
+        const request = document.createElement("p");
+        request.textContent = "Admin Request: " + item.request_message;
+
+        const reply = document.createElement("p");
+        reply.textContent =
+          "Freelancer Reply: " +
+          (item.freelancer_reply || "Waiting for reply.");
+
+        const status = document.createElement("p");
+        status.textContent = "Status: " + item.feedback_status;
+
+        const date = document.createElement("p");
+        date.textContent = "Requested: " +
+          (item.created_at
+            ? new Date(item.created_at).toLocaleString()
+            : "—");
+
+        card.append(
+          projectTitle,
+          freelancerName,
+          request,
+          reply,
+          status,
+          date
+        );
+
+        // Display the rating submitted by the Freelancer.
+        if (item.freelancer_reply) {
+          const ratingHeading = document.createElement("h4");
+          ratingHeading.textContent = "Freelancer's Project Rating";
+
+          const ratingDisplay = document.createElement("div");
+          ratingDisplay.style.fontSize = "28px";
+          ratingDisplay.style.color = "#f5b301";
+          ratingDisplay.style.margin = "8px 0";
+
+          const rating = Number(item.freelancer_rating) || 0;
+
+          ratingDisplay.textContent = rating
+            ? "★".repeat(rating) + "☆".repeat(5 - rating)
+            : "Not rated";
+
+          const ratingLabel = document.createElement("p");
+
+          const ratingLabels = {
+            1: "Worst",
+            2: "Needs Improvement",
+            3: "Good",
+            4: "Better",
+            5: "Excellent"
+          };
+
+          ratingLabel.textContent = rating
+            ? item.freelancer_rating_label || ratingLabels[rating]
+            : "Freelancer rating not submitted";
+
+          card.append(
+            ratingHeading,
+            ratingDisplay,
+            ratingLabel
+          );
+        }
+        // Admin can mark a Freelancer reply as reviewed.
+        if (item.feedback_status === "responded") {
+          const reviewButton = document.createElement("button");
+          reviewButton.type = "button";
+          reviewButton.className = "btn btn-primary";
+          reviewButton.textContent = "Mark as Reviewed";
+
+          reviewButton.addEventListener("click", async () => {
+            reviewButton.disabled = true;
+            reviewButton.textContent = "Updating...";
+
+            try {
+              const { error: updateError } = await authClient
+                .from("freelancer_project_feedback")
+                .update({
+                  feedback_status: "reviewed",
+                  updated_at: new Date().toISOString()
+                })
+                .eq("id", item.id);
+
+              if (updateError) throw updateError;
+
+              item.feedback_status = "reviewed";
+              status.textContent = "Status: reviewed";
+
+              toast("Feedback marked as reviewed.");
+              renderFeedback();
+
+            } catch (updateError) {
+              console.error("Feedback review error:", updateError);
+              toast(updateError.message || "Could not update feedback.");
+              reviewButton.disabled = false;
+              reviewButton.textContent = "Mark as Reviewed";
+            }
+          });
+
+          card.appendChild(reviewButton);
+        }
+
+        feedbackList.appendChild(card);
+      });
+    }
+
+    freelancerSelect.addEventListener("change", () => {
+      projectSelect.dataset.userChanged = "true";
+      updateProjectOptions();
+    });
+
+    projectSelect.addEventListener("change", renderFeedback);
+
+    updateProjectOptions();
+
+  } catch (error) {
+    console.error("Admin Freelancer project feedback error:", error);
+    container.textContent =
+      error.message || "Could not load Freelancer project feedback.";
+  }
+}
+
 async function loadAdminFreelancers() {
   const container = document.getElementById("adminFreelancerList");
 
@@ -2471,6 +3338,16 @@ async function loadAdminFreelancers() {
 
         if (tasksError) throw tasksError;
 
+        // Load feedback requests and replies for this Freelancer.
+        const { data: projectFeedback, error: feedbackError } =
+          await authClient
+            .from("freelancer_project_feedback")
+            .select("*")
+            .in("freelancer_id", freelancer.profileIds)
+            .order("created_at", { ascending: false });
+
+        if (feedbackError) throw feedbackError;
+
         const projectGrid = document.createElement("div");
         projectGrid.className = "admin-freelancer-project-grid";
 
@@ -2495,38 +3372,9 @@ async function loadAdminFreelancers() {
             projectDeadline
           );
 
-          const projectTasks = (freelancerTasks || []).filter(
-            task => task.project_id === project.id
-          );
 
-          const taskHeading = document.createElement("strong");
-          taskHeading.textContent = "Tasks";
-          projectCard.appendChild(taskHeading);
+          
 
-          if (projectTasks.length === 0) {
-            const noTasks = document.createElement("p");
-            noTasks.textContent = "No tasks added yet.";
-            projectCard.appendChild(noTasks);
-          }
-
-          projectTasks.forEach(task => {
-            const taskItem = document.createElement("div");
-            taskItem.className = "admin-freelancer-task";
-
-            const taskTitle = document.createElement("strong");
-            taskTitle.textContent = task.title || "Untitled Task";
-
-            const taskStatus = document.createElement("p");
-            taskStatus.textContent =
-              "Status: " + (task.status || "todo");
-
-            const taskPriority = document.createElement("p");
-            taskPriority.textContent =
-              "Priority: " + (task.priority || "medium");
-
-            taskItem.append(taskTitle, taskStatus, taskPriority);
-            projectCard.appendChild(taskItem);
-          });
           projectGrid.appendChild(projectCard);
         });
 
@@ -2535,7 +3383,10 @@ async function loadAdminFreelancers() {
 
       profileContent.appendChild(workSection);
 
+      
+
       card.appendChild(profileContent);
+
       container.appendChild(card);
     }
     container.dataset.loading = "false";

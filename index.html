@@ -10,8 +10,122 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+<style>
+  /* Freelancer Project Feedback - compact 4-column layout */
+  #freelancerProjectFeedbackList {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  #freelancerProjectFeedbackList > p {
+    grid-column: 1 / -1;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card h3 {
+    font-size: 15px;
+    margin-bottom: 9px;
+    line-height: 1.4;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card p {
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    margin: 6px 0;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card textarea {
+    min-height: 75px;
+    font-size: 12px;
+    padding: 8px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card .btn {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card button[title] {
+    font-size: 24px !important;
+  }
+
+  @media (max-width: 1100px) {
+    #freelancerProjectFeedbackList {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    #freelancerProjectFeedbackList {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+<style>
+  /* FULL-SCREEN WELCOME GIF INTRO */
+  #curtainIntro {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #100000;
+    opacity: 1;
+    visibility: visible;
+    animation: welcomeIntroExit 0.7s ease 3.2s forwards;
+  }
+
+  #curtainIntro img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  @keyframes welcomeIntroExit {
+    to {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  }
+
+  @media (max-width: 600px) {
+    #curtainIntro img {
+      object-fit: fill;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #curtainIntro {
+      animation-delay: 0s;
+      animation-duration: 0.2s;
+    }
+  }
+</style>
 </head>
 <body>
+
+  <!-- WELCOME GIF INTRO: plays once on each page load, then reveals the homepage -->
+  <div id="curtainIntro" role="img" aria-label="Welcome to Dakshyani Technologies">
+    <img src="welcome-curtain.gif" alt="Welcome to Dakshyani Technologies" fetchpriority="high">
+  </div>
+  <!-- END WELCOME GIF INTRO -->
   <div class="scroll-progress" id="scrollProgress"></div>
   <div class="global-starfall" id="globalStarfall" aria-hidden="true"></div>
   <div class="cursor-spark" id="cursorSpark" aria-hidden="true">✧</div>
@@ -148,9 +262,14 @@
       <button class="side-link" data-panel="applications">
         ◷ <span>My applications</span>
       </button>
+      
       <button class="side-link" data-panel="profile">
         ◎ <span>My profile</span>
       </button>
+      <button class="side-link" data-panel="feedback">
+        ✉ <span>Feedback</span>
+      </button>
+
     <div class="sidebar-bottom">
       <button class="side-link" data-home>↩ <span>Back to website</span></button>
       <button class="side-link" data-logout>⇥ <span>Log out</span></button>
@@ -355,7 +474,27 @@
           <a id="resumeDownloadLink" class="hidden" target="_blank" rel="noopener">View / Download Resume</a>
         </div>
       </form>
+    
     </div>
+
+        <!-- FREELANCER PROJECT FEEDBACK -->
+    <div class="dash-panel hidden" id="freelancer-feedback">
+      <div class="panel-title">
+        <div>
+          <h2>Project Feedback Requests</h2>
+          <p>Review Admin requests and provide updates on your assigned projects.</p>
+        </div>
+        <span class="banner-tag">PROJECT UPDATES</span>
+      </div>
+
+      <div
+        id="freelancerProjectFeedbackList"
+        class="content-card"
+      >
+        <p>Loading your project feedback requests...</p>
+      </div>
+    </div>
+    <!-- END FREELANCER PROJECT FEEDBACK -->
 
   </section>
 </main>
@@ -595,9 +734,14 @@
         ▦ <span>Overview</span>
       </button>
 
+      <button class="side-link" data-panel="feedback-management">
+        ⭐ <span>Feedback Management</span>
+      </button>
+
       <button class="side-link" data-panel="freelancers">
         👥 <span>Freelancer Management</span>
       </button>
+
       <button class="side-link" data-panel="companies">
         🏢 <span>Company Management</span>
       </button>
@@ -706,7 +850,63 @@
         </div>
 
       </div>
+      <!-- JOB REVIEW & ASSIGNMENT -->
+      <div class="dash-panel hidden" id="admin-job-review">
+
+        <div class="panel-title">
+          <div>
+            <h2>Job Review & Assignment</h2>
+            <p>Review Company job submissions, select freelancers and publish approved jobs.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Company Job Submissions</h3>
+
+          <div id="adminJobReviewList" class="project-list">
+            <p>Pending Company submissions will appear here.</p>
+          </div>
+        </div>
+
+      </div>
+      <!-- END JOB REVIEW & ASSIGNMENT -->
       
+      <!-- ADMIN FEEDBACK MANAGEMENT -->
+      <div class="dash-panel hidden" id="admin-feedback-management">
+
+        <div class="panel-title">
+          <div>
+            <h2>Feedback Management</h2>
+            <p>Review and manage feedback about engineers and freelancers.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Freelancer Project Feedback</h3>
+          <p>Review project feedback requests and Freelancer replies.</p>
+          <div id="adminFreelancerProjectFeedback">
+            <p>Freelancer project feedback will appear here.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Company Feedback on Engineers</h3>
+          <p>Review feedback submitted by companies about engineers.</p>
+          <div id="adminCompanyEngineerFeedback">
+            <p>Company feedback will appear here.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Factory Feedback on Engineers</h3>
+          <p>Review feedback submitted by factories about engineers.</p>
+          <div id="adminFactoryEngineerFeedback">
+            <p>Factory feedback will appear here.</p>
+          </div>
+        </div>
+
+      </div>
+      <!-- END ADMIN FEEDBACK MANAGEMENT -->
       <!-- FREELANCER MANAGEMENT -->
       <div class="dash-panel hidden" id="admin-freelancers">
 
