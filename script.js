@@ -1,33 +1,3 @@
-
-(function(){
-'use strict';
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const date=v=>v?new Date(v).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'—';
-const money=(v,c='INR')=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:c||'INR',maximumFractionDigits:0}).format(Number(v)||0)}catch(e){return `${c} ${Number(v||0).toLocaleString()}`}};
-const label=v=>String(v||'pending').replaceAll('_',' ');
-const menus=[['overview','Overview','⌂','Workspace'],['clients','Assigned clients','♙','Workspace'],['projects','Projects','▣','Workspace'],['tasks','Tasks','☷','Workspace'],['schedule','Schedules','▦','Workspace'],['profile','Profile updates & feedback','◉','Workspace']];
-let user,sb,toast,goHome,data={projects:[],tasks:[],payments:[],profile:{}},current='overview',query='';
-const icon=(p)=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-const icons={search:icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),moon:icon('<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"/>'),sun:icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),bell:icon('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')};
-function pct(p){let t=data.tasks.filter(x=>x.project_id===p.id);return t.length?Math.round(t.filter(x=>x.status==='completed').length/t.length*100):(p.status==='completed'?100:0)}
-function stat(name,value,sub,ico){return `<article class="card"><div class="kpi-top"><span class="l">${name}</span><span class="kpi-icon">${ico}</span></div><strong class="v">${value}</strong><small>${sub}</small></article>`}
-function projectCard(p){let ts=data.tasks.filter(t=>t.project_id===p.id),done=ts.filter(t=>t.status==='completed').length,n=pct(p);return `<article class="card project-card"><div class="project-card-top"><span class="project-icon">▣</span><span class="badge ${esc(p.status)}">${esc(label(p.status))}</span></div><h3>${esc(p.title)}</h3><p class="project-desc">${esc(p.description||'No project description provided.')}</p><div class="progress-label"><span>Project completion</span><b>${n}%</b></div><div class="progress"><i style="width:${n}%"></i></div><div class="project-foot"><span>${done}/${ts.length} tasks complete</span><span>Due ${esc(date(p.due_date))}</span></div></article>`}
-function chart(){let now=new Date(),ms=[];for(let i=5;i>=0;i--){let d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push({key:`${d.getFullYear()}-${d.getMonth()+1}`,name:d.toLocaleDateString(undefined,{month:'short'}),paid:0,pending:0})}data.payments.forEach(p=>{let d=new Date(p.created_at||Date.now()),m=ms.find(x=>x.key===`${d.getFullYear()}-${d.getMonth()+1}`);if(m)m[['paid','approved','completed'].includes(p.status)?'paid':'pending']+=Number(p.amount||0)});let max=Math.max(1,...ms.flatMap(m=>[m.paid,m.pending])),points=k=>ms.map((m,i)=>`${40+i*105},${160-m[k]/max*125}`).join(' ');return `<svg class="income-chart" viewBox="0 0 590 205">${[35,77,119,161].map(y=>`<line x1="28" y1="${y}" x2="565" y2="${y}" class="chart-grid"/>`).join('')}<polyline points="${points('paid')}" class="chart-line"/><polyline points="${points('pending')}" class="chart-line pending"/>${ms.map((m,i)=>`<text x="${40+i*105}" y="188" text-anchor="middle">${m.name}</text>`).join('')}</svg>`}
-function overview(){let now=new Date(),done=data.tasks.filter(t=>t.status==='completed').length,active=data.tasks.filter(t=>['in_progress','blocked'].includes(t.status)).length,todo=data.tasks.filter(t=>t.status==='assigned').length,completedProjects=data.projects.filter(p=>p.status==='completed').length,upcoming=[...data.projects.map(p=>({title:p.title,due:p.due_date,type:'Project'})),...data.tasks.map(t=>({title:t.title,due:t.due_date,type:'Task'}))].filter(x=>x.due&&new Date(x.due)>=new Date(new Date().toDateString())).sort((a,b)=>new Date(a.due)-new Date(b.due)).slice(0,4);return `<header class="ph"><div><div class="crumb">Freelancer workspace / Overview</div><h1>Welcome, ${esc(user.full_name||user.email||'Freelancer')}</h1><p>Your clients, projects, sprint tasks and upcoming schedule in one place.</p></div></header><section class="g g4 stub-kpis">${stat('Assigned projects',data.projects.length,'Projects shared by Admin','▣')}${stat('To do',todo,'Tasks waiting to start','○')}${stat('In progress',active,'Tasks being worked on','↗')}${stat('Completed tasks',done,`${data.tasks.length} total tasks`,'✓')}</section><section class="g g21"><article class="card"><h2>My project progress</h2><div class="project-progress-list">${data.projects.map(p=>`<div class="project-progress-row"><span>${esc(p.title)}</span><div class="progress"><i style="width:${pct(p)}%"></i></div><b>${pct(p)}%</b></div>`).join('')||'<div class="empty">Projects assigned by Admin will appear here.</div>'}</div></article><article class="card"><h2>Upcoming schedule <a href="#" data-tab="schedule">View schedule</a></h2><div class="activity-list">${upcoming.map(x=>`<div class="activity-item"><span class="activity-avatar">${x.type==='Project'?'▣':'☷'}</span><div><b>${esc(x.title)}</b><small>${x.type} deadline</small></div><time>${esc(date(x.due))}</time></div>`).join('')||'<div class="empty">No upcoming deadlines.</div>'}</div></article></section><section class="g g21"><article class="card"><h2>Recent tasks <a href="#" data-tab="tasks">Open sprint board</a></h2><div class="activity-list">${data.tasks.slice(0,5).map(t=>`<div class="activity-item"><span class="activity-avatar">☷</span><div><b>${esc(t.title)}</b><small>${esc(t.engineer_projects?.title||'Project')} · ${esc(label(t.status))}</small></div><time>${esc(date(t.updated_at||t.created_at))}</time></div>`).join('')||'<div class="empty">Your assigned tasks will appear here.</div>'}</div></article><article class="card"><h2>Progress summary</h2><div class="donut-wrap"><div class="donut" style="--done:${data.tasks.length?done/data.tasks.length*100:0}%"><div><b>${data.tasks.length?Math.round(done/data.tasks.length*100):0}%</b><small>tasks done</small></div></div></div><div class="legend vertical"><span><i class="paid"></i> Completed ${done}</span><span><i class="pending"></i> In progress ${active}</span><span><i class="other"></i> To do ${todo}</span></div><p class="muted-note">Project completion updates from your task statuses.</p></article></section>`}
-function projectsPage(){return `<header class="ph"><div><div class="crumb">Workspace / Projects</div><h1>Projects</h1><p>Projects assigned to you by Deeksha Consultancy.</p></div><span class="count-chip">${data.projects.length} projects</span></header><section class="g g3 project-grid">${data.projects.map(projectCard).join('')||'<div class="empty">No projects assigned yet.</div>'}</section>`}
-function tasksPage(){let cols=[['todo','To Do'],['in_progress','In Progress'],['completed','Complete']];const lane=t=>t.status==='completed'?'completed':(['in_progress','blocked'].includes(t.status)?'in_progress':'todo');return `<header class="ph"><div><div class="crumb">Freelancer workspace / Tasks</div><h1>Sprint board</h1><p>Move your assigned work through To Do, In Progress and Complete. Project progress refreshes after every update.</p></div><span class="count-chip">${data.tasks.length} tasks</span></header><section class="task-board sprint-board">${cols.map(([k,n])=>{let rows=data.tasks.filter(t=>lane(t)===k);return `<div class="task-column sprint-column sprint-${k}"><h2>${n}<small>${rows.length}</small></h2>${rows.map(t=>`<article class="card task-card sprint-task-card"><div class="sprint-task-top"><span class="badge ${esc(t.priority||'normal')}">${esc(t.priority||'Normal')} priority</span><small>${esc(date(t.due_date))}</small></div><h3>${esc(t.title)}</h3><p>${esc(t.engineer_projects?.title||'Assigned project')}</p>${t.description?`<small>${esc(t.description)}</small>`:''}${t.status==='blocked'?'<span class="sprint-blocked-note">Previously marked as checking / blocked</span>':''}<label>Move task<select data-task="${esc(t.id)}"><option value="assigned" ${lane(t)==='todo'?'selected':''}>To Do</option><option value="in_progress" ${lane(t)==='in_progress'?'selected':''}>In Progress</option><option value="completed" ${lane(t)==='completed'?'selected':''}>Complete</option></select></label></article>`).join('')||'<div class="empty sprint-empty">No tasks in this stage.</div>'}</div>`}).join('')}</section><p class="sprint-board-footnote">Task updates are saved to your existing Supabase <code>engineer_tasks</code> records. Existing blocked tasks are shown under In Progress without changing their stored status until you update them.</p>`}
-function clientsPage(){return `<header class="ph"><div><div class="crumb">Freelancer workspace / Assigned clients</div><h1>Assigned clients</h1><p>Client relationships connected to your assigned work.</p></div><span class="count-chip">${data.projects.length} linked projects</span></header><article class="card"><div class="client-info-note"><b>Client assignments</b><p>Your current project records do not include a confirmed client name or client contact field. To avoid showing incorrect client details, this section lists the projects currently linked to your account.</p></div><div class="assigned-client-list">${data.projects.map(p=>`<article class="assigned-client-card"><span class="client-avatar">${esc((p.title||'P').slice(0,1).toUpperCase())}</span><div><b>Client details not provided</b><p>Linked project: ${esc(p.title)}</p><small>Project deadline: ${esc(date(p.due_date))}</small></div><span class="badge ${esc(p.status)}">${esc(label(p.status))}</span></article>`).join('')||'<div class="empty">No client-linked projects have been assigned yet.</div>'}</div></article>`}
-
-function performance(){let done=data.tasks.filter(t=>t.status==='completed').length,avg=data.projects.length?Math.round(data.projects.reduce((a,p)=>a+pct(p),0)/data.projects.length):0;return `<header class="ph"><div><div class="crumb">Workspace / Performance</div><h1>Performance analytics</h1><p>Project completion is calculated from your assigned tasks.</p></div></header><section class="g g4">${stat('Projects',data.projects.length,'Assigned projects','▣')}${stat('Completed projects',data.projects.filter(p=>p.status==='completed').length,'Admin project status','✓')}${stat('Tasks completed',`${done}/${data.tasks.length}`,'Task progress','☷')}${stat('Average completion',`${avg}%`,'Across assigned projects','↗')}</section><article class="card"><h2>Project completion graph</h2><div class="project-progress-list">${data.projects.map(p=>`<div class="project-progress-row"><span>${esc(p.title)}</span><div class="progress"><i style="width:${pct(p)}%"></i></div><b>${pct(p)}%</b></div>`).join('')||'<div class="empty">The graph will appear after projects are assigned.</div>'}</div></article>`}
-function payments(){let total=data.payments.reduce((a,p)=>a+Number(p.amount||0),0);return `<header class="ph"><div><div class="crumb">Tools / Payment tracker</div><h1>Payment tracker</h1><p>Payment records entered by the Deeksha administrator.</p></div></header><section class="g g3">${stat('Payment records',data.payments.length,'All records','▤')}${stat('Total amount',money(total,data.payments[0]?.currency||'INR'),'All statuses','＄')}${stat('Waiting',data.payments.filter(p=>!['paid','approved','completed'].includes(p.status)).length,'Pending records','◷')}</section><article class="card"><h2>Payment history</h2><div class="table-wrap"><table><thead><tr><th>Project</th><th>Amount</th><th>Status</th><th>Date</th><th>Notes</th></tr></thead><tbody>${data.payments.map(p=>`<tr><td>${esc(p.engineer_projects?.title||'General payment')}</td><td>${money(p.amount,p.currency)}</td><td><span class="badge ${esc(p.status)}">${esc(label(p.status))}</span></td><td>${esc(date(p.created_at))}</td><td>${esc(p.notes||'—')}</td></tr>`).join('')||'<tr><td colspan="5">No payment records yet.</td></tr>'}</tbody></table></div></article>`}
-function profilePage(){let p=data.profile||{},repos=p.github_projects||[];return `<header class="ph"><div><div class="crumb">Workspace / Profile</div><h1>My profile</h1><p>Update your professional information, skills and GitHub portfolio.</p></div></header><article class="card"><form id="stubProfileForm" class="form-grid"><label>Professional title<input name="professional_title" value="${esc(p.professional_title||'')}" placeholder="e.g. Full-stack Developer"></label><label>Skills <small>Separate skills with commas</small><input name="skills" value="${esc((p.skills||[]).join(', '))}" placeholder="JavaScript, SQL, UI design"></label><label class="wide">About me<textarea name="bio" rows="4">${esc(p.bio||'')}</textarea></label><label>Portfolio URL<input name="portfolio_url" type="url" value="${esc(p.portfolio_url||'')}" placeholder="https://"></label><label>GitHub profile URL<input name="github_url" type="url" value="${esc(p.github_url||'')}" placeholder="https://github.com/username"></label><label>GitHub projects <small>One per line: Name | URL | description</small><textarea name="github_projects_text" rows="5">${esc(repos.map(r=>[r.name,r.url,r.description].filter(Boolean).join(' | ')).join('\n'))}</textarea></label><label>Experience (years)<input type="number" min="0" step="0.5" name="experience_years" value="${esc(p.experience_years??'')}"></label><label>Hourly rate<input type="number" min="0" step="1" name="hourly_rate" value="${esc(p.hourly_rate??'')}"></label><label>Currency<select name="rate_currency"><option value="INR" ${p.rate_currency!=='USD'?'selected':''}>INR</option><option value="USD" ${p.rate_currency==='USD'?'selected':''}>USD</option></select></label><div class="wide rank-note">Your rank is assigned by Admin and cannot be edited here.</div><div class="wide"><button class="btn pri" type="submit">Save profile</button></div></form></article><article class="card profile-preview"><h2>Skills and GitHub preview</h2><div class="tags">${(p.skills||[]).map(s=>`<span>${esc(s)}</span>`).join('')||'<small>No skills added yet.</small>'}</div>${p.github_url?`<p><a href="${esc(p.github_url)}" target="_blank" rel="noopener">↗ Open GitHub profile</a></p>`:''}${repos.map(r=>`<p><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name||r.url)}</a> — ${esc(r.description||'')}</p>`).join('')}</article><article class="card feedback-panel"><h2>Feedback from Admin / Clients</h2><div class="empty-state"><b>No feedback records are connected yet</b><p>Your existing profile table stores professional details, skills and portfolio information, but no feedback table or feedback field was present in the supplied integration. This panel is ready for feedback once its Supabase source is confirmed.</p></div></article>`}
-function emptyPage(title,desc){return `<header class="ph"><div><div class="crumb">Workspace / ${esc(title)}</div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div></header><article class="card"><div class="empty-state"><b>${esc(title)} is not connected yet</b><p>This page matches the Stub template navigation, but the current Deeksha database does not yet contain this module. No demo records are shown.</p></div></article>`}
-function content(tab){switch(tab){case'overview':return overview();case'clients':return clientsPage();case'projects':return projectsPage();case'tasks':return tasksPage();case'schedule':return `<header class="ph"><div><div class="crumb">Freelancer workspace / Schedules</div><h1>Schedules</h1><p>Upcoming project and task deadlines.</p></div></header><article class="card table-wrap"><table><thead><tr><th>Work item</th><th>Project</th><th>Due date</th><th>Status</th></tr></thead><tbody>${[...data.projects.map(p=>({title:p.title,project:p.title,due:p.due_date,status:p.status})),...data.tasks.map(t=>({title:t.title,project:t.engineer_projects?.title,due:t.due_date,status:t.status}))].filter(x=>x.due).sort((a,b)=>new Date(a.due)-new Date(b.due)).map(x=>`<tr><td>${esc(x.title)}</td><td>${esc(x.project||'—')}</td><td>${esc(date(x.due))}</td><td>${esc(label(x.status))}</td></tr>`).join('')||'<tr><td colspan="4">No scheduled deadlines yet.</td></tr>'}</tbody></table></article>`;case'profile':return profilePage();default:return overview()}}
-function open(tab){current=tab;document.querySelectorAll('#stubNav [data-tab]').forEach(a=>a.setAttribute('aria-current',a.dataset.tab===tab?'page':'false'));let host=document.getElementById('stubContent');host.innerHTML=content(tab);host.querySelectorAll('[data-tab]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();open(a.dataset.tab)}));host.querySelectorAll('[data-task]').forEach(s=>s.addEventListener('change',async()=>{s.disabled=true;let {error}=await sb.from('engineer_tasks').update({status:s.value}).eq('id',s.dataset.task).eq('assigned_to',user.id);if(error){toast(error.message);s.disabled=false;return}toast('Task status updated.');await load();open(current)}));let f=document.getElementById('stubProfileForm');if(f)f.addEventListener('submit',async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(f).entries());d.user_id=user.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.github_projects=(d.github_projects_text||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{let [name,url,description]=x.split('|').map(v=>v.trim());return{name:name||'GitHub project',url:url||'',description:description||''}}).filter(x=>x.url);delete d.github_projects_text;d.experience_years=d.experience_years===''?null:Number(d.experience_years);d.hourly_rate=d.hourly_rate===''?null:Number(d.hourly_rate);let {error}=await sb.from('freelancer_profiles').upsert(d,{onConflict:'user_id'});if(error){toast(error.message);return}toast('Profile saved.');await load();open('profile')});let q=document.getElementById('stubSearch');if(q&&query){q.value=query;host.querySelectorAll('.project-card,.task-card,tr,.assigned-client-card').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(query))}}
-async function load(){let id=user.id;let [p,t,pay,fp]=await Promise.all([sb.from('engineer_projects').select('id,title,description,status,start_date,due_date,created_at').eq('assigned_engineer_id',id).order('created_at',{ascending:false}),sb.from('engineer_tasks').select('id,title,description,status,priority,due_date,project_id,created_at,updated_at,engineer_projects(title)').eq('assigned_to',id).order('created_at',{ascending:false}),sb.from('engineer_payments').select('id,amount,currency,status,notes,created_at,project_id,engineer_projects(title)').eq('engineer_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('professional_title,skills,bio,portfolio_url,github_url,github_projects,experience_years,hourly_rate,rate_currency,rank_level').eq('user_id',id).maybeSingle()]);for(let r of [p,t,pay,fp])if(r.error)throw r.error;data={projects:p.data||[],tasks:t.data||[],payments:pay.data||[],profile:fp.data||{}};open(current)}
-function shell(){document.body.dataset.app='stub';let host=document.getElementById('portalDashboard');host.className='stub-portal';host.innerHTML=`<div class="app stub-app"><aside class="sb"><a class="brand" href="#" id="stubHome"><span class="mk">D</span><span>Deeksha<small>Freelancer workspace</small></span></a><nav class="nav" id="stubNav"></nav><div class="foot">Deeksha Consultancy<br><small>Freelancer portal</small></div></aside><section class="main"><div class="tb"><label class="search">${icons.search}<input id="stubSearch" type="search" placeholder="Search clients, projects and tasks"></label><span class="sp"></span><button class="ib" id="stubTheme" aria-label="Toggle theme">${icons.moon}</button><button class="ib" id="stubBell" aria-label="Notifications">${icons.bell}<span class="dot"></span></button><span class="av">${esc((user.full_name||user.email||'F').slice(0,1).toUpperCase())}</span></div><main class="ct" id="stubContent"><div class="empty">Loading workspace…</div></main></section></div>`;document.getElementById('stubNav').innerHTML=`<div class="lbl">Freelancer workspace</div>`+menus.map(m=>`<a href="#" data-tab="${m[0]}"><span class="stub-nav-symbol">${m[2]}</span><span>${m[1]}</span></a>`).join('');document.getElementById('stubNav').querySelectorAll('[data-tab]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();open(a.dataset.tab)}));document.getElementById('stubHome').addEventListener('click',e=>{e.preventDefault();goHome()});document.getElementById('stubBell').addEventListener('click',()=>open('notifications'));let saved='light';try{saved=localStorage.getItem('theme-stub')||'light'}catch(e){}document.documentElement.dataset.theme=saved;let theme=document.getElementById('stubTheme');theme.innerHTML=saved==='dark'?icons.sun:icons.moon;theme.addEventListener('click',()=>{let next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('theme-stub',next)}catch(e){}theme.innerHTML=next==='dark'?icons.sun:icons.moon});document.getElementById('stubSearch').addEventListener('input',e=>{query=e.target.value.toLowerCase();open(current)});open('overview')}
-window.renderStubFreelancerDashboard=function(p,getClient,toastCallback,homeCallback){user=p;sb=getClient();toast=toastCallback;goHome=homeCallback;document.getElementById('landing')?.classList.add('hidden');document.getElementById('siteHeader')?.classList.add('hidden');let host=document.getElementById('portalDashboard');host.classList.remove('hidden');shell();load().catch(e=>{document.getElementById('stubContent').innerHTML=`<div class="empty-state"><b>Could not load freelancer data.</b><p>${esc(e.message||e)}</p><p>Check the existing Supabase table names, columns and RLS policies.</p></div>`})};
-})();
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const sampleProjects = [
@@ -44,34 +14,14 @@ const talent = [
 ];
 let currentRole = "freelancer";
 let selectedRole = "";
-let applications = JSON.parse(localStorage.getItem("deekshaConsultancyApplications") || "[]");
-let postedProjects = JSON.parse(localStorage.getItem("deekshaConsultancyProjects") || "[]");
-let shortlisted = JSON.parse(localStorage.getItem("deekshaConsultancyShortlist") || "[]");
+let applications = JSON.parse(localStorage.getItem("dakshyaniTechnologiesApplications") || "[]");
+let postedProjects = JSON.parse(localStorage.getItem("dakshyaniTechnologiesProjects") || "[]");
+let shortlisted = JSON.parse(localStorage.getItem("dakshyaniTechnologiesShortlist") || "[]");
 
 window.addEventListener("load", () => setTimeout(() => $("#loader").classList.add("done"), 700));
 window.addEventListener("scroll", () => {
  const max = document.documentElement.scrollHeight - innerHeight;
  $("#scrollProgress").style.width = (max > 0 ? scrollY/max*100 : 0) + "%";
-});
-// Theme toggle: restore the saved preference and apply it consistently.
-const themeToggle = $("#themeToggle");
-function applyTheme(theme) {
-  const isDark = theme === "dark";
-  document.body.classList.toggle("dark-ui", isDark);
-  if (themeToggle) {
-    themeToggle.textContent = isDark ? "☀" : "☾";
-    themeToggle.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
-    themeToggle.setAttribute("aria-pressed", String(isDark));
-    themeToggle.title = isDark ? "Switch to light theme" : "Switch to dark theme";
-  }
-}
-let savedTheme = "light";
-try { savedTheme = localStorage.getItem("deekshaTheme") || "light"; } catch (_) {}
-applyTheme(savedTheme);
-if (themeToggle) themeToggle.addEventListener("click", () => {
-  const nextTheme = document.body.classList.contains("dark-ui") ? "light" : "dark";
-  applyTheme(nextTheme);
-  try { localStorage.setItem("deekshaTheme", nextTheme); } catch (_) {}
 });
 const field = $("#particleField");
 for(let i=0;i<35;i++){const p=document.createElement("i");p.className="particle";p.style.left=Math.random()*100+"%";p.style.top=(40+Math.random()*60)+"%";p.style.animationDelay=(-Math.random()*9)+"s";p.style.animationDuration=(6+Math.random()*8)+"s";field.append(p);}
@@ -79,282 +29,1726 @@ const observer = new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIn
 $$(".reveal").forEach(el=>observer.observe(el));
 
 function toast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
-let authMode = "login";
-let supabaseClient = null;
-let activeProfile = null;
-function openAuth(mode="login", role="") {
-  authMode = mode === "signup" ? "signup" : "login";
-  $("#authModal").classList.remove("hidden");
-  $("#nameField").classList.toggle("hidden", authMode !== "signup");
-  $("#authTitle").textContent = authMode === "signup" ? "Create your account." : "Sign in to your account.";
-  $("#authSubtitle").textContent = authMode === "signup" ? "Register as an engineer, Factory or Company." : "Use your registered email and password.";
-  $("#authSubmit").textContent = authMode === "signup" ? "Create account ↗" : "Log in ↗";
-  $("#loginMode").classList.toggle("active", authMode === "login");
-  $("#signupMode").classList.toggle("active", authMode === "signup");
-  if (role && ["freelancer","partner","company","admin"].includes(role)) $("#authRole").value = role;
+function openAuth(mode="signup",role=""){
+ $("#authModal").classList.remove("hidden");$("#authForm").classList.add("hidden");$("#changeRole").classList.add("hidden");$(".role-options").classList.remove("hidden");
+ $("#authTitle").textContent=mode==="login"?"Welcome back.":"Choose your space.";
+ $("#authSubtitle").textContent="Tell us how you want to use the platform.";
+ if(role) chooseRole(role);
 }
-function closeAuth(){ $("#authModal").classList.add("hidden"); }
-$$("[data-open-auth]").forEach(b=>b.addEventListener("click",()=>openAuth(b.dataset.openAuth||"login",b.dataset.role||"")));
-$$(`[data-admin-entry]`).forEach(b=>b.addEventListener("click",()=>openAuth("login","admin")));
+function closeAuth(){$("#authModal").classList.add("hidden")}
+$$("[data-open-auth]").forEach(b=>b.addEventListener("click",()=>openAuth(b.dataset.openAuth,b.dataset.role||"")));
 $("#closeModal").addEventListener("click",closeAuth);
 $("#authModal").addEventListener("click",e=>{if(e.target.id==="authModal")closeAuth()});
-$("#loginMode").addEventListener("click",()=>openAuth("login"));
-$("#signupMode").addEventListener("click",()=>openAuth("signup"));
-function getSupabase(){
-  if (supabaseClient) return supabaseClient;
-  const cfg = window.DEEKSHA_SUPABASE || {};
-  if (!window.supabase || !cfg.url || !cfg.anonKey || cfg.url.includes("YOUR_") || cfg.anonKey.includes("YOUR_")) throw new Error("Supabase setup is incomplete. Add your Project URL and Publishable key in supabase-config.js.");
-  supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
-  return supabaseClient;
-}
-$("#supabaseAuthForm").addEventListener("submit", async e=>{
-  e.preventDefault();
-  const submit=$("#authSubmit"); submit.disabled=true; submit.textContent="Please wait…";
-  try {
-    const sb=getSupabase(), email=$("#authEmail").value.trim(), password=$("#authPassword").value;
-    if(authMode==="signup"){
-      const role=$("#authRole").value, full_name=$("#authName").value.trim();
-      if(!full_name) throw new Error("Please enter your full name.");
-      const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name,role}}});
-      if(error) throw error;
-      closeAuth();
-      toast(data.session ? "Account created. Please wait for admin approval." : "Registration received. Check your email to confirm your account.");
-      return;
-    }
-    const requestedRole = $("#authRole").value;
-    const {data,error}=await sb.auth.signInWithPassword({email,password});
-    if(error) throw error;
-    await loadPortal(data.user, requestedRole);
-    closeAuth();
-  } catch(err){ toast(err.message || "Unable to complete authentication."); }
-  finally {submit.disabled=false;submit.textContent=authMode==="signup"?"Create account ↗":"Log in ↗";}
-});
-$("#resetPassword").addEventListener("click",async()=>{
-  try {const email=$("#authEmail").value.trim();if(!email) throw new Error("Enter your email address first.");const {error}=await getSupabase().auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)throw error;toast("Password reset email sent if the account exists.");}catch(err){toast(err.message);}
-});
-async function loadPortal(user, expectedRole=null){
-  const sb=getSupabase();
-  const {data:profile,error}=await sb.from("profiles").select("id,full_name,email,role,account_status").eq("id",user.id).single();
-  if(error) throw error;
-  if(expectedRole && profile.role!==expectedRole){await sb.auth.signOut();throw new Error(`This account is registered as ${roleLabel(profile.role)}. Choose the matching account type.`);}
-  if(profile.account_status!=="approved") { await sb.auth.signOut(); throw new Error("Your account is pending approval. Please contact Deeksha Consultancy."); }
-  activeProfile=profile; renderPortal();
-}
-function portalNav(items){$("#portalNav").innerHTML=items.map((x,i)=>`<button class="side-link ${i===0?'active':''}" data-portal-tab="${x.id}">▦ <span>${x.label}</span></button>`).join("");$$('[data-portal-tab]').forEach(b=>b.addEventListener('click',()=>showPortalTab(b.dataset.portalTab)));}
-function portalPanel(title,desc,body){return `<div class="content-card"><div class="card-heading"><div><h3>${title}</h3><p>${desc}</p></div></div>${body}</div>`;}
-function showPortalTab(tab){$$('[data-portal-tab]').forEach(b=>b.classList.toggle('active',b.dataset.portalTab===tab));const node=document.querySelector(`[data-portal-section="${tab}"]`);$$('[data-portal-section]').forEach(x=>x.classList.add('hidden'));if(node)node.classList.remove('hidden');}
-function renderPortal(){
- const p=activeProfile, role=p.role, name=p.full_name||p.email||"User";
- if(role==="freelancer"){renderStubFreelancerDashboard(p,getSupabase,toast,goHome);return;}
- $("#landing").classList.add("hidden");$("#siteHeader")?.classList.add("hidden");$("#freelancerDashboard")?.classList.add("hidden");$("#companyDashboard")?.classList.add("hidden");$("#portalDashboard").classList.remove("hidden");
- $("#portalGreeting").textContent=`Welcome, ${name} 👋`;
- $("#portalUserName").textContent=name;$("#portalAvatar").textContent=name.charAt(0).toUpperCase();
- $("#portalUserRole").textContent=roleLabel(role);$("#portalRoleLabel").textContent=roleLabel(role).toUpperCase()+" WORKSPACE";
- $("#portalStatus").textContent="Your account is connected to Supabase.";
- let items= role==="admin"?[{id:"overview",label:"Overview"},{id:"users",label:"User accounts"},{id:"rankings",label:"Freelancer rankings"},{id:"engineers",label:"Freelancer management"},{id:"jobs",label:"Jobs"},{id:"requests",label:"Manpower requests"},{id:"partners",label:"Factory referrals"}]
- :role==="company"?[{id:"overview",label:"Overview"},{id:"jobs",label:"Post a project"},{id:"applications",label:"Project applications"},{id:"talent",label:"Suggested freelancers"},{id:"requests",label:"Manpower requests"}]
- :role==="partner"?[{id:"overview",label:"Overview"},{id:"suggested",label:"Suggested opportunities"},{id:"referrals",label:"Submit referral"},{id:"candidates",label:"Submit candidate"},{id:"commissions",label:"Commissions"}]
- :[{id:"overview",label:"Overview"},{id:"engineerProjects",label:"Projects"},{id:"engineerTasks",label:"Tasks"},{id:"analytics",label:"Performance analytics"},{id:"jobs",label:"Available projects"},{id:"engineerEarnings",label:"My earnings"},{id:"profile",label:"My profile & skills"}];
- portalNav(items);let html='';
- for(const it of items){let body='';
-  if(it.id==='overview'){
-   if(role==='freelancer') body=`<section class="freelancer-welcome"><div><span class="freelancer-kicker">FREELANCER WORKSPACE</span><h2>Your work. Your growth.</h2><p>Track projects assigned by Admin, update tasks and follow your performance.</p><button class="mini-btn" type="button" data-jump-tab="profile">Complete my profile</button></div><div class="freelancer-welcome-mark">✦</div></section><div class="metric-grid portal-metrics freelancer-metrics"><div class="metric-card"><span>Assigned projects</span><strong id="engineerOverviewTotal">—</strong><small>Projects assigned by Admin</small></div><div class="metric-card"><span>In progress</span><strong id="engineerOverviewActive">—</strong><small>Projects currently underway</small></div><div class="metric-card"><span>Completed projects</span><strong id="engineerOverviewCompleted">—</strong><small>Projects with all tasks completed</small></div><div class="metric-card"><span>Admin rank score</span><strong id="freelancerRankScore">—</strong><small id="freelancerRankLabel">Assigned by admin</small></div></div><div class="freelancer-overview-grid"><div class="content-card rank-summary"><div class="card-heading"><div><h3>Your current rank</h3><p>Assigned and updated by Deeksha admin</p></div><span class="rank-medal" id="freelancerRankMedal">★</span></div><div class="rank-name" id="freelancerRank">Not ranked</div><div class="rank-progress-track"><i id="freelancerRankProgress" style="width:0%"></i></div><div class="rank-foot"><span>0</span><b id="freelancerRankScoreFoot">0 / 100</b><span>100</span></div><p class="rank-readonly-note">Your rank is read-only. Contact the administrator if you have a question about your score.</p></div><div class="content-card profile-strength"><div class="card-heading"><div><h3>Profile strength</h3><p>Complete your details to improve your visibility</p></div><strong id="freelancerProfilePercent">0%</strong></div><div class="rank-progress-track"><i id="freelancerProfileProgress" style="width:0%"></i></div><div id="freelancerProfileHint" class="form-note">Add your professional details and skills.</div><div class="profile-strength-meta"><span>Hourly rate</span><b id="freelancerRate">Not set</b></div></div></div><div class="content-card freelancer-chart-card"><div class="card-heading"><div><h3>Project progress</h3><p>Progress is calculated from your assigned tasks</p></div><button class="mini-btn" type="button" data-jump-tab="engineerProjects">View projects</button></div><div id="engineerOverviewProjectProgress" class="engineer-project-grid"></div></div><div class="freelancer-overview-grid"><div class="content-card"><div class="card-heading"><div><h3>My skills</h3><p>Skills shown on your freelancer profile</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Edit skills</button></div><div id="engineerOverviewSkills" class="skill-tags engineer-skill-tags"></div></div><div class="content-card"><div class="card-heading"><div><h3>GitHub & portfolio</h3><p>Your code and project work</p></div><button class="mini-btn" type="button" data-jump-tab="profile">Update links</button></div><div id="engineerOverviewGithub" class="github-project-list"></div></div></div><div class="content-card"><div class="card-heading"><div><h3>Recommended opportunities</h3><p>Published company jobs you can apply for</p></div><button type="button" class="mini-btn" data-jump-tab="jobs">View available projects</button></div><div id="freelancerSuggested" class="project-list"></div></div>`;
-   else if(role==='partner') body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Referrals submitted</span><strong id="partnerReferralCount">—</strong><small>Your submitted business leads</small></div><div class="metric-card"><span>Candidates submitted</span><strong id="partnerCandidateCount">—</strong><small>Your candidate pipeline</small></div><div class="metric-card"><span>Commission earned</span><strong id="partnerCommissionTotal">—</strong><small>Approved and paid amounts</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Suggested opportunities</h3><p>Published opportunities you can refer candidates for</p></div></div><div id="partnerSuggested" class="project-list"></div></div>`;
-   else if(role==='company') body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Projects posted</span><strong id="companyJobsCount">—</strong><small>Your published and draft jobs</small></div><div class="metric-card"><span>Manpower requests</span><strong id="companyRequestsCount">—</strong><small>Requests submitted</small></div><div class="metric-card"><span>Suggested freelancers</span><strong id="companyTalentCount">—</strong><small>Profiles matching the portal</small></div></div><div class="content-card"><div class="card-heading"><div><h3>Suggested freelancers</h3><p>Discover talent profiles available in the portal</p></div></div><div id="companySuggestedTalent" class="talent-grid"></div></div>`;
-   else body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Registered accounts</span><strong id="adminUserCount">—</strong><small>All portal users</small></div><div class="metric-card"><span>Pending approvals</span><strong id="adminPendingCount">—</strong><small>Awaiting review</small></div><div class="metric-card"><span>Published projects</span><strong id="adminJobCount">—</strong><small>Open opportunities</small></div></div><p>Manage account approvals, project listings, manpower requests and partner referrals from the menu.</p>`;
+
+function chooseRole(role) {
+  console.log("SELECTED LOGIN TYPE:", role);
+  selectedRole = role;
+
+  $(".role-options").classList.add("hidden");
+  $("#authForm").classList.remove("hidden");
+  $("#changeRole").classList.remove("hidden");
+
+  // Always start with Sign In mode.
+  authMode = "signin";
+
+  $("#signInMode").classList.add("active");
+  $("#signUpMode").classList.remove("active");
+
+  $("#authNameLabel").classList.add("hidden");
+  $("#authName").required = false;
+
+  $("#authSubmit").textContent = "Sign In ↗";
+
+  // Admin accounts cannot register through the website.
+  if (role === "admin") {
+    $("#signUpMode").classList.add("hidden");
+
+    $("#authTitle").textContent = "Admin Login";
+    $("#authSubtitle").textContent =
+      "Sign in to manage Dakshyani Technologies.";
+
+    $("#authMessage").textContent =
+      "Use your existing approved Admin account.";
+  } else {
+    $("#signUpMode").classList.remove("hidden");
+
+    $("#authTitle").textContent =
+      role === "freelancer"
+        ? "Your talent journey starts here."
+        : role === "factory"
+        ? "Let’s build your factory workforce."
+        : "Let’s build your team.";
+
+    $("#authSubtitle").textContent =
+      role === "freelancer"
+        ? "Create your demo freelancer workspace."
+        : role === "factory"
+        ? "Create your demo factory workspace."
+        : "Create your demo company workspace.";
+
+    $("#authMessage").textContent =
+      "Sign in using your existing account credentials.";
   }
-  else if(it.id==='users')body='<div id="adminUsers" class="project-list">Loading accounts…</div>';
-  else if(it.id==='rankings')body=`<p class="form-note rank-admin-intro">Assign a score from 0 to 100. Rank labels are calculated automatically and shown in each engineer dashboard. Only administrators can change scores.</p><input class="search-input" id="rankSearch" placeholder="Search freelancers by name or email"><div id="adminRankings" class="project-list rank-admin-list">Loading freelancer rankings…</div>`;
-  else if(it.id==='engineers' && role==='admin')body=`<div class="engineer-admin-grid"><form id="adminEngineerProjectForm" class="project-form"><h3>Create and assign project</h3><label>Project title<input name="title" required maxlength=180></label><label>Engineer<select name="engineer_id" id="adminEngineerSelect" required><option value="">Loading approved engineers…</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><div class="form-row"><label>Start date<input name="start_date" type="date"></label><label>Due date<input name="due_date" type="date"></label></div><label>Project status<select name="status"><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="on_hold">On hold</option><option value="completed">Completed</option></select></label><button class="btn btn-primary">Create project</button></form><form id="adminEngineerTaskForm" class="project-form"><h3>Create and assign task</h3><label>Project<select name="project_id" id="adminEngineerProjectSelect" required><option value="">Create a project first</option></select></label><label>Task title<input name="title" required maxlength="180"></label><label>Instructions<textarea name="description" rows="3"></textarea></label><label>Due date<input name="due_date" type="date"></label><label>Priority<select name="priority"><option>normal</option><option>low</option><option>high</option><option>urgent</option></select></label><button class="btn btn-primary">Assign task</button></form><form id="adminEngineerPaymentForm" class="project-form"><h3>Add payment / earnings</h3><label>Engineer<select name="engineer_id" class="admin-engineer-select" required><option value="">Loading engineers…</option></select></label><label>Project<select name="project_id" class="admin-project-select"><option value="">Optional</option></select></label><div class="form-row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>INR</option><option>USD</option></select></label></div><label>Payment status<select name="status"><option value="pending">Pending</option><option value="approved">Approved</option><option value="paid">Paid</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Save payment record</button></form></div><h3>Assigned freelancer projects</h3><div id="adminEngineerProjects" class="project-list">Loading…</div><h3>Assigned engineer tasks</h3><div id="adminEngineerTasks" class="project-list">Loading…</div><h3>Payment records</h3><div id="adminEngineerPayments" class="project-list">Loading…</div>`;
-  else if(it.id==='jobs' && role==='company')body=`<form id="createJobForm" class="project-form"><label>Project / job title<input name="title" required></label><label>Job type<select name="job_type"><option value="freelance">Freelance project</option><option value="permanent">Permanent</option><option value="temporary">Temporary</option><option value="contract">Contract</option></select></label><label>Description<textarea name="description" rows="3"></textarea></label><label>Skills (comma separated)<input name="skills"></label><div class="form-row"><label>Location<input name="location"></label><label>Vacancies<input name="vacancies" type="number" min="1" value="1"></label></div><div class="form-row"><label>Minimum budget (₹)<input name="salary_min" type="number" min="0"></label><label>Maximum budget (₹)<input name="salary_max" type="number" min="0"></label></div><button class="btn btn-primary">Publish project</button></form><div id="factoryJobs" class="project-list"></div>`;
-  else if(it.id==='jobs' && role==='admin')body='<div id="adminJobs" class="project-list">Loading jobs…</div>';
-  else if(it.id==='jobs')body='<div id="availableJobs" class="project-list">Loading projects…</div>';
-  else if(it.id==='applications' && role==='company')body='<div id="companyApplications" class="project-list">Loading project applications…</div>';
-  else if(it.id==='analytics' && role==='freelancer')body=`<div class="metric-grid portal-metrics"><div class="metric-card"><span>Total assigned projects</span><strong id="analyticsProjectsTotal">—</strong><small>Projects assigned by Admin</small></div><div class="metric-card"><span>Completed projects</span><strong id="analyticsProjectsCompleted">—</strong><small>All assigned tasks completed</small></div><div class="metric-card"><span>Task completion rate</span><strong id="analyticsTaskCompletion">—</strong><small>Completed tasks divided by all tasks</small></div></div><div class="content-card freelancer-chart-card"><div class="card-heading"><div><h3>Project completion</h3><p>Completion percentage calculated from completed tasks in each project</p></div></div><div id="engineerAnalyticsChart" class="engineer-analytics-chart"></div><div id="engineerAnalyticsProjectProgress" class="engineer-project-grid"></div></div><div class="content-card"><div class="card-heading"><div><h3>Task status breakdown</h3><p>Live status of tasks assigned to you</p></div></div><div id="engineerTaskStatusBreakdown" class="status-breakdown"></div></div>`;
-  else if(it.id==='applications' && role==='freelancer')body='<h3>Projects assigned by Admin</h3><div id="engineerMyProjectsOverview" class="project-list">Loading assigned projects…</div><h3 style="margin-top:24px">Company job applications</h3><div id="myPortalApplications" class="project-list">Loading applications…</div>';
-  else if(it.id==='applications')body='<div id="myPortalApplications" class="project-list">Loading applications…</div>'; 
-  else if(it.id==='requests')body=role==='company'?`<form id="manpowerRequestForm" class="project-form"><label>Facility / company name<input name="facility_name" required></label><label>Industry<input name="industry"></label><label>Contact person<input name="contact_person" required></label><label>Contact email<input name="contact_email" type="email" required></label><label>Phone<input name="contact_phone"></label><label>Roles required<input name="roles_required" required></label><div class="form-row"><label>Headcount<input name="headcount" type="number" min="1" required></label><label>Location<input name="location" required></label></div><label>Employment type<select name="employment_type"><option value="temporary">Temporary</option><option value="permanent">Permanent</option><option value="contract">Contract</option></select></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Submit manpower request</button></form><div id="factoryRequests" class="project-list"></div>`:'<div id="adminRequests" class="project-list">Loading requests…</div>';
-  else if(it.id==='referrals')body=`<form id="referralForm" class="project-form"><label>Contact name<input name="contact_name" required></label><label>Company name<input name="company_name"></label><label>Contact email<input name="contact_email" type="email"></label><label>Contact phone<input name="contact_phone"></label><label>Opportunity notes<textarea name="opportunity_notes"></textarea></label><button class="btn btn-primary">Submit referral</button></form>`;
-  else if(it.id==='candidates')body=`<form id="candidateForm" class="project-form"><label>Candidate name<input name="candidate_name" required></label><label>Candidate email<input name="candidate_email" type="email"></label><label>Phone<input name="candidate_phone"></label><label>Professional title<input name="candidate_title"></label><label>Skills (comma separated)<input name="skills"></label><label>Experience years<input name="experience_years" type="number" min="0" step="0.5"></label><label>Notes<textarea name="notes"></textarea></label><button class="btn btn-primary">Submit candidate</button></form>`;
-  else if(it.id==='engineerProjects' && role==='freelancer')body='<div class="engineer-project-toolbar"><span class="form-note">Projects assigned to you by the administrator</span><span id="engineerProjectCount" class="status">0 projects</span></div><div id="engineerMyProjects" class="engineer-project-grid">Loading assigned projects…</div>';
-  else if(it.id==='engineerTasks' && role==='freelancer')body='<div class="engineer-task-toolbar"><p class="form-note">Move your tasks forward by updating their status. Changes refresh project completion and analytics.</p><input id="engineerTaskSearch" class="search-input" placeholder="Search tasks or projects…"></div><div id="engineerMyTasks" class="engineer-task-board">Loading assigned tasks…</div>';
-  else if(it.id==='engineerEarnings' && role==='freelancer')body='<div id="engineerMyEarnings" class="project-list">Loading earnings…</div>';
-  else if(it.id==='profile')body=`<form id="freelancerProfileSupabase" class="project-form"><label>Professional title<input name="professional_title" placeholder="e.g. Frontend Developer"></label><label>Skills (comma separated)<input name="skills" placeholder="HTML, CSS, JavaScript"></label><label>About you<textarea name="bio" rows="4"></textarea></label><label>Portfolio URL<input name="portfolio_url" type="url" placeholder="https://your-portfolio.example"></label><label>GitHub profile URL<input name="github_url" type="url" placeholder="https://github.com/yourname"></label><label>GitHub projects (one per line: Project name | URL | short description)<textarea name="github_projects_text" rows="5" placeholder="Portfolio site | https://github.com/you/project | Responsive portfolio
-Task manager | https://github.com/you/task-manager | Full-stack task app"></textarea></label><label>Experience years<input name="experience_years" type="number" min="0" step="0.5"></label><div class="form-row"><label>Expected hourly rate (₹)<input name="hourly_rate" type="number" min="0" step="1" placeholder="e.g. 800"></label><label>Rate currency<select name="rate_currency"><option value="INR">INR (₹)</option><option value="USD">USD ($)</option></select></label></div><p class="form-note">Your rank is assigned by the Deeksha administrator and cannot be changed here.</p><button class="btn btn-primary">Save profile</button></form>`;
-  else if(it.id==='partners')body='<div id="adminReferrals" class="project-list">Loading referrals…</div>';
-  else if(it.id==='suggested')body='<div id="partnerSuggestedList" class="project-list">Loading suggested opportunities…</div>';
-  else if(it.id==='talent')body='<div id="factorySuggestedList" class="talent-grid">Loading suggested freelancers…</div>';
-  else if(it.id==='commissions')body='<div id="partnerCommissions" class="project-list">Loading commissions…</div>';
-  html+=`<div class="dash-panel ${it.id==='overview'?'':'hidden'}" data-portal-section="${it.id}">${portalPanel(it.label,'Manage this area securely.',body)}</div>`;
- }
- $("#portalContent").innerHTML=html;wirePortalForms();$$("[data-jump-tab]").forEach(b=>b.addEventListener("click",()=>showPortalTab(b.dataset.jumpTab)));loadPortalData().catch(e=>toast(e.message));showPortalTab('overview');
 }
-function roleLabel(r){return ({freelancer:'Freelancer',partner:'Factory',company:'Company',admin:'Administrator'})[r]||r;}
-function rankLabel(score){const n=Number(score)||0;if(n>=95)return 'Platinum';if(n>=80)return 'Gold';if(n>=60)return 'Silver';if(n>=40)return 'Bronze';return 'Beginner';}
-function profileCompletion(profile){if(!profile)return 0;const checks=[!!profile.professional_title,Array.isArray(profile.skills)&&profile.skills.length>0,!!profile.bio,!!profile.portfolio_url,profile.experience_years!==null&&profile.experience_years!==undefined,profile.hourly_rate!==null&&profile.hourly_rate!==undefined];return Math.round(checks.filter(Boolean).length/checks.length*100);}
-function makeActivityChart(apps){const now=new Date();const buckets=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);buckets.push({key:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,label:d.toLocaleDateString(undefined,{month:'short'}),count:0});}for(const a of apps){if(!a.created_at)continue;const d=new Date(a.created_at);const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;const b=buckets.find(x=>x.key===key);if(b)b.count++;}const max=Math.max(1,...buckets.map(x=>x.count));const pts=buckets.map((b,i)=>`${30+i*104},${130-(b.count/max)*95}`).join(' ');return `<svg class="freelancer-chart" viewBox="0 0 560 170" role="img" aria-label="Applications submitted over the last six months"><line x1="25" y1="135" x2="540" y2="135"/><line x1="25" y1="85" x2="540" y2="85"/><line x1="25" y1="35" x2="540" y2="35"/><polyline points="${pts}"/><g>${buckets.map((b,i)=>`<circle cx="${30+i*104}" cy="${130-(b.count/max)*95}" r="4"/><text x="${30+i*104}" y="158" text-anchor="middle">${b.label}</text>`).join('')}</g></svg>`;}
-function formObject(form){return Object.fromEntries(new FormData(form).entries());}
-function wirePortalForms(){
- const sb=getSupabase();
- const job=$('#createJobForm');if(job)job.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(job);d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.vacancies=Number(d.vacancies);d.salary_min=d.salary_min?Number(d.salary_min):null;d.salary_max=d.salary_max?Number(d.salary_max):null;d.factory_id=activeProfile.id;d.status='published';const {error}=await sb.from('jobs').insert(d);if(error)toast(error.message);else{toast('Project published.');job.reset();loadPortalData();}});
- const mf=$('#manpowerRequestForm');if(mf)mf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(mf);d.headcount=Number(d.headcount);d.factory_id=activeProfile.id;const {error}=await sb.from('manpower_requests').insert(d);if(error)toast(error.message);else{toast('Manpower request submitted.');mf.reset();loadPortalData();}});
- const rf=$('#referralForm');if(rf)rf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(rf);d.partner_id=activeProfile.id;const {error}=await sb.from('referrals').insert(d);if(error)toast(error.message);else{toast('Referral submitted.');rf.reset();loadPortalData();}});
- const cf=$('#candidateForm');if(cf)cf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(cf);d.partner_id=activeProfile.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.experience_years=d.experience_years?Number(d.experience_years):null;const {error}=await sb.from('candidate_submissions').insert(d);if(error)toast(error.message);else{toast('Candidate submitted.');cf.reset();loadPortalData();}});
- const pf=$('#freelancerProfileSupabase');if(pf)pf.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(pf);d.user_id=activeProfile.id;d.skills=d.skills?d.skills.split(',').map(x=>x.trim()).filter(Boolean):[];d.github_projects=(d.github_projects_text||'').split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const [name,url,description]=line.split('|').map(x=>x.trim());return {name:name||'GitHub project',url:url||'',description:description||''};}).filter(x=>x.url);delete d.github_projects_text;d.experience_years=d.experience_years?Number(d.experience_years):null;d.hourly_rate=d.hourly_rate?Number(d.hourly_rate):null;const {error}=await sb.from('freelancer_profiles').upsert(d);toast(error?error.message:'Profile and rate saved.');if(!error)loadPortalData();});
- const ep=$('#adminEngineerProjectForm');if(ep)ep.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(ep);d.created_by=activeProfile.id;d.assigned_engineer_id=d.engineer_id;delete d.engineer_id;d.start_date=d.start_date||null;d.due_date=d.due_date||null;const {error}=await sb.from('engineer_projects').insert(d);toast(error?error.message:'Project created and assigned.');if(!error){ep.reset();loadPortalData();}});
- const et=$('#adminEngineerTaskForm');if(et)et.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(et);d.created_by=activeProfile.id;const {data:project,error:projectError}=await sb.from('engineer_projects').select('assigned_engineer_id').eq('id',d.project_id).single();if(projectError){toast(projectError.message);return;}d.assigned_to=project.assigned_engineer_id;d.due_date=d.due_date||null;const {error}=await sb.from('engineer_tasks').insert(d);toast(error?error.message:'Task assigned.');if(!error){et.reset();loadPortalData();}});
- const pay=$('#adminEngineerPaymentForm');if(pay)pay.addEventListener('submit',async e=>{e.preventDefault();const d=formObject(pay);d.created_by=activeProfile.id;d.amount=Number(d.amount);d.project_id=d.project_id||null;const {error}=await sb.from('engineer_payments').insert(d);toast(error?error.message:'Payment record saved.');if(!error){pay.reset();loadPortalData();}});
+
+$$("[data-role-choice]").forEach(b=>b.addEventListener("click",()=>chooseRole(b.dataset.roleChoice)));
+$("#changeRole").addEventListener("click",()=>{$(".role-options").classList.remove("hidden");$("#authForm").classList.add("hidden");$("#changeRole").classList.add("hidden");$("#authTitle").textContent="Choose your space."});
+
+// ==========================================
+// SUPABASE AUTHENTICATION
+// Supports Sign In and Create Account.
+// Keeps existing database role names.
+// ==========================================
+
+// Start in Sign In mode.
+let authMode = "signin";
+
+// Get the existing Supabase client.
+const authClient = window.deekshaClient;
+
+// Switch the form to Sign In mode.
+$("#signInMode").addEventListener("click", () => {
+  authMode = "signin";
+
+  $("#signInMode").classList.add("active");
+  $("#signUpMode").classList.remove("active");
+
+  $("#authNameLabel").classList.add("hidden");
+  $("#authName").required = false;
+
+  $("#authSubmit").textContent = "Sign In ↗";
+  $("#authMessage").textContent =
+    "Sign in using your existing account credentials.";
+});
+
+// Switch the form to Create Account mode.
+$("#signUpMode").addEventListener("click", () => {
+  authMode = "signup";
+
+  $("#signUpMode").classList.add("active");
+  $("#signInMode").classList.remove("active");
+
+  $("#authNameLabel").classList.remove("hidden");
+  $("#authName").required = true;
+
+  $("#authSubmit").textContent = "Create Account ↗";
+  $("#authMessage").textContent =
+    "Your new account will require approval.";
+});
+
+// Submit Sign In or Create Account.
+$("#authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  // Make sure Supabase is available.
+  if (!authClient || !authClient.auth) {
+    $("#authMessage").textContent =
+      "Supabase connection is unavailable. Please refresh the page.";
+    return;
+  }
+
+  const email = $("#authEmail").value.trim();
+  const password = $("#authPassword").value;
+  const name = $("#authName").value.trim();
+
+  // Convert the website's Factory choice to the existing partner role.
+  // Convert Factory to the existing partner database role.
+  const databaseRole =
+    selectedRole === "factory" ? "partner" : selectedRole;
+
+  // Admin accounts can sign in but cannot register.
+  if (authMode === "signup" && selectedRole === "admin") {
+    $("#authMessage").textContent =
+      "Admin registration is not available.";
+    return;
+  }
+
+  // Validate the selected account role.
+  const allowedRoles =
+    authMode === "signup"
+      ? ["freelancer", "partner", "company"]
+      : ["freelancer", "partner", "company", "admin"];
+
+  if (!allowedRoles.includes(databaseRole)) {
+    $("#authMessage").textContent =
+      "Please select a valid account type.";
+    return;
+  }
+
+  // Disable the submit button while Supabase processes the request.
+  const submitButton = $("#authSubmit");
+  submitButton.disabled = true;
+  submitButton.textContent = "Please wait...";
+
+  try {
+
+    // ======================================
+    // CREATE ACCOUNT
+    // ======================================
+    if (authMode === "signup") {
+
+      if (!name) {
+        throw new Error("Please enter your name.");
+      }
+
+      const { data, error } = await authClient.auth.signUp({
+        email,
+        password,
+
+        // The existing database trigger reads these metadata values.
+        options: {
+          data: {
+            full_name: name,
+            role: databaseRole
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      // Supabase may require email confirmation before sign-in.
+      if (!data.session) {
+        $("#authMessage").textContent =
+          "Account created. Please check your email to confirm your address. Your account will remain pending approval.";
+        return;
+      }
+
+      // A session exists: load the user's database profile.
+      console.log("LOGIN ROLE CHECK:", {
+        selectedRole,
+        databaseRole,
+        authMode,
+        email
+      });
+
+      await loadAuthenticatedProfile(data.user);
+    }
+
+    // ======================================
+    // SIGN IN
+    // ======================================
+    else {
+
+      const { data, error } =
+        await authClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+      if (error) throw error;
+
+      // Load the profile created by the existing signup trigger.
+      await loadAuthenticatedProfile(data.user);
+
+    }
+
+  } catch (error) {
+
+    console.error("Authentication error:", error);
+
+    $("#authMessage").textContent =
+      error.message || "Authentication failed. Please try again.";
+
+  } finally {
+
+    // Restore the correct button label.
+    submitButton.disabled = false;
+    submitButton.textContent =
+      authMode === "signup" ? "Create Account ↗" : "Sign In ↗";
+
+  }
+});
+
+
+// ==========================================
+// LOAD AUTHENTICATED USER PROFILE
+// Checks role and approval status before
+// opening the existing dashboard.
+// ==========================================
+
+
+// Load the authenticated user's profile and open the correct dashboard.
+
+async function loadAuthenticatedProfile(user, isRestoring = false) {
+
+  const { data: profile, error } = await authClient
+    .from("profiles")
+    .select("id, full_name, email, role, account_status")
+    .eq("id", user.id)
+    .single();
+
+  if (error) {
+    throw new Error(
+      "Your account profile could not be loaded: " + error.message
+    );
+  }
+
+  // Convert database roles into website dashboard roles.
+  const dashboardRole =
+    profile.role === "partner" ? "factory" : profile.role;
+
+  // Allow the four supported dashboard roles.
+  if (!["freelancer", "company", "factory", "admin"].includes(dashboardRole)) {
+    await authClient.auth.signOut();
+    throw new Error("This account type is not supported on this website.");
+  }
+
+  // Verify the selected login type.
+  if (!isRestoring && selectedRole !== dashboardRole) {
+    console.log("PROFILE ROLE CHECK:", {
+      selectedRole,
+      databaseRole: profile.role,
+      dashboardRole,
+      isRestoring,
+      email: profile.email
+    });
+    await authClient.auth.signOut();
+    throw new Error(
+      "This account belongs to a different account type. Please select the correct login."
+    );
+  }
+
+  // Only approved accounts may access dashboards.
+  if (profile.account_status !== "approved") {
+    await authClient.auth.signOut();
+    throw new Error(
+      "Your account is awaiting administrator approval. Please contact the administrator."
+    );
+  }
+
+  const displayName = profile.full_name || user.email || "User";
+
+  localStorage.setItem(
+    "dakshyaniTechnologiesUser",
+    JSON.stringify({
+      id: user.id,
+      name: displayName,
+      role: dashboardRole
+    })
+  );
+
+  closeAuth();
+  console.log("OPENING DASHBOARD:", dashboardRole);
+  await showDashboard(dashboardRole, displayName);
 }
-async function loadPortalData(){
- const sb=getSupabase(),role=activeProfile.role,id=activeProfile.id;
- if(role==='admin'){
-  const [u,j,m,r,fp]=await Promise.all([sb.from('profiles').select('id,full_name,email,role,account_status,created_at').order('created_at',{ascending:false}),sb.from('jobs').select('id,title,job_type,status,location,created_at').order('created_at',{ascending:false}),sb.from('manpower_requests').select('id,facility_name,roles_required,headcount,status,location,created_at').order('created_at',{ascending:false}),sb.from('referrals').select('id,contact_name,company_name,status,created_at').order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('user_id,rank_level')]);
-  if(u.error)throw u.error;if(j.error)throw j.error;if(fp.error)throw fp.error;
-  const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('adminUserCount',u.data.length);put('adminPendingCount',u.data.filter(x=>x.account_status==='pending').length);put('adminJobCount',(j.data||[]).filter(x=>x.status==='published').length);
-  renderRows('adminUsers',u.data.map(x=>{const rank=(fp.data||[]).find(z=>z.user_id===x.id)?.rank_level??0;return `<article class="project-item"><div><b>${escapeHTML(x.full_name||'')}</b><p>${escapeHTML(x.email||'')} · ${escapeHTML(x.role)} · ${escapeHTML(x.account_status)}</p>${x.role==='freelancer'?`<label class="admin-rank-control">Rank (0–100)<input type="number" min="0" max="100" value="${rank}" data-rank-value="${x.id}"></label>`:''}</div><div class="project-actions">${x.role==='freelancer'?`<button class="mini-btn" data-save-rank="${x.id}">Save rank</button>`:''}${x.role!=='admin' && x.account_status!=='approved'?`<button class="mini-btn" data-approve-user="${x.id}">Approve</button>`:''}</div></article>`;}));
-  const freelancerRows=u.data.filter(x=>x.role==='freelancer').map(x=>{const score=(fp.data||[]).find(z=>z.user_id===x.id)?.rank_level??0;return `<article class="project-item rank-admin-row"><div class="rank-admin-person"><b>${escapeHTML(x.full_name||'Freelancer')}</b><p>${escapeHTML(x.email||'')} · ${escapeHTML(x.account_status)}</p><span class="rank-pill">${rankLabel(score)} · ${score}/100</span></div><div class="rank-admin-edit"><label>Score<input type="number" min="0" max="100" step="1" value="${score}" data-rank-value="${x.id}"></label><button class="mini-btn" data-save-rank="${x.id}">Update rank</button></div></article>`;});renderRows('adminRankings',freelancerRows);const rankSearch=$('#rankSearch');if(rankSearch)rankSearch.addEventListener('input',()=>{const q=rankSearch.value.toLowerCase();$$('#adminRankings .rank-admin-row').forEach(row=>row.classList.toggle('hidden',!row.textContent.toLowerCase().includes(q)));});
-  renderRows('adminJobs',(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'')}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  renderRows('adminRequests',(m.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.facility_name)}</b><p>${escapeHTML(x.roles_required)} · ${x.headcount} people · ${escapeHTML(x.location)}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  renderRows('adminReferrals',(r.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.contact_name)}</b><p>${escapeHTML(x.company_name||'')} · ${escapeHTML(x.status)}</p></div></article>`));
-  $$('[data-approve-user]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;const {error}=await sb.from('profiles').update({account_status:'approved'}).eq('id',b.dataset.approveUser);toast(error?error.message:'Account approved.');if(!error)loadPortalData();else b.disabled=false;}));
-  $$('[data-save-rank]').forEach(b=>b.addEventListener('click',async()=>{const input=b.closest(".project-item")?.querySelector("[data-rank-value]");const rank=Number(input?.value);if(!Number.isInteger(rank)||rank<0||rank>100){toast('Rank must be a whole number from 0 to 100.');return;}b.disabled=true;const {error}=await sb.from('freelancer_profiles').upsert({user_id:b.dataset.saveRank,rank_level:rank});toast(error?error.message:`Rank updated: ${rankLabel(rank)} (${rank}/100).`);b.disabled=false;if(!error)loadPortalData();}));
-  await loadAdminEngineerData(sb);
- } else if(role==='freelancer'){
-  const [j,a,fp]=await Promise.all([sb.from('jobs').select('id,title,job_type,description,skills,location,vacancies,salary_min,salary_max').eq('status','published').order('created_at',{ascending:false}),sb.from('applications').select('id,status,created_at,jobs(title)').eq('freelancer_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('professional_title,skills,bio,portfolio_url,github_url,github_projects,experience_years,hourly_rate,rate_currency,rank_level').eq('user_id',id).maybeSingle()]);
-  if(j.error)throw j.error;if(a.error)throw a.error;if(fp.error)throw fp.error;
-  const apps=a.data||[],score=Number(fp.data?.rank_level||0),rank=rankLabel(score),completion=profileCompletion(fp.data);window.__engineerProfileData=fp.data||{};window.__engineerProfileSkills=fp.data?.skills||[];
-  const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('freelancerRank',rank);put('freelancerRankScore',`${score}/100`);put('freelancerRankLabel',rank+' rank · admin assigned');put('freelancerRankScoreFoot',`${score} / 100`);put('freelancerProfilePercent',`${completion}%`);put('freelancerProfileHint',completion===100?'Your profile looks complete. Keep your information up to date.':'Add your title, skills, bio, portfolio, experience and rate.');put('freelancerRate',fp.data?.hourly_rate?`${fp.data.rate_currency==='USD'?'$':'₹'}${Number(fp.data.hourly_rate).toLocaleString()} / hr`:'Not set');const rankProgress=$('#freelancerRankProgress');if(rankProgress)rankProgress.style.width=`${score}%`;const profileProgress=$('#freelancerProfileProgress');if(profileProgress)profileProgress.style.width=`${completion}%`;put('freelancerRankMedal',score>=95?'✦':score>=80?'★':score>=60?'◆':score>=40?'●':'○');
-  const jobsHtml=(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location not specified')} · ${escapeHTML((x.skills||[]).join(', '))}</p><div class="project-meta"><b>${x.salary_min||x.salary_max?`Budget: ₹${x.salary_min||'—'} – ₹${x.salary_max||'—'}`:'Budget to be discussed'}</b></div></div><button class="mini-btn" data-job-apply="${x.id}">Apply</button></article>`).join('');renderRows('availableJobs',(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location not specified')} · ${escapeHTML((x.skills||[]).join(', '))}</p><div class="project-meta"><b>${x.salary_min||x.salary_max?`Budget: ₹${x.salary_min||'—'} – ₹${x.salary_max||'—'}`:'Budget to be discussed'}</b></div></div><button class="mini-btn" data-job-apply="${x.id}">Apply</button></article>`));renderRows('freelancerSuggested',(j.data||[]).slice(0,4).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Flexible location')}</p></div><button class="mini-btn" data-job-apply="${x.id}">View / Apply</button></article>`));
-  renderRows('myPortalApplications',apps.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.jobs?.title||'Project')}</b><p>Application status: ${escapeHTML(x.status)}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  $$('[data-job-apply]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;const {error}=await sb.from('applications').insert({job_id:b.dataset.jobApply,freelancer_id:id});toast(error?error.message:'Application submitted.');if(!error)loadPortalData();else b.disabled=false;}));
-  if(fp.data){const f=$('#freelancerProfileSupabase');if(f){for(const [k,v] of Object.entries(fp.data)){const el=f.elements.namedItem(k);if(el)el.value=Array.isArray(v)?v.join(', '):(v??'');}const gh=f.elements.namedItem('github_projects_text');if(gh)gh.value=(fp.data.github_projects||[]).map(x=>[x.name,x.url,x.description].filter(Boolean).join(' | ')).join('\n');}}
-  await loadEngineerWorkspaceData(sb,id);
- } else if(role==='partner'){
-  const [r,c,j,cm]=await Promise.all([sb.from('referrals').select('id,status,contact_name,company_name,created_at').eq('partner_id',id),sb.from('candidate_submissions').select('id,status,candidate_name,created_at').eq('partner_id',id),sb.from('jobs').select('id,title,job_type,location,skills,salary_min,salary_max').eq('status','published').order('created_at',{ascending:false}),sb.from('commissions').select('amount,currency,status').eq('partner_id',id)]);
-  for(const q of [r,c,j,cm])if(q.error)throw q.error;const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('partnerReferralCount',r.data.length);put('partnerCandidateCount',c.data.length);const earned=cm.data.filter(x=>['approved','paid'].includes(x.status));const byCurrency=earned.reduce((acc,x)=>{acc[x.currency]=(acc[x.currency]||0)+Number(x.amount||0);return acc;},{});put('partnerCommissionTotal',Object.entries(byCurrency).map(([cur,val])=>`${cur==='USD'?'$':'₹'}${val.toLocaleString()}`).join(' + ')||'₹0');
-  renderRows('partnerSuggested',(j.data||[]).slice(0,8).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Open opportunity</span></article>`));renderRows('partnerSuggestedList',(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'Location flexible')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Suggested</span></article>`));renderRows('partnerCommissions',cm.data.map(x=>`<article class="project-item"><div><b>${x.currency==='USD'?'$':'₹'}${Number(x.amount).toLocaleString()}</b><p>Commission record</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
- } else if(role==='company'){
-  const [j,m,t,apps]=await Promise.all([sb.from('jobs').select('title,job_type,status,location').eq('factory_id',id).order('created_at',{ascending:false}),sb.from('manpower_requests').select('facility_name,roles_required,headcount,status').eq('factory_id',id).order('created_at',{ascending:false}),sb.from('freelancer_profiles').select('user_id,professional_title,skills,experience_years,hourly_rate,rate_currency,profiles!inner(full_name,role)').limit(12),sb.from('applications').select('id,status,freelancer_id,jobs!inner(title,factory_id)').eq('jobs.factory_id',id).order('created_at',{ascending:false})]);
-  if(j.error)throw j.error;if(m.error)throw m.error;if(t.error)throw t.error;if(apps.error)throw apps.error;const talentRows=(t.data||[]).filter(x=>x.profiles?.role==='freelancer');
-  const put=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=String(v)};put('companyJobsCount',j.data.length);put('companyRequestsCount',m.data.length);put('companyTalentCount',talentRows.length);
-  renderRows('factoryJobs',(j.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.job_type)} · ${escapeHTML(x.location||'')}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));renderRows('companyApplications',(apps.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.jobs?.title||'Project')}</b><p>Application status: ${escapeHTML(x.status)}</p></div><div class="project-actions"><button class="mini-btn" data-app-status="in_progress" data-app-id="${x.id}">In progress</button><button class="mini-btn" data-app-status="completed" data-app-id="${x.id}">Completed</button></div></article>`));$$('[data-app-status]').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;const {error}=await sb.from('applications').update({status:b.dataset.appStatus}).eq('id',b.dataset.appId);toast(error?error.message:`Application marked ${b.dataset.appStatus}.`);if(!error)loadPortalData();else b.disabled=false;}));renderRows('factoryRequests',(m.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.facility_name)}</b><p>${escapeHTML(x.roles_required)} · ${x.headcount} people</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-  const talentHtml=talentRows.map(x=>`<article class="talent-card-small"><div class="talent-avatar">${escapeHTML((x.profiles?.full_name||'F').charAt(0).toUpperCase())}</div><h4>${escapeHTML(x.profiles?.full_name||'Freelancer')}</h4><p>${escapeHTML(x.professional_title||'Professional')}</p><div class="skill-tags">${(x.skills||[]).slice(0,4).map(z=>`<span>${escapeHTML(z)}</span>`).join('')}</div><p>${x.experience_years??'—'} years experience · ${x.hourly_rate?`${x.rate_currency==='USD'?'$':'₹'}${Number(x.hourly_rate).toLocaleString()}/hr`:'Rate not listed'}</p></article>`).join('');{const el=document.getElementById('companySuggestedTalent');if(el)el.innerHTML=talentRows.length?talentRows.map(x=>`<article class="talent-card-small"><div class="talent-avatar">${escapeHTML((x.profiles?.full_name||'F').charAt(0).toUpperCase())}</div><h4>${escapeHTML(x.profiles?.full_name||'Freelancer')}</h4><p>${escapeHTML(x.professional_title||'Professional')}</p><div class="skill-tags">${(x.skills||[]).slice(0,4).map(z=>`<span>${escapeHTML(z)}</span>`).join('')}</div><p>${x.experience_years??'—'} years experience · ${x.hourly_rate?`${x.rate_currency==='USD'?'$':'₹'}${Number(x.hourly_rate).toLocaleString()}/hr`:'Rate not listed'}</p></article>`).join(''):'<div class="empty-state">No freelancer profiles are available yet.</div>'; }renderRows('factorySuggestedList',talentRows.map(x=>`<article class="project-item"><div><b>${escapeHTML(x.profiles?.full_name||'Freelancer')}</b><p>${escapeHTML(x.professional_title||'Professional')} · ${(x.skills||[]).map(escapeHTML).join(', ')}</p></div><span class="status">Suggested</span></article>`));
- }
+
+
+async function showDashboard(role, name) {
+  currentRole = role;
+
+  $("#landing").classList.add("hidden");
+
+  $("#freelancerDashboard").classList.toggle("hidden", role !== "freelancer");
+  $("#companyDashboard").classList.toggle("hidden", role !== "company");
+  $("#factoryDashboard").classList.toggle("hidden", role !== "factory");
+  $("#adminDashboard").classList.toggle("hidden", role !== "admin");
+
+  if (role === "freelancer") {
+    $("#freelancerGreeting").textContent = `Good evening, ${name} 👋`;
+    $("#freelancerName").textContent = name;
+    $("#profileName").value = name;
+
+    renderProjects();
+    renderApplications();
+    await Promise.all([
+      loadAssignedProjects(),
+      loadFreelancerProfile(),
+      loadFreelancerFiles()
+    ]);
+
+  } else if (role === "company") {
+    $("#companyGreeting").textContent = `Welcome back, ${name} 👋`;
+    $("#companyName").textContent = name;
+
+    renderTalent();
+    renderCompanyProjects();
+    renderFeaturedTalent();
+
+  } else if (role === "factory") {
+    $("#factoryGreeting").textContent = `Welcome back, ${name} 👋`;
+    $("#factoryName").textContent = name;
+
+    renderFactoryRequests();
+
+  } else if (role === "admin") {
+    $("#adminGreeting").textContent = `Welcome back, ${name} 👋`;
+    $("#adminName").textContent = name;
+
+    loadAdminFreelancers();
+  }
+
+  window.scrollTo(0, 0);
 }
-async function loadAdminEngineerData(sb){
- const [users,projects,tasks,payments]=await Promise.all([
-  sb.from('profiles').select('id,full_name,email').eq('role','freelancer').eq('account_status','approved').order('full_name'),
-  sb.from('engineer_projects').select('id,title,description,status,start_date,due_date,assigned_engineer_id,profiles!engineer_projects_assigned_engineer_id_fkey(full_name,email)').order('created_at',{ascending:false}),
-  sb.from('engineer_tasks').select('id,title,status,priority,due_date,project_id,engineer_projects(title)').order('created_at',{ascending:false}),
-  sb.from('engineer_payments').select('id,amount,currency,status,notes,created_at,profiles!engineer_payments_engineer_id_fkey(full_name,email)').order('created_at',{ascending:false})
- ]);
- for(const q of [users,projects,tasks,payments])if(q.error)throw q.error;
- const opts=(users.data||[]).map(u=>`<option value="${u.id}">${escapeHTML(u.full_name||u.email)} · ${escapeHTML(u.email||'')}</option>`).join('');
- const select=$('#adminEngineerSelect');if(select)select.innerHTML='<option value="">Choose engineer</option>'+opts;
- $$('.admin-engineer-select').forEach(x=>x.innerHTML='<option value="">Choose engineer</option>'+opts);
- const projectOpts=(projects.data||[]).map(x=>`<option value="${x.id}">${escapeHTML(x.title)}</option>`).join('');const ps=$('#adminEngineerProjectSelect');if(ps)ps.innerHTML='<option value="">Choose project</option>'+projectOpts;$$('.admin-project-select').forEach(x=>x.innerHTML='<option value="">Optional project</option>'+projectOpts);
- renderRows('adminEngineerProjects',(projects.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.profiles?.full_name||'Engineer')} · ${escapeHTML(x.status)} · Due ${escapeHTML(x.due_date||'not set')}</p><p>${escapeHTML(x.description||'')}</p></div></article>`));
- renderRows('adminEngineerTasks',(tasks.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.engineer_projects?.title||'Project')} · ${escapeHTML(x.status)} · ${escapeHTML(x.priority)}</p></div></article>`));
- renderRows('adminEngineerPayments',(payments.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.profiles?.full_name||'Engineer')} · ${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}</b><p>${escapeHTML(x.status)} · ${escapeHTML(x.notes||'')}</p></div></article>`));
+
+
+function goHome(){ $("#landing").classList.remove("hidden");$("#freelancerDashboard").classList.add("hidden");$("#companyDashboard").classList.add("hidden");$("#factoryDashboard").classList.add("hidden");window.scrollTo(0,0); }
+$$("[data-home]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();goHome()}));
+$$("[data-logout]").forEach(b=>b.addEventListener("click",()=>{localStorage.removeItem("dakshyaniTechnologiesUser");goHome();toast("You have logged out.")}));
+
+
+
+function activatePanel(role, panel) {
+
+  // Select the correct dashboard.
+  const prefix =
+    role === "freelancer"
+      ? "freelancer"
+      : role === "factory"
+        ? "factory"
+        : role === "admin"
+          ? "admin"
+          : "company";
+
+  const dashboard = $(`#${prefix}Dashboard`);
+
+  if (!dashboard) return;
+
+  // Highlight selected sidebar button.
+  dashboard.querySelectorAll(".side-link[data-panel]")
+    .forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.panel === panel
+      );
+    });
+
+  // Hide all dashboard panels.
+  dashboard.querySelectorAll(".dash-panel")
+    .forEach(section => {
+      section.classList.add("hidden");
+    });
+
+  // Show selected panel.
+  const target = $(`#${prefix}-${panel}`);
+
+  if (target) {
+    target.classList.remove("hidden");
+  }
+
+  // Freelancer panels.
+  if (role === "freelancer" && panel === "my-projects") {
+    loadAssignedProjects();
+  }
+
+  if (role === "freelancer" && panel === "applications") {
+    renderApplications();
+  }
+
+  if (role === "freelancer" && panel === "projects") {
+    renderProjects();
+  }
+
+  // Company panels.
+  if (role === "company" && panel === "manage") {
+    renderCompanyProjects();
+    loadCompanyJobTracking();
+    loadCompanyFeedback();
+  }
+
+  // Factory panels.
+  if (role === "factory" && panel === "history") {
+    renderFactoryRequests();
+  }
+
+  if (role === "company" && panel === "profile") {
+    loadCompanyProfile();
+  }
+
+  // Admin panels.
+  // Admin Freelancer Management.
+  if (role === "admin" && panel === "freelancers") {
+    loadAdminFreelancers();
+    loadAdminProjectFreelancers();
+    initializeAdminProjectManagement();
+    loadAdminProjects();
+  }
+  // Admin panels.
+  // Admin Freelancer Management.
+  if (role === "admin" && panel === "freelancers") {
+    loadAdminFreelancers();
+    loadAdminProjectFreelancers();
+    initializeAdminProjectManagement();
+    loadAdminProjects();
+  }
+    // Admin Company Management.
+  if (role === "admin" && panel === "companies") {
+    loadAdminCompanies();
+    loadAdminCompanyFeedback();
+  }
+
 }
-function engineerProjectPercent(project,tasks){const rows=tasks.filter(t=>t.project_id===project.id);return rows.length?Math.round(rows.filter(t=>t.status==='completed').length/rows.length*100):(project.status==='completed'?100:0);}
-function renderEngineerProjectCards(projectRows,taskRows){
- return projectRows.map(p=>{const related=taskRows.filter(t=>t.project_id===p.id),done=related.filter(t=>t.status==='completed').length,percent=engineerProjectPercent(p,taskRows);const status=(p.status||'assigned').replaceAll('_',' ');return `<article class="engineer-project-card"><div class="engineer-project-card-top"><span class="engineer-project-icon">▦</span><span class="engineer-status-pill status-${escapeHTML(p.status||'assigned')}">${escapeHTML(status)}</span></div><h3>${escapeHTML(p.title)}</h3><p class="engineer-project-description">${escapeHTML(p.description||'No project description provided.')}</p><div class="engineer-project-progress-head"><span>Project completion</span><b>${percent}%</b></div><div class="rank-progress-track"><i style="width:${percent}%"></i></div><div class="engineer-project-card-foot"><span>${done}/${related.length} tasks done</span><span>Due ${escapeHTML(p.due_date||'Not set')}</span></div></article>`;}).join('');
-}
-function renderEngineerAnalyticsChart(projectRows,taskRows){
- const host=$('#engineerAnalyticsChart');if(!host)return;if(!projectRows.length){host.innerHTML='<div class="empty-state">Your project completion graph will appear when an administrator assigns a project.</div>';return;}
- const width=760,rowH=58,left=210,right=70,top=28,height=top+projectRows.length*rowH+28,plotW=width-left-right;
- const grid=[0,25,50,75,100].map(v=>{const x=left+plotW*v/100;return `<line x1="${x}" y1="${top-8}" x2="${x}" y2="${height-20}" class="analytics-grid-line"/><text x="${x}" y="${height-4}" text-anchor="middle" class="analytics-axis-label">${v}%</text>`;}).join('');
- const bars=projectRows.map((p,i)=>{const y=top+i*rowH,percent=engineerProjectPercent(p,taskRows),done=taskRows.filter(t=>t.project_id===p.id&&t.status==='completed').length,total=taskRows.filter(t=>t.project_id===p.id).length;return `<text x="${left-14}" y="${y+18}" text-anchor="end" class="analytics-project-label">${escapeHTML(p.title.length>27?p.title.slice(0,26)+'…':p.title)}</text><rect x="${left}" y="${y}" width="${plotW}" height="18" rx="9" class="analytics-bar-track"/><rect x="${left}" y="${y}" width="${plotW*percent/100}" height="18" rx="9" class="analytics-bar-fill"/><text x="${left+plotW+12}" y="${y+14}" class="analytics-value-label">${percent}%</text><text x="${left}" y="${y+35}" class="analytics-sub-label">${done} of ${total} tasks completed</text>`;}).join('');
- host.innerHTML=`<div class="engineer-chart-scroll"><svg class="engineer-progress-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Project completion graph">${grid}${bars}</svg></div>`;
-}
-async function loadEngineerWorkspaceData(sb,id){
- const [projects,tasks,payments]=await Promise.all([
-  sb.from('engineer_projects').select('id,title,description,status,start_date,due_date').eq('assigned_engineer_id',id).order('created_at',{ascending:false}),
-  sb.from('engineer_tasks').select('id,title,description,status,priority,due_date,project_id,engineer_projects(title)').eq('assigned_to',id).order('created_at',{ascending:false}),
-  sb.from('engineer_payments').select('id,amount,currency,status,notes,created_at,engineer_projects(title)').eq('engineer_id',id).order('created_at',{ascending:false})
- ]);
- for(const q of [projects,tasks,payments])if(q.error)throw q.error;
- const projectRows=projects.data||[],taskRows=tasks.data||[];
- const completedProjects=projectRows.filter(p=>p.status==='completed').length;
- const activeProjects=projectRows.filter(p=>['in_progress','active'].includes(p.status)).length;
- const completedTasks=taskRows.filter(t=>t.status==='completed').length;
- const taskRate=taskRows.length?Math.round(completedTasks/taskRows.length*100):0;
- const put=(elementId,value)=>{const node=document.getElementById(elementId);if(node)node.textContent=String(value);};
- put('engineerOverviewTotal',projectRows.length);
- put('engineerOverviewActive',activeProjects);
- put('engineerOverviewCompleted',completedProjects);
- put('analyticsProjectsTotal',projectRows.length);
- put('analyticsProjectsCompleted',completedProjects);
- put('analyticsTaskCompletion',`${taskRate}%`);
- const cards=renderEngineerProjectCards(projectRows,taskRows);
- const overviewProgress=$('#engineerOverviewProjectProgress');if(overviewProgress)overviewProgress.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
- const projectsHost=$('#engineerMyProjects');if(projectsHost)projectsHost.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
- put('engineerProjectCount',`${projectRows.length} project${projectRows.length===1?'':'s'}`);
- renderRows('engineerMyProjectsOverview',projectRows.map(p=>`<article class="project-item"><div><b>${escapeHTML(p.title)}</b><p>${escapeHTML(p.status.replaceAll('_',' '))} · Due ${escapeHTML(p.due_date||'—')}</p></div></article>`));
- renderEngineerAnalyticsChart(projectRows,taskRows);
- const analyticsProgress=$('#engineerAnalyticsProjectProgress');if(analyticsProgress)analyticsProgress.innerHTML=cards||'<div class="empty-state">No projects assigned yet.</div>';
- const skillHost=$('#engineerOverviewSkills');if(skillHost){const skills=window.__engineerProfileSkills||[];skillHost.innerHTML=skills.length?skills.map(x=>`<span>${escapeHTML(x)}</span>`).join(''):'<span class="form-note">Add your skills in My profile & skills.</span>'; }
- const githubHost=$('#engineerOverviewGithub');if(githubHost){const profile=window.__engineerProfileData||{};const repos=profile.github_projects||[];githubHost.innerHTML=(profile.github_url?`<a class="github-profile-link" href="${escapeHTML(profile.github_url)}" target="_blank" rel="noopener noreferrer">↗ Open GitHub profile</a>`:'')+ (repos.length?repos.map(r=>`<a class="github-project-item" href="${escapeHTML(r.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHTML(r.name||'GitHub project')}</b><small>${escapeHTML(r.description||r.url)}</small></a>`).join(''):'<span class="form-note">Add GitHub projects in My profile & skills.</span>');}
- const statusKeys=['assigned','in_progress','blocked','completed'];
- const statusBreakdown=statusKeys.map(st=>({status:st,count:taskRows.filter(t=>t.status===st).length}));
- const statusNode=$('#engineerTaskStatusBreakdown');
- if(statusNode){statusNode.innerHTML=statusBreakdown.map(x=>`<div class="status-breakdown-row"><span>${x.status.replaceAll('_',' ')}</span><div class="status-track"><i style="width:${taskRows.length?x.count/taskRows.length*100:0}%"></i></div><b>${x.count}</b></div>`).join('')||'<div class="empty-state">No tasks assigned yet.</div>';}
- const taskColumns=[['assigned','To do'],['in_progress','In progress'],['blocked','Checking'],['completed','Done']];
- const tasksHost=$('#engineerMyTasks');if(tasksHost){tasksHost.innerHTML=taskColumns.map(([key,label])=>{const rows=taskRows.filter(t=>t.status===key);return `<section class="engineer-task-column"><header><h3>${label}</h3><span>${rows.length}</span></header><div class="engineer-task-column-body">${rows.length?rows.map(x=>`<article class="engineer-task-card"><div class="engineer-task-card-meta"><span class="task-priority priority-${escapeHTML(x.priority||'normal')}">${escapeHTML(x.priority||'normal')}</span><small>${escapeHTML(x.due_date||'No due date')}</small></div><h4>${escapeHTML(x.title)}</h4><p>${escapeHTML(x.engineer_projects?.title||'Project')}</p>${x.description?`<small class="engineer-task-description">${escapeHTML(x.description)}</small>`:''}<label class="engineer-task-update">Update status<select data-engineer-task-status="${x.id}" data-previous-status="${x.status}"><option value="assigned" ${x.status==='assigned'?'selected':''}>To do</option><option value="in_progress" ${x.status==='in_progress'?'selected':''}>In progress</option><option value="blocked" ${x.status==='blocked'?'selected':''}>Checking / blocked</option><option value="completed" ${x.status==='completed'?'selected':''}>Done</option></select></label></article>`).join(''):'<div class="engineer-task-empty">No tasks</div>'}</div></section>`;}).join('');}
- const taskSearch=$('#engineerTaskSearch');if(taskSearch&&tasksHost)taskSearch.addEventListener('input',()=>{const q=taskSearch.value.toLowerCase();tasksHost.querySelectorAll('.engineer-task-card').forEach(card=>card.classList.toggle('hidden',!card.textContent.toLowerCase().includes(q)));});
- $$('[data-engineer-task-status]').forEach(el=>el.addEventListener('change',async()=>{
-  const previous=el.dataset.previousStatus||el.value;
-  el.disabled=true;
-  const {error}=await sb.from('engineer_tasks').update({status:el.value}).eq('id',el.dataset.engineerTaskStatus);
-  if(error){toast(error.message);el.value=previous;el.disabled=false;return;}
-  el.dataset.previousStatus=el.value;
-  toast('Task progress saved. Project status and dashboard analytics are refreshing.');
-  try{await loadPortalData();}catch(refreshError){toast(`Task saved, but dashboard refresh failed: ${refreshError.message}`);el.disabled=false;}
- }));
- renderRows('engineerMyEarnings',(payments.data||[]).map(x=>`<article class="project-item"><div><b>${escapeHTML(x.currency)} ${Number(x.amount).toLocaleString()}</b><p>${escapeHTML(x.engineer_projects?.title||'General payment')} · ${escapeHTML(x.notes||'')}</p></div><span class="status">${escapeHTML(x.status)}</span></article>`));
-}
-function renderRows(id,rows){const el=document.getElementById(id);if(el)el.innerHTML=rows.length?rows.join(''):'<div class="empty-state">No records yet.</div>';}
-$('#portalLogout').addEventListener('click',async()=>{try{await getSupabase().auth.signOut();activeProfile=null;goHome();toast('Logged out.');}catch(e){toast(e.message);}});
-$$('[data-portal-home]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();goHome();}));
-function goHome(){ $('#siteHeader')?.classList.remove('hidden');$('#landing').classList.remove('hidden');$('#portalDashboard').classList.add('hidden');$('#freelancerDashboard')?.classList.add('hidden');$('#companyDashboard')?.classList.add('hidden');window.scrollTo(0,0); }
-(async()=>{try{const sb=getSupabase();const {data:{session}}=await sb.auth.getSession();if(session?.user)await loadPortal(session.user);}catch(e){console.info('Supabase auto-login not active:',e.message);}})();
+
+  
+
+$$("[data-panel]").forEach(b=>b.addEventListener("click",()=>activatePanel(currentRole,b.dataset.panel)));
 
 function projectCard(p,showApply=true){
- const applied=applications.some(a=>a.id===p.id);
+ const applied = applications.some(
+  a => String(a.id) === String(p.id)
+  );
  return `<article class="project-item"><div><h4>${escapeHTML(p.title)}</h4><p>${escapeHTML(p.company||"Your company")} · ${escapeHTML(p.skill)}</p><div class="project-meta"><span>◷ ${escapeHTML(p.time||"Flexible")}</span><b>${escapeHTML(p.budget||"Budget negotiable")}</b></div></div><div class="project-actions">${showApply?`<button class="mini-btn ${applied?"applied":""}" data-apply="${p.id}" ${applied?"disabled":""}>${applied?"Applied ✓":"Apply now ↗"}</button>`:`<span class="status">Published</span>`}</div></article>`;
 }
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function allProjectData(){return [...postedProjects,...sampleProjects]}
-function renderProjects(){
- const html=allProjectData().map(p=>projectCard(p)).join("");
- $("#recommendedProjects").innerHTML=html;$("#allProjects").innerHTML=html;$("#applicationCount").textContent=String(applications.length+3).padStart(2,"0");
- $$("[data-apply]").forEach(b=>b.addEventListener("click",()=>{const id=Number(b.dataset.apply);if(!applications.some(a=>a.id===id)){const p=allProjectData().find(x=>x.id===id);applications.push(p);localStorage.setItem("deekshaConsultancyApplications",JSON.stringify(applications));renderProjects();toast("Application submitted in this demo.");}}));
+function allProjectData() {
+  return window.supabaseJobProjects || [];
 }
-function renderApplications(){
- $("#myApplications").innerHTML=applications.length?`<div class="project-list">${applications.map(p=>`<article class="project-item"><div><h4>${escapeHTML(p.title)}</h4><p>${escapeHTML(p.company||"Company")} · ${escapeHTML(p.skill)}</p></div><span class="status">Submitted</span></article>`).join("")}</div>`:`<div class="empty-state">You haven’t applied to any projects yet. Explore projects to get started.</div>`;
+
+async function renderProjects() {
+  const client = window.deekshaClient;
+
+  const recommended = document.getElementById("recommendedProjects");
+  const allProjectsContainer = document.getElementById("allProjects");
+  const applicationCount = document.getElementById("applicationCount");
+
+  try {
+    // Load published projects from Supabase.
+    const { data: jobs, error } = await client
+      .from("jobs")
+      .select(`
+        id,
+        title,
+        description,
+        skills,
+        location,
+        salary_min,
+        salary_max,
+        project_budget,
+        job_type,
+        status,
+        factory_id
+      `)
+      .eq("status", "published")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    // Convert Supabase jobs into the existing project-card format.
+    window.supabaseJobProjects = (jobs || []).map(job => ({
+      id: job.id,
+      title: job.title,
+      company: "Company Project",
+      skill: Array.isArray(job.skills)
+        ? job.skills.join(", ")
+        : "",
+      budget: job.project_budget != null
+        ? "₹" + Number(job.project_budget).toLocaleString("en-IN")
+        : "Budget negotiable",
+      time: job.job_type || "Flexible",
+      description: job.description,
+      location: job.location,
+      factory_id: job.factory_id
+    }));
+
+    const projects = window.supabaseJobProjects;
+
+    const html = projects
+      .map(project => projectCard(project))
+      .join("");
+
+    if (recommended) {
+      recommended.innerHTML = html;
+    }
+
+    if (allProjectsContainer) {
+      allProjectsContainer.innerHTML = html;
+    }
+
+    if (applicationCount) {
+      applicationCount.textContent =
+        String(applications.length).padStart(2, "0");
+    }
+
+    // Apply button handler.
+    document.querySelectorAll("[data-apply]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const jobId = button.dataset.apply;
+
+        if (applications.some(a => String(a.id) === String(jobId))) {
+          return;
+        }
+
+        const client = window.deekshaClient;
+
+        button.disabled = true;
+        button.textContent = "Applying...";
+
+        try {
+          const {
+            data: { user },
+            error: authError
+          } = await client.auth.getUser();
+
+          if (authError) throw authError;
+          if (!user) throw new Error("Please log in again.");
+
+          const { error: insertError } = await client
+            .from("applications")
+            .insert({
+              job_id: jobId,
+              freelancer_id: user.id,
+              status: "submitted",
+              cover_note: ""
+            });
+
+          if (insertError) throw insertError;
+
+          applications.push({ id: jobId });
+
+          localStorage.setItem(
+            "dakshyaniTechnologiesApplications",
+            JSON.stringify(applications)
+          );
+
+          renderProjects();
+
+          toast("Application submitted successfully!");
+
+        } catch (error) {
+          console.error("Application submission error:", error);
+
+          button.disabled = false;
+          button.textContent = "Apply now ↗";
+
+          toast(error.message || "Unable to submit application.");
+        }
+      });
+    });
+
+  } catch (error) {
+    console.error("Freelancer projects loading error:", error);
+
+    if (recommended) {
+      recommended.innerHTML = "<p>Unable to load projects.</p>";
+    }
+
+    if (allProjectsContainer) {
+      allProjectsContainer.innerHTML = "<p>Unable to load projects.</p>";
+    }
+  }
 }
+
+
+
+
+// Load Freelancer Overview statistics from Supabase
+
+async function loadFreelancerOverviewStats() {
+  const activeElement = document.getElementById("activeProjectCount");
+  const completedElement = document.getElementById("completedProjectCount");
+
+  if (!activeElement || !completedElement) return;
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData?.session?.user;
+
+    if (!user) return;
+
+    // Get all projects assigned to this freelancer
+    const { data: projects, error } = await authClient
+      .from("engineer_projects")
+      .select("id, status")
+      .eq("assigned_engineer_id", user.id);
+
+    if (error) throw error;
+
+    const allProjects = projects || [];
+
+    // Count assigned and active projects together
+    const activeCount = allProjects.filter(project =>
+      ["assigned", "active", "in_progress", "planned", "on_hold"]
+        .includes(String(project.status || "").toLowerCase())
+    ).length;
+
+    // Count completed projects
+    const completedCount = allProjects.filter(project =>
+      String(project.status || "").toLowerCase() === "completed"
+    ).length;
+
+    activeElement.textContent = activeCount;
+    completedElement.textContent = completedCount;
+
+  } catch (error) {
+    console.error("Freelancer overview statistics error:", error);
+  }
+}
+
+
+async function loadAssignedProjects() {
+  const container = document.getElementById("assignedProjects");
+  if (!container) return;
+
+  container.innerHTML = "<p>Loading your projects...</p>";
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+    if (sessionError) throw sessionError;
+
+    const user = sessionData?.session?.user;
+    if (!user) {
+      container.innerHTML = "<p>Please sign in again.</p>";
+      return;
+    }
+
+    const { data: projects, error } = await authClient
+      .from("engineer_projects")
+      .select("*")
+      .eq("assigned_engineer_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const activeElement = document.getElementById("activeProjectCount");
+    const completedElement = document.getElementById("completedProjectCount");
+
+    const allProjects = projects || [];
+
+    const activeCount = allProjects.filter(project =>
+      ["assigned", "active", "in_progress", "planned", "on_hold"]
+        .includes(String(project.status || "").toLowerCase())
+    ).length;
+
+    const completedCount = allProjects.filter(project =>
+      String(project.status || "").toLowerCase() === "completed"
+    ).length;
+
+    if (activeElement) activeElement.textContent = activeCount;
+    if (completedElement) completedElement.textContent = completedCount;
+
+    if (!projects?.length) {
+      container.innerHTML = "<p>No projects assigned yet.</p>";
+      return;
+    }
+
+
+    const projectIds = projects.map(p => p.id);
+
+    const { data: tasks, error: taskError } = await authClient
+      .from("engineer_tasks")
+      .select("id, project_id, title, description, status, priority, due_date")
+      .eq("assigned_to", user.id)
+      .in("project_id", projectIds);
+
+    if (taskError) throw taskError;
+
+    const allTasks = tasks || [];
+
+    function normalizeStatus(value) {
+      const status = String(value || "").toLowerCase();
+
+      if (["assigned", "pending", "to_do"].includes(status)) return "todo";
+      if (["completed", "complete"].includes(status)) return "done";
+
+      return status;
+    }
+
+    const columns = [
+      { id: "todo", label: "To Do" },
+      { id: "in_progress", label: "In Progress" },
+      { id: "checking", label: "Checking" },
+      { id: "done", label: "Done" }
+    ];
+
+    container.innerHTML = projects.map(project => {
+      const projectTasks = allTasks.filter(
+        task => task.project_id === project.id
+      );
+
+      const completed = projectTasks.filter(
+        task => normalizeStatus(task.status) === "done"
+      ).length;
+
+      const progress =
+        String(project.status).toLowerCase() === "completed"
+          ? 100
+          : projectTasks.length
+            ? Math.round(completed / projectTasks.length * 100)
+            : 0;
+
+      const taskColumns = columns.map(column => {
+        const columnTasks = projectTasks.filter(
+          task => normalizeStatus(task.status) === column.id
+        );
+
+        return `
+          <div class="project-task-column">
+            <div class="project-task-heading">
+              <strong>${column.label}</strong>
+              <span>${columnTasks.length}</span>
+            </div>
+
+            ${columnTasks.length
+              ? columnTasks.map(task => `
+                <article class="project-task-card">
+                  <h4>${escapeHTML(task.title || "Untitled task")}</h4>
+                  <p>${escapeHTML(task.description || "No description")}</p>
+
+                  <div class="project-task-meta">
+                    <span>${escapeHTML(task.priority || "Medium")} priority</span>
+                    <span>${escapeHTML(task.due_date || "No deadline")}</span>
+                  </div>
+
+                  <select
+                    class="project-task-status"
+                    data-task-id="${escapeHTML(task.id)}"
+                    aria-label="Update task status"
+                  >
+                    ${columns.map(option => `
+                      <option value="${option.id}"
+                        ${option.id === column.id ? "selected" : ""}>
+                        ${option.label}
+                      </option>
+                    `).join("")}
+                  </select>
+                </article>
+              `).join("")
+              : '<p class="project-task-empty">No tasks</p>'
+            }
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <article class="assigned-project-card">
+          <div class="assigned-project-top">
+            <span class="assigned-project-status">
+              ${escapeHTML(project.status || "planned")}
+            </span>
+            <span class="assigned-project-percent">${progress}%</span>
+          </div>
+
+          <h3>${escapeHTML(project.title || "Untitled project")}</h3>
+          <p class="assigned-project-description">
+            ${escapeHTML(project.description || "No description available")}
+          </p>
+
+          <div class="assigned-project-progress">
+            <div class="assigned-project-progress-heading">
+              <span>Project progress</span>
+              <strong>${progress}%</strong>
+            </div>
+            <div class="assigned-project-track">
+              <div class="assigned-project-fill"
+                style="width:${progress}%"></div>
+            </div>
+          </div>
+
+          <div class="assigned-project-footer">
+            <span>Deadline: ${escapeHTML(project.due_date || "Not specified")}</span>
+            <span>${projectTasks.length} tasks</span>
+          </div>
+
+          <div class="project-task-board">
+            <h4 class="project-task-board-title">Project Tasks</h4>
+            <div class="project-task-columns">
+              ${taskColumns}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    container.querySelectorAll(".project-task-status").forEach(select => {
+      select.addEventListener("change", () => {
+        updateFreelancerTaskStatus(select);
+      });
+    });
+
+  } catch (error) {
+    console.error("Assigned projects error:", error);
+    container.innerHTML = "<p>Unable to load projects. Please refresh.</p>";
+  }
+}
+
+
+// ========================================
+// FREELANCER TASK BOARD - SUPABASE
+// ========================================
+
+async function loadFreelancerTasks() {
+  const userResult = await authClient.auth.getUser();
+
+  if (userResult.error) {
+    console.error("User error:", userResult.error);
+    return;
+  }
+
+  const user = userResult.data.user;
+
+  if (!user) return;
+
+  const { data: tasks, error } = await authClient
+    .from("engineer_tasks")
+    .select("id, project_id, title, description, status, priority, due_date")
+    .eq("assigned_to", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Task loading error:", error);
+    return;
+  }
+
+  renderFreelancerTasks(tasks || []);
+}
+
+
+function renderFreelancerTasks(tasks = []) {
+  const columns = {
+    todo: document.getElementById("todoTaskList"),
+    in_progress: document.getElementById("inProgressTaskList"),
+    checking: document.getElementById("checkingTaskList"),
+    done: document.getElementById("doneTaskList")
+  };
+
+  const counts = {
+    todo: "todoTaskCount",
+    in_progress: "inProgressTaskCount",
+    checking: "checkingTaskCount",
+    done: "doneTaskCount"
+  };
+
+  // Only render when the Freelancer task board exists.
+  const hasTaskBoard = Object.values(columns).some(Boolean);
+
+  if (!hasTaskBoard) return;
+
+  Object.values(columns).forEach(column => {
+    if (column) column.innerHTML = "";
+  });
+
+  const grouped = {
+    todo: [],
+    in_progress: [],
+    checking: [],
+    done: []
+  };
+
+  tasks.forEach(task => {
+    let status = String(task.status || "").toLowerCase();
+
+    if (["assigned", "pending", "to_do"].includes(status)) {
+      status = "todo";
+    }
+
+    if (["completed", "complete"].includes(status)) {
+      status = "done";
+    }
+
+    if (grouped[status]) {
+      grouped[status].push(task);
+    } else {
+      console.warn("Task has an unsupported board status:", task.status);
+    }
+  });
+
+  Object.keys(grouped).forEach(status => {
+    const list = columns[status];
+
+    if (!list) return;
+
+    const items = grouped[status];
+
+    const countElement = document.getElementById(counts[status]);
+
+    if (countElement) {
+      countElement.textContent = items.length;
+    }
+
+    if (!items.length) {
+      list.innerHTML = '<div class="task-empty">No tasks here</div>';
+      return;
+    }
+
+    list.innerHTML = items.map(task => {
+      const priority = String(task.priority || "medium").toLowerCase();
+      const deadline = task.due_date || "No deadline";
+
+      return `
+        <article class="freelancer-task-card">
+          <h4>${escapeHTML(task.title || "Untitled task")}</h4>
+
+          <p>${escapeHTML(
+            task.description || "No description available"
+          )}</p>
+
+          <div class="freelancer-task-meta">
+            <span>Priority: ${escapeHTML(priority)}</span>
+            <span>Due: ${escapeHTML(deadline)}</span>
+          </div>
+
+          <select
+            class="freelancer-task-status"
+            data-task-id="${escapeHTML(task.id)}"
+            aria-label="Update status for ${escapeHTML(task.title || "task")}"
+          >
+            <option value="todo" ${status === "todo" ? "selected" : ""}>To Do</option>
+            <option value="in_progress" ${status === "in_progress" ? "selected" : ""}>In Progress</option>
+            <option value="checking" ${status === "checking" ? "selected" : ""}>Checking</option>
+            <option value="done" ${status === "done" ? "selected" : ""}>Done</option>
+          </select>
+        </article>
+      `;
+    }).join("");
+  });
+
+  const totalElement = document.getElementById("freelancerTaskTotal");
+
+  if (totalElement) {
+    totalElement.textContent = `${tasks.length} Tasks`;
+  }
+
+  document.querySelectorAll(".freelancer-task-status").forEach(select => {
+    select.addEventListener("change", async function () {
+      await updateFreelancerTaskStatus(this);
+    });
+  });
+}
+
+
+loadFreelancerTasks();
+// ========================================
+// UPDATE TASK STATUS
+// ========================================
+
+
+async function updateFreelancerTaskStatus(select) {
+  const taskId = select.dataset.taskId;
+  const newStatus = select.value;
+
+  select.disabled = true;
+
+  try {
+    const { data, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = data?.session?.user;
+    if (!user) throw new Error("Please sign in again.");
+
+    const { error } = await authClient
+      .from("engineer_tasks")
+      .update({
+        status: newStatus,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", taskId)
+      .eq("assigned_to", user.id);
+
+    if (error) throw error;
+
+    if (typeof toast === "function") {
+      toast("Task status updated.");
+    }
+
+    await loadAssignedProjects();
+
+  } catch (error) {
+    console.error("Task update error:", error);
+
+    if (typeof toast === "function") {
+      toast("Unable to update task: " + error.message);
+    }
+
+    await loadAssignedProjects();
+  }
+}
+
+// Safely display database text as HTML.
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+async function renderApplications() {
+  const client = window.deekshaClient;
+
+  const applicationCountElement =
+    document.getElementById("applicationCount");
+
+  const applicationsContainer =
+    document.getElementById("myApplications");
+
+  if (applicationsContainer) {
+    applicationsContainer.innerHTML =
+      "<p>Loading applications...</p>";
+  }
+
+  try {
+    const {
+      data: { user },
+      error: authError
+    } = await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // 1. Fetch the freelancer's applications.
+    const { data: applicationRows, error: applicationError } =
+      await client
+        .from("applications")
+        .select("id, job_id, status, cover_note, created_at")
+        .eq("freelancer_id", user.id)
+        .order("created_at", { ascending: false });
+
+    if (applicationError) throw applicationError;
+
+    const myApplications = applicationRows || [];
+    // Load interview schedules for this freelancer's applications.
+    const applicationIds = myApplications.map(app => app.id);
+
+    let interviewMap = new Map();
+
+    if (applicationIds.length > 0) {
+      const { data: interviews, error: interviewError } =
+        await client
+          .from("application_interviews")
+          .select("*")
+          .in("application_id", applicationIds);
+
+      if (interviewError) throw interviewError;
+
+      interviewMap = new Map(
+        (interviews || []).map(interview => [
+          interview.application_id,
+          interview
+        ])
+      );
+    }
+
+    // 2. Fetch the corresponding jobs separately.
+    const jobIds = [
+      ...new Set(myApplications.map(app => app.job_id))
+    ];
+
+    let jobs = [];
+
+    if (jobIds.length) {
+      const { data, error } = await client
+        .from("jobs")
+        .select("id, title, factory_id")
+        .in("id", jobIds);
+
+      if (error) throw error;
+      jobs = data || [];
+    }
+
+    const jobMap = new Map(
+      jobs.map(job => [job.id, job])
+    );
+
+    // 3. Fetch company names using factory_id.
+    const companyIds = [
+      ...new Set(jobs.map(job => job.factory_id).filter(Boolean))
+    ];
+
+    let companies = [];
+
+    if (companyIds.length) {
+      const { data, error } = await client
+        .from("company_profiles")
+        .select("id, company_name")
+        .in("id", companyIds);
+
+      if (error) throw error;
+      companies = data || [];
+      }
+
+      const companyMap = new Map(
+        companies.map(company => [
+          company.id,
+          company.company_name || ""
+        ])
+      );
+
+      
+
+    // 4. Update application count.
+    if (applicationCountElement) {
+      applicationCountElement.textContent =
+        String(myApplications.length);
+    }
+
+    // 5. Display applications with their latest statuses.
+    const statusLabels = {
+      submitted: "Submitted",
+      reviewing: "Under Review",
+      shortlisted: "Shortlisted",
+      interview: "Interview",
+      selected: "Selected",
+      in_progress: "In Progress",
+      completed: "Completed",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn"
+    };
+
+    if (applicationsContainer) {
+      applicationsContainer.innerHTML = myApplications.length
+        ? `<div class="project-list">
+            ${myApplications.map(app => {
+              const job = jobMap.get(app.job_id) || {};
+
+              const companyName =
+                companyMap.get(job.factory_id) || "Company";
+
+              const status = app.status || "submitted";
+
+              return `
+                <article class="project-item">
+                  <div>
+                    <h4>${escapeHTML(job.title || "Project")}</h4>
+                    <p>${escapeHTML(companyName)}</p>
+                  </div>
+
+                  <div>
+                    <span class="status">
+                      ${escapeHTML(statusLabels[status] || status)}
+                    </span>
+                  </div>
+                </article>
+              `;
+            }).join("")}
+          </div>`
+        : `<div class="empty-state">
+            You haven’t applied to any projects yet.
+            Explore projects to get started.
+          </div>`;
+    }
+    // 6. Synchronize the existing application array.
+    applications.splice(
+      0,
+      applications.length,
+      ...myApplications.map(app => {
+        const job = jobMap.get(app.job_id) || {};
+
+        return {
+          id: app.job_id,
+          application_id: app.id,
+          title: job.title || "Project",
+          company: companyMap.get(job.factory_id) || "Company",
+          status: app.status
+        };
+      })
+    );
+
+  } catch (error) {
+    console.error("Freelancer applications loading error:", error);
+
+    if (applicationsContainer) {
+      applicationsContainer.innerHTML =
+        "<p>Unable to load your applications. Please refresh.</p>";
+    }
+  }
+}
+
 $("#projectSearch").addEventListener("input",e=>{$("#allProjects").innerHTML=allProjectData().filter(p=>(p.title+" "+p.skill+" "+p.company).toLowerCase().includes(e.target.value.toLowerCase())).map(p=>projectCard(p)).join("")||'<div class="empty-state">No matching projects found.</div>';bindApplyButtons()});
-function bindApplyButtons(){$$("[data-apply]").forEach(b=>b.addEventListener("click",()=>{const p=allProjectData().find(x=>x.id===Number(b.dataset.apply));if(p&&!applications.some(a=>a.id===p.id)){applications.push(p);localStorage.setItem("deekshaConsultancyApplications",JSON.stringify(applications));renderProjects();toast("Application submitted in this demo.");}}))}
-$("#freelancerProfileForm").addEventListener("submit",e=>{e.preventDefault();toast("Profile saved in this demo session.")});
-$("#postProjectForm").addEventListener("submit",e=>{
- e.preventDefault();const p={id:Date.now(),title:$("#newProjectTitle").value,skill:$("#newProjectSkill").value,budget:"₹"+Number($("#newProjectBudget").value).toLocaleString("en-IN"),time:$("#newProjectTimeline").value,company:$("#companyName").textContent};
- postedProjects.unshift(p);localStorage.setItem("deekshaConsultancyProjects",JSON.stringify(postedProjects));e.target.reset();renderCompanyProjects();$("#activeProjectCount").textContent=String(postedProjects.length+2).padStart(2,"0");activatePanel("company","manage");toast("Project published in this demo.");
+function bindApplyButtons(){$$("[data-apply]").forEach(b=>b.addEventListener("click",()=>{const p=allProjectData().find(x=>x.id===Number(b.dataset.apply));if(p&&!applications.some(a=>a.id===p.id)){applications.push(p);localStorage.setItem("dakshyaniTechnologiesApplications",JSON.stringify(applications));renderProjects();toast("Application submitted in this demo.");}}))}
+
+$("#freelancerProfileForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  try {
+    const user = await getFreelancerUser();
+
+    const profileData = {
+      full_name: document.getElementById("profileName").value.trim(),
+      professional_title: document.getElementById("profileTitle").value.trim(),
+      skills: document.getElementById("profileSkills").value.trim(),
+      about: document.getElementById("profileAbout").value.trim(),
+      github_url: document.getElementById("githubUrl").value.trim(),
+      updated_at: new Date().toISOString()
+    };
+
+    const linkedinUrl = document.getElementById("linkedinUrl").value.trim();
+    const portfolioUrl = document.getElementById("portfolioUrl").value.trim();
+
+    const validateHttpsUrl = (value, label, allowedHosts) => {
+      let parsed;
+      try {
+        parsed = new URL(value);
+      } catch {
+        throw new Error(`Enter a valid ${label} URL.`);
+      }
+
+      if (parsed.protocol !== "https:" ||
+          (allowedHosts && !allowedHosts(parsed.hostname.toLowerCase()))) {
+        throw new Error(`Enter a valid HTTPS ${label} URL.`);
+      }
+    };
+
+    validateHttpsUrl(
+      profileData.github_url,
+      "GitHub profile",
+      host => host === "github.com" || host === "www.github.com"
+    );
+
+    validateHttpsUrl(
+      linkedinUrl,
+      "LinkedIn profile",
+      host => host === "linkedin.com" || host.endsWith(".linkedin.com")
+    );
+
+    if (portfolioUrl) {
+      validateHttpsUrl(portfolioUrl, "Portfolio Website");
+    }
+
+    if (!freelancerPhotoUploaded) {
+      throw new Error("Please upload your profile photo before saving.");
+    }
+
+    if (!freelancerResumeUploaded) {
+      throw new Error("Please upload your resume before saving.");
+    }
+
+    const { error: profileError } = await authClient
+      .from("profiles")
+      .update(profileData)
+      .eq("id", user.id);
+
+    if (profileError) throw profileError;
+
+    const { error: extendedProfileError } = await authClient
+      .from("freelancer_profiles")
+      .upsert({
+        user_id: user.id,
+        professional_title: profileData.professional_title,
+        skills: profileData.skills.split(",").map(skill => skill.trim()).filter(Boolean),
+        bio: profileData.about,
+        github_url: profileData.github_url,
+        linkedin_url: linkedinUrl,
+        portfolio_url: portfolioUrl || null,
+        profile_photo_path: `${user.id}/profile-photo`,
+        resume_path: `${user.id}/resume`,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+
+    if (extendedProfileError) throw extendedProfileError;
+
+    updateProfileCompletion();
+    toast("Profile saved successfully!");
+
+  } catch (error) {
+    console.error("Profile save error:", error);
+    toast(error.message || "Could not save profile.");
+  }
 });
+
+
+document.getElementById("postProjectForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const form = e.target;
+  const button = form.querySelector('button[type="submit"], button:not([type])');
+
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Publishing...";
+  }
+
+  try {
+    const client = window.deekshaClient;
+
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const title = document.getElementById("newProjectTitle").value.trim();
+    const skill = document.getElementById("newProjectSkill").value.trim();
+    const budget = Number(document.getElementById("newProjectBudget").value);
+    const description = document.getElementById("newProjectDescription").value.trim();
+    const timeline = document.getElementById("newProjectTimeline").value;
+
+    if (!title || !skill || !description || !Number.isFinite(budget) || budget <= 0) {
+      throw new Error("Please enter valid project details and budget.");
+    }
+
+    const { data: job, error } = await client
+      .from("jobs")
+      .insert({
+        factory_id: user.id,
+        title: title,
+        job_type: "freelance",
+        description: description,
+        skills: skill.split(",").map(s => s.trim()).filter(Boolean),
+        vacancies: 1,
+        project_budget: budget,
+        status: "published"
+      })
+      .select("id")
+      .single();
+
+    if (error) throw error;
+
+    // Save the timeline in the related job facilities record.
+    const { error: facilityError } = await client
+      .from("job_facilities")
+      .insert({
+        job_id: job.id,
+        employment_period: timeline
+      });
+
+    if (facilityError) {
+      console.error("Timeline save error:", facilityError);
+      toast("Project published, but timeline could not be saved.");
+    } else {
+      toast("Project published successfully!");
+    }
+
+    form.reset();
+
+    await renderCompanyProjects();
+
+    const count = document.getElementById("activeProjectCount");
+    if (count) {
+      const { count: total, error: countError } = await client
+        .from("jobs")
+        .select("id", { count: "exact", head: true })
+        .eq("factory_id", user.id);
+
+      if (!countError) {
+        count.textContent = String(total || 0).padStart(2, "0");
+      }
+    }
+
+    activatePanel("company", "manage");
+
+  } catch (error) {
+    console.error("Project publishing error:", error);
+    toast(error.message || "Unable to publish project.");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Publish project ↗";
+    }
+  }
+});
+
 function talentCard(t){const isShort=shortlisted.includes(t.name);return `<article class="talent-card-small"><div class="talent-avatar">${t.initial}</div><h4>${escapeHTML(t.name)}</h4><p>${escapeHTML(t.title)}</p><div class="skill-tags">${t.skills.map(s=>`<span>${escapeHTML(s)}</span>`).join("")}</div><button class="mini-btn ${isShort?"applied":""}" data-shortlist="${escapeHTML(t.name)}" style="margin-top:14px">${isShort?"Shortlisted ✓":"Shortlist talent +"}</button></article>`}
 function renderTalent(){
  $("#talentDirectory").innerHTML=talent.map(talentCard).join("");bindShortlist();
 }
-function renderFeaturedTalent(){$("#featuredTalent").innerHTML=talent.slice(0,3).map(talentCard).join("");bindShortlist()}
-function bindShortlist(){$$("[data-shortlist]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.shortlist;if(!shortlisted.includes(name))shortlisted.push(name);else shortlisted=shortlisted.filter(n=>n!==name);localStorage.setItem("deekshaConsultancyShortlist",JSON.stringify(shortlisted));$("#shortlistCount").textContent=String(shortlisted.length+4).padStart(2,"0");renderTalent();renderFeaturedTalent();toast(shortlisted.includes(name)?"Talent added to shortlist.":"Removed from shortlist.");}))}
-$("#talentSearch").addEventListener("input",e=>{$("#talentDirectory").innerHTML=talent.filter(t=>(t.name+" "+t.title+" "+t.skills.join(" ")).toLowerCase().includes(e.target.value.toLowerCase())).map(talentCard).join("")||'<div class="empty-state">No matching talent found.</div>';bindShortlist()});
-function renderCompanyProjects(){
- const list=[...postedProjects,...sampleProjects.slice(0,2)];$("#companyProjectList").innerHTML=list.length?list.map(p=>`<article class="project-item"><div><h4>${escapeHTML(p.title)}</h4><p>${escapeHTML(p.skill)} · ${escapeHTML(p.time||"Flexible")}</p><div class="project-meta"><b>${escapeHTML(p.budget)}</b></div></div><span class="status">Active</span></article>`).join(""):'<div class="empty-state">No projects posted yet.</div>';
+function renderFeaturedTalent() {
+  const container = $("#featuredTalent");
+
+  // This section may not exist on every dashboard.
+  if (!container) return;
+
+  container.innerHTML = talent
+    .slice(0, 3)
+    .map(talentCard)
+    .join("");
+
+  bindShortlist();
 }
+function bindShortlist(){$$("[data-shortlist]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.shortlist;if(!shortlisted.includes(name))shortlisted.push(name);else shortlisted=shortlisted.filter(n=>n!==name);localStorage.setItem("dakshyaniTechnologiesShortlist",JSON.stringify(shortlisted));$("#shortlistCount").textContent=String(shortlisted.length+4).padStart(2,"0");renderTalent();renderFeaturedTalent();toast(shortlisted.includes(name)?"Talent added to shortlist.":"Removed from shortlist.");}))}
+$("#talentSearch").addEventListener("input",e=>{$("#talentDirectory").innerHTML=talent.filter(t=>(t.name+" "+t.title+" "+t.skills.join(" ")).toLowerCase().includes(e.target.value.toLowerCase())).map(talentCard).join("")||'<div class="empty-state">No matching talent found.</div>';bindShortlist()});
+
+async function renderCompanyProjects() {
+  const container = document.getElementById("companyProjectList");
+  if (!container) return;
+
+  container.innerHTML = '<div class="empty-state">Loading projects...</div>';
+
+  try {
+    const client = window.deekshaClient;
+
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { data: jobs, error } = await client
+      .from("jobs")
+      .select("id,title,description,skills,project_budget,status,created_at")
+      .eq("factory_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!jobs || jobs.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No projects posted yet.</div>';
+      return;
+    }
+
+    container.innerHTML = jobs.map(job => `
+      <article class="project-item">
+        <div>
+          <h4>${escapeHTML(job.title)}</h4>
+          <p>${escapeHTML((job.skills || []).join(", "))}</p>
+          <div class="project-meta">
+            <b>₹${Number(job.project_budget || 0).toLocaleString("en-IN")}</b>
+          </div>
+        </div>
+        <span class="status">${escapeHTML(job.status)}</span>
+      </article>
+    `).join("");
+
+  } catch (error) {
+    console.error("Company projects error:", error);
+    container.innerHTML =
+      '<div class="empty-state">Unable to load projects. Please try again.</div>';
+  }
+}
+
+async function loadCompanyJobTracking() {
+  const container = document.getElementById("companyJobTracking");
+  if (!container) return;
+
+  container.innerHTML = '<div class="empty-state">Loading applications...</div>';
+
+  const client = window.deekshaClient;
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // Get this company's projects.
+    const { data: jobs, error: jobsError } = await client
+      .from("jobs")
+      .select("id,title")
+      .eq("factory_id", user.id);
+
+    if (jobsError) throw jobsError;
+
+    if (!jobs || jobs.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">You have not posted any projects yet.</div>';
+      return;
+    }
+
+    const jobIds = jobs.map(job => job.id);
+    const jobMap = Object.fromEntries(
+      jobs.map(job => [job.id, job.title])
+    );
+
+    // Get applications for these projects.
+    const { data: applications, error: applicationsError } = await client
+      .from("applications")
+      .select("id,job_id,freelancer_id,cover_note,resume_path,status,created_at")
+      .in("job_id", jobIds)
+      .order("created_at", { ascending: false });
+
+    if (applicationsError) throw applicationsError;
+
+    if (!applications || applications.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No freelancers have applied to your projects yet.</div>';
+      return;
+    }
+
+    // Get saved tracking records.
+    const { data: trackingRows, error: trackingError } = await client
+      .from("job_tracking")
+      .select("id,job_id,application_id,tracking_status,notes,updated_at")
+      .in("job_id", jobIds)
+      .order("updated_at", { ascending: false });
+
+    if (trackingError) throw trackingError;
+
+    const trackingMap = {};
+
+    (trackingRows || []).forEach(row => {
+      if (row.application_id && !trackingMap[row.application_id]) {
+        trackingMap[row.application_id] = row;
+      }
+    });
+
+    const statuses = [
+      "received",
+      "under_review",
+      "shortlisted",
+      "interview_scheduled",
+      "selected",
+      "rejected",
+      "hired"
+    ];
+
+    container.innerHTML = applications.map(application => {
+      const tracking = trackingMap[application.id];
+      const currentStatus = tracking?.tracking_status || "received";
+
+      return `
+        <article class="content-card company-tracking-card"
+          data-application-id="${escapeHTML(application.id)}"
+          data-job-id="${escapeHTML(application.job_id)}"
+          data-tracking-id="${escapeHTML(tracking?.id || "")}">
+
+          <h4>${escapeHTML(jobMap[application.job_id] || "Project")}</h4>
+
+          <p>
+            <strong>Freelancer ID:</strong>
+            ${escapeHTML(application.freelancer_id)}
+          </p>
+
+          <p>
+            <strong>Application status:</strong>
+            ${escapeHTML(application.status || "Submitted")}
+          </p>
+
+          <p>
+            <strong>Cover note:</strong>
+            ${escapeHTML(application.cover_note || "No cover note provided")}
+          </p>
+
+          ${application.resume_path ? `
+            <p><strong>Resume:</strong> ${escapeHTML(application.resume_path)}</p>
+          ` : ""}
+
+          <label>
+            Candidate tracking status
+            <select class="company-tracking-status">
+              ${statuses.map(status => `
+                <option value="${status}" ${status === currentStatus ? "selected" : ""}>
+                  ${status.replaceAll("_", " ")}
+                </option>
+              `).join("")}
+            </select>
+          </label>
+
+          <label>
+            Admin / internal notes
+            <textarea class="company-tracking-notes" rows="3"
+              placeholder="Add an update or note...">${escapeHTML(tracking?.notes || "")}</textarea>
+          </label>
+
+          <button type="button" class="btn btn-primary save-company-tracking">
+            Save Tracking Update
+          </button>
+
+          <p class="company-tracking-message"></p>
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Company tracking load error:", error);
+    container.innerHTML =
+      '<div class="empty-state">Unable to load candidate tracking. Check the browser console.</div>';
+  }
+}
+
+
+// Save tracking updates.
+const companyTrackingContainer =
+  document.getElementById("companyJobTracking");
+
+if (companyTrackingContainer &&
+    !companyTrackingContainer.dataset.bound) {
+
+  companyTrackingContainer.dataset.bound = "true";
+
+  companyTrackingContainer.addEventListener("click", async event => {
+    const button = event.target.closest(".save-company-tracking");
+    if (!button) return;
+
+    const card = button.closest(".company-tracking-card");
+    if (!card) return;
+
+    const message = card.querySelector(".company-tracking-message");
+    const status = card.querySelector(".company-tracking-status").value;
+    const notes = card.querySelector(".company-tracking-notes").value.trim();
+
+    const applicationId = card.dataset.applicationId;
+    const jobId = card.dataset.jobId;
+    const trackingId = card.dataset.trackingId;
+
+    const client = window.deekshaClient;
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+    message.textContent = "";
+
+    try {
+      const { data: { user }, error: authError } =
+        await client.auth.getUser();
+
+      if (authError) throw authError;
+      if (!user) throw new Error("Please log in again.");
+
+      let result;
+
+      const trackingData = {
+        job_id: jobId,
+        application_id: applicationId,
+        tracking_status: status,
+        notes: notes,
+        updated_by: user.id,
+        updated_at: new Date().toISOString()
+      };
+
+      if (trackingId) {
+        result = await client
+          .from("job_tracking")
+          .update(trackingData)
+          .eq("id", trackingId);
+      } else {
+        result = await client
+          .from("job_tracking")
+          .insert(trackingData)
+          .select("id")
+          .single();
+      }
+
+      if (result.error) throw result.error;
+
+      toast("Candidate tracking updated successfully.");
+
+      await loadCompanyJobTracking();
+
+    } catch (error) {
+      console.error("Tracking save error:", error);
+      message.textContent = error.message || "Unable to save tracking.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Tracking Update";
+    }
+  });
+}
+
 $("#mobileMenu").addEventListener("click",()=>{$(".main-nav").classList.toggle("mobile-open");});
 $$(".main-nav a").forEach(a=>a.addEventListener("click",()=>$(".main-nav").classList.remove("mobile-open")));
-const saved=JSON.parse(localStorage.getItem("deekshaConsultancyUser")||"null");
-if(saved)showDashboard(saved.role,saved.name);
+// Restore a dashboard only when Supabase confirms an active session.
+async function restoreSupabaseSession() {
+  try {
+    const { data, error } = await authClient.auth.getSession();
+
+    if (error) throw error;
+
+    if (!data.session) {
+      // No active session: keep the landing page visible.
+      localStorage.removeItem("dakshyaniTechnologiesUser");
+      return;
+    }
+
+    // Load the user's approved profile from Supabase.
+    await loadAuthenticatedProfile(data.session.user, true);
+
+  } catch (error) {
+    console.error("Session restoration error:", error);
+  }
+}
+
+// Check the Supabase session when the page loads.
+restoreSupabaseSession();
 
 // Interactive robot: the complete head turns towards the pointer, with eyes tracking too.
 const robotStage = document.querySelector('.robot-stage');
@@ -376,16 +1770,7 @@ if(robotStage && robotHead){
   });
 }
 
-// Founder portrait preview (image stays in this browser until a real profile backend is connected).
-const founderPhotoInput = document.querySelector('#founderPhotoInput');
-if(founderPhotoInput){founderPhotoInput.addEventListener('change',e=>{
-  const file=e.target.files && e.target.files[0]; if(!file) return;
-  if(!file.type.startsWith('image/')){toast('Please choose an image file.');return;}
-  const reader=new FileReader();reader.onload=()=>{
-    const img=document.querySelector('#founderPhoto');img.src=reader.result;img.classList.remove('hidden');
-    document.querySelector('#founderPlaceholder').classList.add('hidden');
-  };reader.readAsDataURL(file);
-});}
+// Founder portrait is shown from the bundled founder-photo.jpeg watermark asset.
 
 // Manpower request capture for the company/factory workspace.
 let manpowerRequests=JSON.parse(localStorage.getItem('deekshaManpowerRequests')||'[]');
@@ -400,6 +1785,17 @@ if(manpowerForm){manpowerForm.addEventListener('submit',e=>{
  manpowerRequests.unshift(request);localStorage.setItem('deekshaManpowerRequests',JSON.stringify(manpowerRequests));manpowerForm.reset();renderManpowerRequests();toast('Manpower requirement saved in this demo.');
 });}
 renderManpowerRequests();
+
+// Factory dashboard: demo-only local request storage.
+let factoryRequests=JSON.parse(localStorage.getItem('dakshyaniFactoryRequests')||'[]');
+function renderFactoryRequests(){
+ const list=document.querySelector('#factoryRequestHistory');
+ if(list)list.innerHTML=factoryRequests.length?factoryRequests.map(r=>`<article class="project-item"><div><h4>${escapeHTML(r.company)} · ${escapeHTML(r.count)} people</h4><p>${escapeHTML(r.roles)} · ${escapeHTML(r.location)}</p><div class="project-meta"><span>Contact: ${escapeHTML(r.contact)}</span><span>${escapeHTML(r.email)}</span><span>${escapeHTML(r.phone)}</span></div></div><span class="status">Saved</span></article>`).join(''):'<div class="empty-state">No factory manpower requests submitted yet.</div>';
+ const count=document.querySelector('#factoryRequestCount');if(count)count.textContent=String(factoryRequests.length).padStart(2,'0');
+}
+const factoryManpowerForm=document.querySelector('#factoryManpowerForm');
+if(factoryManpowerForm){factoryManpowerForm.addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(factoryManpowerForm).entries());factoryRequests.unshift({...data,created:new Date().toISOString()});localStorage.setItem('dakshyaniFactoryRequests',JSON.stringify(factoryRequests));factoryManpowerForm.reset();renderFactoryRequests();toast('Factory manpower request saved in this browser demo.');});}
+renderFactoryRequests();
 
 // Contact enquiry prototype. Replace with a secure backend/email integration before going live.
 const contactForm=document.querySelector('#contactForm');
@@ -475,3 +1871,2121 @@ const peopleSlider=document.getElementById("peopleSlider");const peopleCount=doc
 peopleSlider?.addEventListener("input",()=>{if(peopleCount)peopleCount.textContent=Number(peopleSlider.value).toLocaleString("en-IN")});
 
 
+function updateProfileCompletion() {
+  const fields = [
+    document.getElementById("profileName"),
+    document.getElementById("profileTitle"),
+    document.getElementById("profileSkills"),
+    document.getElementById("profileAbout")
+  ];
+
+  const completed = fields.filter(field =>
+    field && field.value.trim().length > 0
+  ).length;
+
+  const percentage = Math.round((completed / fields.length) * 100);
+
+  const metricCard = document.querySelector(
+    "#freelancer-overview .metric-card"
+  );
+
+  if (!metricCard) return;
+
+  const percentageText = metricCard.querySelector("strong");
+  const progressBar = metricCard.querySelector(".progress-track i");
+  const message = metricCard.querySelector("small");
+
+  if (percentageText) percentageText.textContent = percentage + "%";
+  if (progressBar) progressBar.style.width = percentage + "%";
+
+  if (message) {
+    message.textContent = percentage === 100
+      ? "Your profile is complete!"
+      : "Complete your profile to improve your opportunities.";
+  }
+}
+
+
+// ======================================
+// FREELANCER PROFILE PHOTO & RESUME
+// ======================================
+
+const freelancerFilesBucket = "freelancer-private-files";
+
+// Get the currently logged-in freelancer
+async function getFreelancerUser() {
+  const { data, error } = await authClient.auth.getUser();
+
+  if (error) throw error;
+  if (!data.user) throw new Error("Please log in again.");
+
+  return data.user;
+}
+
+// ======================================
+// LOAD FREELANCER PROFILE FROM SUPABASE
+// ======================================
+
+async function loadFreelancerProfile() {
+  try {
+    const user = await getFreelancerUser();
+
+    const { data, error } = await authClient
+      .from("profiles")
+      .select("full_name, professional_title, skills, about, github_url")
+      .eq("id", user.id)
+      .single();
+
+    if (error) throw error;
+
+    document.getElementById("profileName").value = data.full_name || "";
+    document.getElementById("profileTitle").value = data.professional_title || "";
+    document.getElementById("profileSkills").value = data.skills || "";
+    document.getElementById("profileAbout").value = data.about || "";
+    document.getElementById("githubUrl").value = data.github_url || "";
+
+    const githubLink = document.getElementById("githubProfileLink");
+    if (data.github_url) {
+      githubLink.href = data.github_url;
+      githubLink.classList.remove("hidden");
+    } else {
+      githubLink.removeAttribute("href");
+      githubLink.classList.add("hidden");
+    }
+
+    const { data: extendedProfile, error: extendedError } = await authClient
+      .from("freelancer_profiles")
+      .select("linkedin_url, portfolio_url")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (extendedError) throw extendedError;
+
+    document.getElementById("linkedinUrl").value =
+      extendedProfile?.linkedin_url || "";
+    document.getElementById("portfolioUrl").value =
+      extendedProfile?.portfolio_url || "";
+
+    updateProfileCompletion();
+
+  } catch (error) {
+    console.error("Profile loading error:", error);
+    toast(error.message || "Could not load your saved profile.");
+  }
+}
+
+// Track file availability after both upload and reload.
+let freelancerPhotoUploaded = false;
+let freelancerResumeUploaded = false;
+
+// Load previously uploaded photo and resume from private Supabase Storage.
+async function loadFreelancerFiles() {
+  const photoPreview = document.getElementById("profilePhotoPreview");
+  const overviewPhoto = document.getElementById("overviewProfilePhoto");
+  const photoPlaceholder = document.getElementById("profilePhotoPlaceholder");
+  const overviewPlaceholder = document.getElementById("overviewPhotoPlaceholder");
+  const resumeName = document.getElementById("resumeFileName");
+  const resumeLink = document.getElementById("resumeDownloadLink");
+
+  freelancerPhotoUploaded = false;
+  freelancerResumeUploaded = false;
+
+  try {
+    const user = await getFreelancerUser();
+
+    const { data: profile, error: profileError } = await authClient
+      .from("freelancer_profiles")
+      .select("profile_photo_path, resume_path")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (profileError) throw profileError;
+
+    // The canonical object paths are also checked for older uploads whose
+    // metadata was not written to freelancer_profiles.
+    const photoPath = profile?.profile_photo_path || `${user.id}/profile-photo`;
+    const resumePath = profile?.resume_path || `${user.id}/resume`;
+
+    // Profile photo: request a fresh signed URL each time the dashboard opens.
+    const { data: photoData, error: photoError } = await authClient.storage
+      .from(freelancerFilesBucket)
+      .createSignedUrl(photoPath, 3600);
+
+    if (!photoError && photoData?.signedUrl) {
+      freelancerPhotoUploaded = true;
+
+      if (photoPreview) {
+        photoPreview.src = photoData.signedUrl;
+        photoPreview.classList.remove("hidden");
+      }
+      if (overviewPhoto) {
+        overviewPhoto.src = photoData.signedUrl;
+        overviewPhoto.classList.remove("hidden");
+      }
+      photoPlaceholder?.classList.add("hidden");
+      overviewPlaceholder?.classList.add("hidden");
+    } else {
+      if (photoError) console.warn("Profile photo could not be signed:", photoError);
+      if (photoPreview) {
+        photoPreview.removeAttribute("src");
+        photoPreview.classList.add("hidden");
+      }
+      if (overviewPhoto) {
+        overviewPhoto.removeAttribute("src");
+        overviewPhoto.classList.add("hidden");
+      }
+      photoPlaceholder?.classList.remove("hidden");
+      overviewPlaceholder?.classList.remove("hidden");
+    }
+
+    // Resume: generate a new private download URL on every login.
+    const { data: resumeData, error: resumeError } = await authClient.storage
+      .from(freelancerFilesBucket)
+      .createSignedUrl(resumePath, 3600, { download: true });
+
+    if (!resumeError && resumeData?.signedUrl) {
+      freelancerResumeUploaded = true;
+      if (resumeName) resumeName.textContent = "Your resume is uploaded.";
+      if (resumeLink) {
+        resumeLink.href = resumeData.signedUrl;
+        resumeLink.classList.remove("hidden");
+      }
+    } else {
+      if (resumeError) console.warn("Resume could not be signed:", resumeError);
+      if (resumeName) resumeName.textContent = "No resume uploaded yet.";
+      if (resumeLink) {
+        resumeLink.removeAttribute("href");
+        resumeLink.classList.add("hidden");
+      }
+    }
+
+    // Repair missing metadata without changing any other Freelancer profile fields.
+    if ((!profile?.profile_photo_path && freelancerPhotoUploaded) ||
+        (!profile?.resume_path && freelancerResumeUploaded)) {
+      const repairData = { user_id: user.id, updated_at: new Date().toISOString() };
+      if (freelancerPhotoUploaded) repairData.profile_photo_path = photoPath;
+      if (freelancerResumeUploaded) repairData.resume_path = resumePath;
+
+      const { error: repairError } = await authClient
+        .from("freelancer_profiles")
+        .upsert(repairData, { onConflict: "user_id" });
+
+      if (repairError) {
+        console.warn("Could not repair freelancer file metadata:", repairError);
+      }
+    }
+
+  } catch (error) {
+    console.error("Could not load freelancer files:", error);
+    toast(error.message || "Could not load your profile photo or resume.");
+  }
+}
+
+// Preview selected profile photo before uploading.
+document.getElementById("profilePhotoInput")
+  .addEventListener("change", function () {
+    const file = this.files[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast("Please select a JPG, PNG, or WEBP image.");
+      this.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast("Profile photo must be smaller than 5 MB.");
+      this.value = "";
+      return;
+    }
+
+    const preview = document.getElementById("profilePhotoPreview");
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+    document.getElementById("profilePhotoPlaceholder")?.classList.add("hidden");
+  });
+
+// Upload or replace profile photo and save its Storage path immediately.
+document.getElementById("uploadProfilePhoto")
+  .addEventListener("click", async function () {
+    const fileInput = document.getElementById("profilePhotoInput");
+    const file = fileInput.files[0];
+
+    if (!file) {
+      toast("Please choose a profile photo first.");
+      return;
+    }
+
+    try {
+      this.disabled = true;
+      this.textContent = "Uploading...";
+
+      const user = await getFreelancerUser();
+      const photoPath = `${user.id}/profile-photo`;
+
+      const { error: uploadError } = await authClient.storage
+        .from(freelancerFilesBucket)
+        .upload(photoPath, file, {
+          upsert: true,
+          contentType: file.type,
+          cacheControl: "3600"
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { error: metadataError } = await authClient
+        .from("freelancer_profiles")
+        .upsert({
+          user_id: user.id,
+          profile_photo_path: photoPath,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "user_id" });
+
+      if (metadataError) throw metadataError;
+
+      await loadFreelancerFiles();
+      if (!freelancerPhotoUploaded) {
+        throw new Error("Photo uploaded, but its preview could not be loaded. Please refresh and check the browser console.");
+      }
+
+      toast("Profile photo uploaded successfully.");
+
+    } catch (error) {
+      console.error("Photo upload error:", error);
+      toast(error.message || "Could not upload profile photo.");
+    } finally {
+      this.disabled = false;
+      this.textContent = "Upload Photo";
+    }
+  });
+
+// Upload or replace resume and save its Storage path immediately.
+document.getElementById("uploadResume")
+  .addEventListener("click", async function () {
+    const fileInput = document.getElementById("resumeInput");
+    const file = fileInput.files[0];
+
+    if (!file) {
+      toast("Please choose your resume first.");
+      return;
+    }
+
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ];
+
+    const validExtension = /\.(pdf|doc|docx)$/i.test(file.name);
+    if (!allowedTypes.includes(file.type) && !validExtension) {
+      toast("Please select a PDF, DOC, or DOCX resume.");
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast("Resume must be smaller than 10 MB.");
+      return;
+    }
+
+    try {
+      this.disabled = true;
+      this.textContent = "Uploading...";
+
+      const user = await getFreelancerUser();
+      const resumePath = `${user.id}/resume`;
+
+      const { error: uploadError } = await authClient.storage
+        .from(freelancerFilesBucket)
+        .upload(resumePath, file, {
+          upsert: true,
+          contentType: file.type || "application/octet-stream",
+          cacheControl: "3600"
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { error: metadataError } = await authClient
+        .from("freelancer_profiles")
+        .upsert({
+          user_id: user.id,
+          resume_path: resumePath,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "user_id" });
+
+      if (metadataError) throw metadataError;
+
+      await loadFreelancerFiles();
+      if (!freelancerResumeUploaded) {
+        throw new Error("Resume uploaded, but its download link could not be loaded. Please refresh and check the browser console.");
+      }
+
+      const resumeName = document.getElementById("resumeFileName");
+      if (resumeName) resumeName.textContent = file.name;
+      toast("Resume uploaded successfully.");
+
+    } catch (error) {
+      console.error("Resume upload error:", error);
+      toast(error.message || "Could not upload resume.");
+    } finally {
+      this.disabled = false;
+      this.textContent = "Upload Resume";
+    }
+  });
+
+
+// ==========================================
+// ADMIN: LOAD ALL FREELANCER PROFILES
+// ==========================================
+
+
+async function loadAdminFreelancers() {
+  const container = document.getElementById("adminFreelancerList");
+
+  if (!container) return;
+
+  // Prevent multiple simultaneous freelancer loads.
+  if (container.dataset.loading === "true") return;
+
+  container.dataset.loading = "true";
+
+  container.textContent = "Loading freelancer profiles...";
+
+  try {
+    const { data: freelancers, error } = await authClient
+      .from("profiles")
+      .select(`
+        id,
+        full_name,
+        email,
+        professional_title,
+        skills,
+        about,
+        github_username,
+        github_url,
+        account_status
+      `)
+      .eq("role", "freelancer")
+      .order("created_at", { ascending: false });
+
+
+    if (!freelancers || freelancers.length === 0) {
+      container.textContent = "No freelancers found.";
+
+      const count = document.getElementById("adminFreelancerCount");
+      if (count) count.textContent = "00";
+
+      container.dataset.loading = "false";
+      return;
+    }
+
+    // Group profiles by email without deleting database records.
+    const freelancerGroups = new Map();
+
+    for (const profile of freelancers) {
+      const normalizedEmail = (profile.email || "").trim().toLowerCase();
+      const groupKey = normalizedEmail || `profile:${profile.id}`;
+
+      if (!freelancerGroups.has(groupKey)) {
+        freelancerGroups.set(groupKey, {
+          ...profile,
+          profileIds: [profile.id]
+        });
+      } else {
+        const group = freelancerGroups.get(groupKey);
+
+        if (!group.profileIds.includes(profile.id)) {
+          group.profileIds.push(profile.id);
+        }
+
+        [
+          "full_name",
+          "professional_title",
+          "skills",
+          "about",
+          "github_url",
+          "account_status"
+        ].forEach(field => {
+          if (!group[field] && profile[field]) {
+            group[field] = profile[field];
+          }
+        });
+      }
+    }
+
+    const uniqueFreelancers = Array.from(freelancerGroups.values());
+
+    const count = document.getElementById("adminFreelancerCount");
+
+    if (count) {
+      count.textContent = String(uniqueFreelancers.length).padStart(2, "0");
+    }
+
+    for (const freelancer of uniqueFreelancers) {
+
+      // EXPANDABLE FREELANCER BOX
+      const card = document.createElement("details");
+      card.className = "admin-freelancer-card";
+
+      // COMPACT HEADER
+      const summary = document.createElement("summary");
+      summary.className = "admin-freelancer-summary";
+
+      const summaryInfo = document.createElement("div");
+      summaryInfo.className = "admin-freelancer-summary-info";
+
+      const name = document.createElement("strong");
+      name.textContent = freelancer.full_name || "Unnamed Freelancer";
+
+      const title = document.createElement("span");
+      title.textContent =
+        freelancer.professional_title || "Professional title not added";
+
+      summaryInfo.append(name, title);
+
+      const status = document.createElement("span");
+      status.className = "admin-freelancer-status";
+      status.textContent = freelancer.account_status || "Unknown";
+
+      const arrow = document.createElement("span");
+      arrow.className = "admin-freelancer-arrow";
+      arrow.textContent = "＋";
+
+      summary.append(summaryInfo, status, arrow);
+      card.appendChild(summary);
+
+      // EXPANDED PROFILE CONTENT
+      const profileContent = document.createElement("div");
+      profileContent.className = "admin-freelancer-expanded";
+
+      // PROFILE PHOTO
+      const photo = document.createElement("img");
+      photo.className = "admin-freelancer-photo";
+      photo.alt = "Freelancer profile photo";
+
+      const photoPath = `${freelancer.id}/profile-photo`;
+
+      const { data: photoData } = await authClient.storage
+        .from("freelancer-private-files")
+        .createSignedUrl(photoPath, 3600);
+
+      if (photoData?.signedUrl) {
+        photo.src = photoData.signedUrl;
+      } else {
+        photo.alt = "No profile photo uploaded";
+        photo.classList.add("no-profile-photo");
+      }
+
+      profileContent.appendChild(photo);
+
+      // EMAIL
+      const email = document.createElement("p");
+      email.textContent =
+        "Email: " + (freelancer.email || "Not available");
+      profileContent.appendChild(email);
+
+      // SKILLS
+      const skills = document.createElement("p");
+      skills.textContent =
+        "Skills: " + (freelancer.skills || "Not added");
+      profileContent.appendChild(skills);
+
+      // ABOUT
+      const about = document.createElement("p");
+      about.textContent =
+        "About: " + (freelancer.about || "Not added");
+      profileContent.appendChild(about);
+
+      // RESUME
+      const resumePath = `${freelancer.id}/resume`;
+
+      const { data: resumeData } = await authClient.storage
+        .from("freelancer-private-files")
+        .createSignedUrl(resumePath, 3600, { download: true });
+
+      if (resumeData?.signedUrl) {
+        const resumeLink = document.createElement("a");
+        resumeLink.href = resumeData.signedUrl;
+        resumeLink.textContent = "View / Download Resume";
+        resumeLink.target = "_blank";
+        resumeLink.rel = "noopener noreferrer";
+        profileContent.appendChild(resumeLink);
+      } else {
+        const noResume = document.createElement("p");
+        noResume.textContent = "No resume uploaded.";
+        profileContent.appendChild(noResume);
+      }
+
+      // GITHUB PORTFOLIO
+      if (freelancer.github_url) {
+        try {
+          const githubUrl = new URL(freelancer.github_url);
+
+          if (
+            githubUrl.protocol === "https:" &&
+            githubUrl.hostname === "github.com"
+          ) {
+            const githubLink = document.createElement("a");
+            githubLink.href = githubUrl.href;
+            githubLink.textContent = "View GitHub Portfolio";
+            githubLink.target = "_blank";
+            githubLink.rel = "noopener noreferrer";
+            profileContent.appendChild(githubLink);
+          }
+        } catch (error) {
+          console.warn("Invalid GitHub URL:", freelancer.github_url);
+        }
+      }
+
+      // THIS FREELANCER'S ASSIGNED PROJECTS AND TASKS
+      const workSection = document.createElement("details");
+      workSection.className = "admin-freelancer-work";
+
+      const workHeading = document.createElement("summary");
+      workHeading.className = "admin-freelancer-work-heading";
+      workHeading.textContent = "Assigned Projects and Tasks";
+
+      workSection.appendChild(workHeading);
+
+      const { data: freelancerProjects, error: projectError } =
+        await authClient
+          .from("engineer_projects")
+          .select("id, title, description, status, due_date")
+          .in("assigned_engineer_id", freelancer.profileIds)
+          .order("created_at", { ascending: false });
+
+      if (projectError) throw projectError;
+
+      if (!freelancerProjects || freelancerProjects.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "No projects assigned to this freelancer yet.";
+        workSection.appendChild(empty);
+      } else {
+        const projectIds = freelancerProjects.map(project => project.id);
+
+        const { data: freelancerTasks, error: tasksError } =
+          await authClient
+            .from("engineer_tasks")
+            .select("id, project_id, title, description, status, priority, due_date")
+            .in("project_id", projectIds)
+            .in("assigned_to", freelancer.profileIds);
+
+        if (tasksError) throw tasksError;
+
+        const projectGrid = document.createElement("div");
+        projectGrid.className = "admin-freelancer-project-grid";
+
+        freelancerProjects.forEach(project => {
+          const projectCard = document.createElement("div");
+          projectCard.className = "admin-freelancer-project";
+
+          const projectTitle = document.createElement("h5");
+          projectTitle.textContent = project.title || "Untitled Project";
+
+          const projectStatus = document.createElement("p");
+          projectStatus.textContent =
+            "Status: " + (project.status || "planned");
+
+          const projectDeadline = document.createElement("p");
+          projectDeadline.textContent =
+            "Deadline: " + (project.due_date || "Not specified");
+
+          projectCard.append(
+            projectTitle,
+            projectStatus,
+            projectDeadline
+          );
+
+          const projectTasks = (freelancerTasks || []).filter(
+            task => task.project_id === project.id
+          );
+
+          const taskHeading = document.createElement("strong");
+          taskHeading.textContent = "Tasks";
+          projectCard.appendChild(taskHeading);
+
+          if (projectTasks.length === 0) {
+            const noTasks = document.createElement("p");
+            noTasks.textContent = "No tasks added yet.";
+            projectCard.appendChild(noTasks);
+          }
+
+          projectTasks.forEach(task => {
+            const taskItem = document.createElement("div");
+            taskItem.className = "admin-freelancer-task";
+
+            const taskTitle = document.createElement("strong");
+            taskTitle.textContent = task.title || "Untitled Task";
+
+            const taskStatus = document.createElement("p");
+            taskStatus.textContent =
+              "Status: " + (task.status || "todo");
+
+            const taskPriority = document.createElement("p");
+            taskPriority.textContent =
+              "Priority: " + (task.priority || "medium");
+
+            taskItem.append(taskTitle, taskStatus, taskPriority);
+            projectCard.appendChild(taskItem);
+          });
+          projectGrid.appendChild(projectCard);
+        });
+
+        workSection.appendChild(projectGrid);
+      }
+
+      profileContent.appendChild(workSection);
+
+      card.appendChild(profileContent);
+      container.appendChild(card);
+    }
+    container.dataset.loading = "false";
+  } catch (error) {
+    container.dataset.loading = "false";
+    console.error("Admin freelancer loading error:", error);
+    container.textContent =
+      "Could not load freelancer profiles: " + error.message;
+  }
+}
+
+
+// ==========================================
+// ADMIN: LOAD PROJECTS
+// ==========================================
+
+
+async function loadAdminProjects() {
+  const container = document.getElementById("adminProjectList");
+
+  if (!container) return;
+
+  container.textContent = "Loading projects...";
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData?.session?.user;
+
+    if (!user) {
+      throw new Error("Please sign in again.");
+    }
+
+    // LOAD PROJECTS
+    const { data: projects, error } = await authClient
+      .from("engineer_projects")
+      .select(`
+        id,
+        title,
+        description,
+        status,
+        due_date,
+        assigned_engineer_id
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    // POPULATE PROJECT DROPDOWN FOR ADMIN TASK FORM
+    const taskProjectSelect = document.getElementById("adminTaskProject");
+
+    if (taskProjectSelect) {
+      const previousSelection = taskProjectSelect.value;
+
+      taskProjectSelect.replaceChildren();
+
+      const defaultOption = document.createElement("option");
+      defaultOption.value = "";
+      defaultOption.textContent = "Choose project";
+      taskProjectSelect.appendChild(defaultOption);
+
+      (projects || []).forEach(project => {
+        const option = document.createElement("option");
+        option.value = project.id;
+
+        option.textContent = project.assigned_engineer_id
+          ? `${project.title} — ${project.assigned_engineer_id}`
+          : `${project.title} — Not assigned`;
+
+        option.disabled = !project.assigned_engineer_id;
+
+        taskProjectSelect.appendChild(option);
+      });
+
+      if (
+        previousSelection &&
+        projects.some(project =>
+          project.id === previousSelection &&
+          project.assigned_engineer_id
+        )
+      ) {
+        taskProjectSelect.value = previousSelection;
+      }
+    }
+
+    if (!projects?.length) {
+      container.textContent = "No projects found.";
+      return;
+    }
+
+    const projectIds = projects.map(project => project.id);
+
+    // LOAD FREELANCER NAMES
+    const freelancerIds = [
+      ...new Set(
+        projects
+          .map(project => project.assigned_engineer_id)
+          .filter(Boolean)
+      )
+    ];
+
+    const freelancerMap = {};
+
+    if (freelancerIds.length) {
+      const { data: freelancers, error: freelancerError } =
+        await authClient
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", freelancerIds);
+
+      if (freelancerError) throw freelancerError;
+
+      (freelancers || []).forEach(freelancer => {
+        freelancerMap[freelancer.id] =
+          freelancer.full_name || "Unnamed Freelancer";
+      });
+    }
+
+    // LOAD ALL PROJECT TASKS
+    const { data: tasks, error: taskError } = await authClient
+      .from("engineer_tasks")
+      .select(`
+        id,
+        project_id,
+        assigned_to,
+        title,
+        description,
+        status,
+        priority,
+        due_date
+      `)
+      .in("project_id", projectIds);
+
+    if (taskError) throw taskError;
+
+    const allTasks = tasks || [];
+
+    container.replaceChildren();
+
+    // CREATE PROJECT CARDS
+    projects.forEach(project => {
+
+      const card = document.createElement("div");
+      card.className = "content-card admin-freelancer-card";
+
+      const title = document.createElement("h3");
+      title.textContent = project.title || "Untitled Project";
+
+      const description = document.createElement("p");
+      description.textContent =
+        project.description || "No description";
+
+      const status = document.createElement("p");
+      status.textContent =
+        "Status: " + (project.status || "planned");
+
+      const deadline = document.createElement("p");
+      deadline.textContent =
+        "Deadline: " + (project.due_date || "Not specified");
+
+      const assigned = document.createElement("p");
+      assigned.textContent = project.assigned_engineer_id
+        ? "Freelancer: " +
+          (freelancerMap[project.assigned_engineer_id] ||
+            "Unknown Freelancer")
+        : "Freelancer: Not assigned";
+
+      card.append(
+        title,
+        description,
+        status,
+        deadline,
+        assigned
+      );
+
+      // PROJECT TASKS
+      const taskSection = document.createElement("div");
+      taskSection.className = "admin-project-tasks";
+
+      const taskHeading = document.createElement("h4");
+      taskHeading.textContent = "Project Tasks";
+
+      taskSection.appendChild(taskHeading);
+
+      const projectTasks = allTasks.filter(
+        task => task.project_id === project.id
+      );
+
+      const taskList = document.createElement("div");
+      taskList.className = "admin-task-list";
+
+      if (!projectTasks.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "No tasks added to this project yet.";
+        taskList.appendChild(empty);
+      }
+
+      projectTasks.forEach(task => {
+        const taskCard = document.createElement("div");
+        taskCard.className = "admin-task-card";
+
+        const taskTitle = document.createElement("strong");
+        taskTitle.textContent = task.title || "Untitled Task";
+
+        const taskDescription = document.createElement("p");
+        taskDescription.textContent =
+          task.description || "No description";
+
+        const taskPriority = document.createElement("p");
+        taskPriority.textContent =
+          "Priority: " + (task.priority || "Medium");
+
+        const taskDeadline = document.createElement("p");
+        taskDeadline.textContent =
+          "Deadline: " + (task.due_date || "Not specified");
+
+        const taskStatus = document.createElement("p");
+        taskStatus.textContent =
+          "Status: " + (task.status || "todo");
+
+        
+        taskCard.append(
+          taskTitle,
+          taskDescription,
+          taskPriority,
+          taskDeadline,
+          taskStatus
+        );
+
+        // TASK DELETE ICON
+        const deleteTaskButton = document.createElement("button");
+        deleteTaskButton.type = "button";
+        deleteTaskButton.className = "admin-delete-icon";
+        deleteTaskButton.textContent = "🗑";
+        deleteTaskButton.title = "Delete task";
+        deleteTaskButton.setAttribute("aria-label", "Delete task");
+
+        deleteTaskButton.addEventListener("click", async () => {
+          const confirmed = confirm(
+            `Are you sure you want to delete "${task.title}"?`
+          );
+
+          if (!confirmed) return;
+
+          try {
+            deleteTaskButton.disabled = true;
+
+            const { error } = await authClient
+              .from("engineer_tasks")
+              .delete()
+              .eq("id", task.id);
+
+            if (error) throw error;
+
+            await loadAdminProjects();
+
+          } catch (error) {
+            console.error("Task deletion error:", error);
+            alert("Could not delete task: " + error.message);
+            deleteTaskButton.disabled = false;
+          }
+        });
+
+        taskCard.appendChild(deleteTaskButton);
+        taskList.appendChild(taskCard);
+
+      });
+
+      taskSection.appendChild(taskList);
+
+      // PROJECT TASKS ARE CREATED USING THE SEPARATE ADMIN TASK FORM
+      card.appendChild(taskSection);
+      
+      // PROJECT DELETE ICON
+      const deleteProjectButton = document.createElement("button");
+      deleteProjectButton.type = "button";
+      deleteProjectButton.className = "admin-delete-icon admin-project-delete-icon";
+      deleteProjectButton.textContent = "🗑";
+      deleteProjectButton.title = "Delete project and its tasks";
+      deleteProjectButton.setAttribute("aria-label", "Delete project");
+
+      deleteProjectButton.addEventListener("click", async () => {
+        const confirmed = confirm(
+          `Delete project "${project.title}" and all its associated tasks? This cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        try {
+          deleteProjectButton.disabled = true;
+
+          // DELETE ASSOCIATED TASKS FIRST
+          const { error: taskDeleteError } = await authClient
+            .from("engineer_tasks")
+            .delete()
+            .eq("project_id", project.id);
+
+          if (taskDeleteError) throw taskDeleteError;
+
+          // DELETE PROJECT
+          const { error: projectDeleteError } = await authClient
+            .from("engineer_projects")
+            .delete()
+            .eq("id", project.id);
+
+          if (projectDeleteError) throw projectDeleteError;
+
+          await loadAdminProjects();
+
+        } catch (error) {
+          console.error("Project deletion error:", error);
+          alert("Could not delete project: " + error.message);
+          deleteProjectButton.disabled = false;
+        }
+      });
+
+      card.appendChild(deleteProjectButton);
+
+      container.appendChild(card);
+    });
+
+  } catch (error) {
+    console.error("Admin project loading error:", error);
+
+    container.textContent =
+      "Could not load projects: " + error.message;
+  }
+}
+
+
+// ==========================================
+// ADMIN: LOAD FREELANCERS INTO PROJECT FORM
+// ==========================================
+
+async function loadAdminProjectFreelancers() {
+  const select = document.getElementById("adminProjectFreelancer");
+  const message = document.getElementById("adminProjectMessage");
+
+  if (!select) return;
+
+  select.innerHTML = '<option value="">Loading freelancers...</option>';
+
+  try {
+    const { data: freelancers, error } = await authClient
+      .from("profiles")
+      .select("id, full_name")
+      .eq("role", "freelancer")
+      .eq("account_status", "approved")
+      .order("full_name");
+
+    if (error) throw error;
+
+    select.innerHTML = '<option value="">Select freelancer</option>';
+
+    (freelancers || []).forEach(freelancer => {
+      const option = document.createElement("option");
+      option.value = freelancer.id;
+      option.textContent = freelancer.full_name || "Unnamed Freelancer";
+      select.appendChild(option);
+    });
+
+    if (!freelancers?.length && message) {
+      message.textContent = "No approved freelancers found.";
+    }
+
+  } catch (error) {
+    console.error("Freelancer selection error:", error);
+    select.innerHTML = '<option value="">Could not load freelancers</option>';
+
+    if (message) {
+      message.textContent = "Unable to load freelancers: " + error.message;
+    }
+  }
+}
+
+
+// ==========================================
+// ADMIN: CREATE AND ASSIGN PROJECT
+// ==========================================
+
+function initializeAdminProjectManagement() {
+  const form = document.getElementById("adminCreateProjectForm");
+
+  if (!form) return;
+
+  // Prevent duplicate event listeners.
+  if (form.dataset.bound === "true") return;
+
+  form.dataset.bound = "true";
+
+  form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const message = document.getElementById("adminProjectMessage");
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    const title = document.getElementById("adminProjectTitle").value.trim();
+    const description = document.getElementById("adminProjectDescription").value.trim();
+    const freelancerId = document.getElementById("adminProjectFreelancer").value;
+    const status = document.getElementById("adminProjectStatus").value;
+    const startDate = document.getElementById("adminProjectStartDate").value;
+    const dueDate = document.getElementById("adminProjectDueDate").value;
+    const budgetValue = document.getElementById("adminProjectBudget").value;
+
+    if (!title || !freelancerId) {
+      message.textContent = "Please enter a project title and select a freelancer.";
+      return;
+    }
+
+    try {
+      submitButton.disabled = true;
+      submitButton.textContent = "Creating Project...";
+      message.textContent = "Saving project...";
+
+      const { data: sessionData, error: sessionError } =
+        await authClient.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      const user = sessionData?.session?.user;
+
+      if (!user) {
+        throw new Error("Please sign in again.");
+      }
+
+      const projectData = {
+        title: title,
+        description: description || null,
+        status: status,
+        start_date: startDate || null,
+        due_date: dueDate || null,
+        budget_hours: budgetValue === "" ? null : Number(budgetValue),
+        assigned_engineer_id: freelancerId,
+        created_by: user.id
+      };
+
+      const { error } = await authClient
+        .from("engineer_projects")
+        .insert([projectData]);
+
+      if (error) throw error;
+
+      message.textContent = "Project created and assigned successfully!";
+
+      form.reset();
+
+      await loadAdminProjects();
+
+      // Refresh freelancer project statistics when their dashboard is opened.
+      console.log("New project assigned to freelancer:", freelancerId);
+
+    } catch (error) {
+      console.error("Admin project creation error:", error);
+      message.textContent = "Could not create project: " + error.message;
+
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "Create and Assign Project";
+    }
+  });
+
+  // INITIALIZE SEPARATE CREATE TASK FORM
+  const taskForm = document.getElementById("adminCreateTaskForm");
+
+  if (taskForm && taskForm.dataset.bound !== "true") {
+    taskForm.dataset.bound = "true";
+
+    taskForm.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      const message = document.getElementById("adminTaskMessage");
+      const submitButton = taskForm.querySelector('button[type="submit"]');
+
+      const projectId = document.getElementById("adminTaskProject").value;
+      const title = document.getElementById("adminTaskTitle").value.trim();
+      const description = document.getElementById("adminTaskDescription").value.trim();
+      const dueDate = document.getElementById("adminTaskDueDate").value;
+      const priority = document.getElementById("adminTaskPriority").value;
+
+      if (!projectId || !title) {
+        message.textContent = "Please select a project and enter a task title.";
+        return;
+      }
+
+      try {
+        submitButton.disabled = true;
+        submitButton.textContent = "Assigning Task...";
+        message.textContent = "Saving task...";
+
+        const { data: sessionData, error: sessionError } =
+          await authClient.auth.getSession();
+
+        if (sessionError) throw sessionError;
+
+        const user = sessionData?.session?.user;
+
+        if (!user) {
+          throw new Error("Please sign in again.");
+        }
+
+        // GET THE SELECTED PROJECT'S FREELANCER
+        const { data: project, error: projectError } = await authClient
+          .from("engineer_projects")
+          .select("id, assigned_engineer_id")
+          .eq("id", projectId)
+          .single();
+
+        if (projectError) throw projectError;
+
+        if (!project.assigned_engineer_id) {
+          throw new Error("This project has no assigned freelancer.");
+        }
+
+        // SAVE TASK
+        const { error: insertError } = await authClient
+          .from("engineer_tasks")
+          .insert([{
+            project_id: project.id,
+            assigned_to: project.assigned_engineer_id,
+            title: title,
+            description: description || null,
+            status: "todo",
+            priority: priority,
+            due_date: dueDate || null,
+            created_by: user.id
+          }]);
+
+        if (insertError) throw insertError;
+
+        message.textContent = "Task assigned successfully!";
+
+        taskForm.reset();
+
+        await loadAdminProjects();
+
+      } catch (error) {
+        console.error("Admin task creation error:", error);
+        message.textContent = "Could not assign task: " + error.message;
+
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Assign Task";
+      }
+    });
+  }
+}
+
+
+async function loadCompanyProfile() {
+  // const { data: { user }, error: authError } =
+  //   await supabase.auth.getUser();
+  const client = window.deekshaClient;
+  if (!client) {
+    console.error("Supabase client is not initialized.");
+    toast("Connection error. Please refresh the page.");
+    return;
+  }
+
+  const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+  if (authError || !user) {
+    console.error("Company authentication error:", authError);
+    return;
+  }
+
+  const { data, error } = await client
+    .from("company_profiles")
+    .select("*")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error loading company profile:", error);
+    toast("Unable to load company profile.");
+    return;
+  }
+
+  if (!data) return;
+
+  const fields = {
+    companyProfileName: data.company_name,
+    companyProfileLocation: data.location,
+    companyAuthorizedName: data.authorized_person_name,
+    companyAuthorizedContact: data.authorized_person_contact,
+    companyProfileContact: data.company_contact,
+    companyProfileEmail: data.company_email,
+    companyAuthorizedEmail: data.authorized_person_email,
+    companyPAN: data.company_pan,
+    companyFactoryLicense: data.factory_license_number,
+    companyPlantManager: data.plant_manager_name,
+    companyDesignation: data.designation,
+    companyOfficialEmail: data.official_email,
+    companyOfficialContact: data.official_contact,
+    companyOfficialWebsite: data.official_website
+  };
+
+  Object.entries(fields).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    if (field) field.value = value || "";
+  });
+}
+
+document.getElementById("companyProfileForm")
+  ?.addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    // const { data: { user }, error: authError } =
+    //   await supabase.auth.getUser();
+    const client = window.deekshaClient;
+
+    if (!client) {
+      toast("Supabase connection is unavailable.");
+      return;
+    }
+
+    const { data: { user }, error: authError } =
+        await client.auth.getUser();
+    if (authError || !user) {
+      toast("Please log in again.");
+      return;
+    }
+
+    const profile = {
+      id: user.id,
+      company_name: document.getElementById("companyProfileName").value.trim(),
+      location: document.getElementById("companyProfileLocation").value.trim(),
+      authorized_person_name: document.getElementById("companyAuthorizedName").value.trim(),
+      authorized_person_contact: document.getElementById("companyAuthorizedContact").value.trim(),
+      company_contact: document.getElementById("companyProfileContact").value.trim(),
+      company_email: document.getElementById("companyProfileEmail").value.trim(),
+      authorized_person_email: document.getElementById("companyAuthorizedEmail").value.trim(),
+      company_pan: document.getElementById("companyPAN").value.trim(),
+      factory_license_number: document.getElementById("companyFactoryLicense").value.trim(),
+      plant_manager_name: document.getElementById("companyPlantManager").value.trim(),
+      designation: document.getElementById("companyDesignation").value.trim(),
+      official_email: document.getElementById("companyOfficialEmail").value.trim(),
+      official_contact: document.getElementById("companyOfficialContact").value.trim(),
+      official_website: document.getElementById("companyOfficialWebsite").value.trim(),
+      updated_at: new Date().toISOString()
+    };
+
+    const message = document.getElementById("companyProfileMessage");
+    const saveButton = this.querySelector('button[type="submit"]');
+
+    if (saveButton) saveButton.disabled = true;
+    if (message) message.textContent = "Saving company profile...";
+
+    const { error } = await client
+      .from("company_profiles")
+      .upsert(profile, { onConflict: "id" });
+
+    if (saveButton) saveButton.disabled = false;
+
+    if (error) {
+      console.error("Company profile save error:", error);
+      if (message) message.textContent = "Error: " + error.message;
+      return;
+    }
+
+    if (message) message.textContent = "Company profile saved successfully!";
+    toast("Company profile saved successfully!");
+  });
+
+// ======================================
+// COMPANY FEEDBACK - SUPABASE INTEGRATION
+// ======================================
+
+async function loadCompanyFeedback() {
+  const client = window.deekshaClient;
+  const jobSelect = document.getElementById("companyFeedbackJob");
+  const history = document.getElementById("companyFeedbackHistory");
+
+  if (!client) return;
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // Load company's jobs into dropdown
+    if (jobSelect) {
+      const { data: jobs, error: jobsError } = await client
+        .from("jobs")
+        .select("id,title")
+        .eq("factory_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (jobsError) throw jobsError;
+
+      jobSelect.innerHTML =
+        '<option value="">General feedback</option>' +
+        (jobs || []).map(job =>
+          `<option value="${job.id}">${escapeHTML(job.title)}</option>`
+        ).join("");
+    }
+
+    // Load submitted feedback
+    if (history) {
+      history.textContent = "Loading feedback...";
+
+      const { data, error } = await client
+        .from("company_feedback")
+        .select("*")
+        .eq("company_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        history.innerHTML =
+          '<div class="empty-state">No feedback submitted yet.</div>';
+        return;
+      }
+
+      history.innerHTML = data.map(item => `
+        <article class="project-item">
+          <div>
+            <h4>${escapeHTML(item.feedback_title || "Company Feedback")}</h4>
+            <p>${escapeHTML(item.feedback_message)}</p>
+            <p>Rating: ${item.rating ? item.rating + "/5" : "Not provided"}</p>
+            <p>Status: ${escapeHTML(item.feedback_status)}</p>
+            ${item.admin_response ? `
+              <p><strong>Admin Response:</strong>
+              ${escapeHTML(item.admin_response)}</p>
+            ` : ""}
+          </div>
+        </article>
+      `).join("");
+    }
+
+  } catch (error) {
+    console.error("Company feedback loading error:", error);
+
+    if (history) {
+      history.textContent = "Unable to load feedback.";
+    }
+  }
+}
+
+
+// Submit feedback without refreshing the page
+const companyFeedbackForm =
+  document.getElementById("companyFeedbackForm");
+
+if (companyFeedbackForm &&
+    !companyFeedbackForm.dataset.bound) {
+
+  companyFeedbackForm.dataset.bound = "true";
+
+  companyFeedbackForm.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const form = this;
+    const button = form.querySelector('button[type="submit"]');
+    const status = document.getElementById("companyFeedbackStatus");
+    const client = window.deekshaClient;
+
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Submitting...";
+    }
+
+    if (status) status.textContent = "Submitting feedback...";
+
+    try {
+      const { data: { user }, error: authError } =
+        await client.auth.getUser();
+
+      if (authError) throw authError;
+      if (!user) throw new Error("Please log in again.");
+
+      const title =
+        document.getElementById("companyFeedbackTitle").value.trim();
+
+      const message =
+        document.getElementById("companyFeedbackMessage").value.trim();
+
+      const jobId =
+        document.getElementById("companyFeedbackJob").value || null;
+
+      const ratingValue =
+        document.getElementById("companyFeedbackRating").value;
+
+      if (!title || !message) {
+        throw new Error("Please enter a title and feedback message.");
+      }
+
+      const { error } = await client
+        .from("company_feedback")
+        .insert({
+          company_id: user.id,
+          job_id: jobId,
+          feedback_title: title,
+          feedback_message: message,
+          rating: ratingValue ? Number(ratingValue) : null
+        });
+
+      if (error) throw error;
+
+      form.reset();
+
+      if (status) {
+        status.textContent = "Feedback submitted successfully!";
+      }
+
+      await loadCompanyFeedback();
+
+    } catch (error) {
+      console.error("Feedback submission error:", error);
+
+      if (status) {
+        status.textContent = error.message || "Unable to submit feedback.";
+      }
+
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Submit Feedback";
+      }
+    }
+  });
+}
+
+
+// ==========================================
+// ADMIN COMPANY MANAGEMENT
+// Load registered companies and profiles
+// ==========================================
+
+
+async function loadAdminCompanies() {
+  const container = document.getElementById("adminCompanyList");
+
+  if (!container) return;
+
+  const client = window.deekshaClient;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading company records...</div>';
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // 1. Load registered company accounts
+    const { data: companies, error: companyError } = await client
+      .from("profiles")
+      .select("id,full_name,email,role,account_status")
+      .eq("role", "company")
+      .order("created_at", { ascending: false });
+
+    if (companyError) throw companyError;
+
+    if (!companies || companies.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No registered companies found.</div>';
+      return;
+    }
+
+    const companyIds = companies.map(company => company.id);
+
+    // 2. Load company profile details
+    const { data: profiles, error: profileError } = await client
+      .from("company_profiles")
+      .select("*")
+      .in("id", companyIds);
+
+    if (profileError) throw profileError;
+
+    const profileMap = new Map(
+      (profiles || []).map(profile => [profile.id, profile])
+    );
+
+    // 3. Load projects posted by these companies
+    const { data: jobs, error: jobsError } = await client
+      .from("jobs")
+      .select("id,factory_id,title,description,skills,project_budget,status,created_at")
+      .in("factory_id", companyIds)
+      .order("created_at", { ascending: false });
+
+    if (jobsError) throw jobsError;
+
+    const jobIds = (jobs || []).map(job => job.id);
+
+    // 4. Load applications for those projects
+    let applications = [];
+
+    if (jobIds.length > 0) {
+      const { data, error } = await client
+        .from("applications")
+        .select("id,job_id,freelancer_id,cover_note,status,created_at")
+        .in("job_id", jobIds)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      applications = data || [];
+    }
+
+    // 5. Load freelancer account details
+    const freelancerIds = [
+      ...new Set(applications.map(app => app.freelancer_id))
+    ];
+
+    let freelancers = [];
+
+    if (freelancerIds.length > 0) {
+      const { data, error } = await client
+        .from("profiles")
+        .select("id,full_name,email")
+        .in("id", freelancerIds);
+
+      if (error) throw error;
+      freelancers = data || [];
+    }
+
+    const freelancerMap = new Map(
+      freelancers.map(person => [person.id, person])
+    );
+
+    // 6. Load job tracking records
+    let trackingRecords = [];
+
+    if (applications.length > 0) {
+      const applicationIds = applications.map(app => app.id);
+
+      const { data, error } = await client
+        .from("job_tracking")
+        .select("id,job_id,application_id,tracking_status,notes,updated_at")
+        .in("application_id", applicationIds)
+        .order("updated_at", { ascending: false });
+
+      if (error) throw error;
+      trackingRecords = data || [];
+    }
+
+    // Keep the latest tracking record for each application
+    const trackingMap = new Map();
+
+    trackingRecords.forEach(record => {
+      if (!trackingMap.has(record.application_id)) {
+        trackingMap.set(record.application_id, record);
+      }
+    });
+    // 7. Load interview schedules
+    let interviewRecords = [];
+
+    if (applications.length > 0) {
+      const applicationIds = applications.map(app => app.id);
+
+      const { data, error } = await client
+        .from("application_interviews")
+        .select("*")
+        .in("application_id", applicationIds);
+
+      if (error) throw error;
+
+      interviewRecords = data || [];
+    }
+
+    const interviewMap = new Map(
+      interviewRecords.map(interview => [
+        interview.application_id,
+        interview
+      ])
+    );
+
+    // Group applications by project
+    const applicationsByJob = new Map();
+
+    applications.forEach(app => {
+      if (!applicationsByJob.has(app.job_id)) {
+        applicationsByJob.set(app.job_id, []);
+      }
+
+      applicationsByJob.get(app.job_id).push(app);
+    });
+
+    // 7. Display expandable company records
+    container.innerHTML = companies.map(company => {
+      const profile = profileMap.get(company.id) || {};
+
+      const fields = [
+        ["Company Name", profile.company_name],
+        ["Location", profile.location],
+        ["Authorized Person", profile.authorized_person_name],
+        ["Authorized Person Contact", profile.authorized_person_contact],
+        ["Company Contact", profile.company_contact],
+        ["Company Email", profile.company_email],
+        ["Authorized Person Email", profile.authorized_person_email],
+        ["Company PAN", profile.company_pan],
+        ["Factory License Number", profile.factory_license_number],
+        ["Plant Manager", profile.plant_manager_name],
+        ["Designation", profile.designation],
+        ["Official Email", profile.official_email],
+        ["Official Contact", profile.official_contact],
+        ["Official Website", profile.official_website]
+      ];
+
+      const companyJobs = (jobs || []).filter(
+        job => job.factory_id === company.id
+      );
+
+      return `
+        <details class="admin-accordion">
+          <summary>
+            <span>
+              ${escapeHTML(profile.company_name || company.full_name || company.email)}
+              <small>${escapeHTML(company.email || "")}</small>
+            </span>
+            <span class="accordion-arrow">＋</span>
+          </summary>
+
+          <div class="admin-accordion-content">
+
+            <div class="project-meta">
+              <b>Account Status:</b>
+              ${escapeHTML(company.account_status || "Not specified")}
+            </div>
+
+            <!-- COMPANY PROFILE -->
+            <h4>Company Profile Details</h4>
+
+            <div class="company-admin-profile-grid">
+              ${fields.map(([label, value]) => `
+                <div class="company-admin-profile-field">
+                  <small>${escapeHTML(label)}</small>
+                  <strong>${escapeHTML(value || "Not provided")}</strong>
+                </div>
+              `).join("")}
+            </div>
+
+            <!-- COMPANY PROJECTS -->
+            <h4>Posted Projects (${companyJobs.length})</h4>
+
+            ${
+              companyJobs.length
+                ? companyJobs.map(job => {
+                    const jobApplications =
+                      applicationsByJob.get(job.id) || [];
+
+                    return `
+                      <div class="content-card" style="margin-bottom:16px;">
+
+                        <h4>${escapeHTML(job.title)}</h4>
+
+                        <p>${escapeHTML(job.description || "")}</p>
+
+                        <div class="project-meta">
+                          <b>Skills:</b>
+                          ${escapeHTML(
+                            Array.isArray(job.skills)
+                              ? job.skills.join(", ")
+                              : ""
+                          )}
+                        </div>
+
+                        <div class="project-meta">
+                          <b>Budget:</b>
+                          ${job.project_budget != null
+                            ? escapeHTML(String(job.project_budget))
+                            : "Not specified"}
+                        </div>
+
+                        <div class="project-meta">
+                          <b>Status:</b>
+                          ${escapeHTML(job.status || "Not specified")}
+                        </div>
+
+                        <h5>Candidate Applications (${jobApplications.length})</h5>
+
+                        ${
+                          jobApplications.length
+                            ? jobApplications.map(app => {
+                                const freelancer =
+                                  freelancerMap.get(app.freelancer_id) || {};
+
+                                const tracking =
+                                  trackingMap.get(app.id);
+
+                                return `
+                                  <div class="company-admin-profile-field"
+                                      style="margin-bottom:10px;">
+
+                                    <strong>
+                                      ${escapeHTML(freelancer.full_name || "Freelancer")}
+                                    </strong>
+
+                                    <small>
+                                      ${escapeHTML(freelancer.email || "Email unavailable")}
+                                    </small>
+
+                                    <div class="project-meta">
+                                      <b>Application Status:</b>
+                                      ${escapeHTML(app.status || "submitted")}
+                                    </div>
+
+                                    <label>Update Candidate Status</label>
+
+                                    <select id="adminApplicationStatus_${app.id}">
+                                      <option value="submitted" ${app.status === "submitted" ? "selected" : ""}>Submitted</option>
+                                      <option value="reviewing" ${app.status === "reviewing" ? "selected" : ""}>Under Review</option>
+                                      <option value="shortlisted" ${app.status === "shortlisted" ? "selected" : ""}>Shortlisted</option>
+                                      <option value="interview" ${app.status === "interview" ? "selected" : ""}>Interview</option>
+                                      <option value="selected" ${app.status === "selected" ? "selected" : ""}>Selected</option>
+                                      <option value="rejected" ${app.status === "rejected" ? "selected" : ""}>Rejected</option>
+                                      <option value="in_progress" ${app.status === "in_progress" ? "selected" : ""}>In Progress</option>
+                                      <option value="completed" ${app.status === "completed" ? "selected" : ""}>Completed</option>
+                                      <option value="withdrawn" ${app.status === "withdrawn" ? "selected" : ""}>Withdrawn</option>
+                                    </select>
+
+                                    <button
+                                      type="button"
+                                      onclick="updateAdminApplicationStatus('${app.id}')">
+                                      Update Status
+                                    </button>
+                                    
+                                    <p id="adminApplicationMessage_${app.id}"></p>
+
+                                    <p>
+                                      <b>Tracking Status:</b>
+                                      ${escapeHTML(tracking?.tracking_status || "Not updated")}
+                                    </p>
+
+                                    <p>
+                                      <b>Cover Note:</b>
+                                      ${escapeHTML(app.cover_note || "Not provided")}
+                                    </p>
+
+                                    ${
+                                      tracking?.notes
+                                        ? `<p><b>Tracking Notes:</b>
+                                            ${escapeHTML(tracking.notes)}</p>`
+                                        : ""
+                                    }
+
+                                  </div>
+                                `;
+                              }).join("")
+                            : '<p>No candidates have applied yet.</p>'
+                        }
+
+                      </div>
+                    `;
+                  }).join("")
+                : '<p>No projects posted by this company yet.</p>'
+            }
+
+          </div>
+        </details>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Admin company loading error:", error);
+
+    container.innerHTML =
+      '<div class="empty-state">Unable to load companies. Please check the console.</div>';
+  }
+}
+
+
+async function loadAdminCompanyFeedback() {
+  const container = document.getElementById("adminCompanyFeedbackList");
+
+  if (!container) return;
+
+  const client = window.deekshaClient;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading company feedback...</div>';
+
+  try {
+    const { data, error } = await client
+      .from("company_feedback")
+      .select(`
+        id,
+        company_id,
+        job_id,
+        feedback_title,
+        feedback_message,
+        rating,
+        admin_response,
+        feedback_status,
+        created_at,
+        profiles:company_id (
+          full_name,
+          email
+        )
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No company feedback submitted yet.</div>';
+      return;
+    }
+
+    container.innerHTML = data.map(item => `
+      <article class="content-card" style="margin-bottom:16px;">
+
+        <h4>${escapeHTML(item.feedback_title || "Company Feedback")}</h4>
+
+        <p>
+          <b>Company:</b>
+          ${escapeHTML(item.profiles?.full_name || item.profiles?.email || "Company")}
+        </p>
+
+        <p>
+          <b>Email:</b>
+          ${escapeHTML(item.profiles?.email || "Not available")}
+        </p>
+
+        <p>
+          <b>Feedback:</b>
+          ${escapeHTML(item.feedback_message)}
+        </p>
+
+        <p>
+          <b>Rating:</b>
+          ${item.rating ? "⭐".repeat(item.rating) + " (" + item.rating + "/5)" : "Not provided"}
+        </p>
+
+        <p>
+          <b>Current Status:</b>
+          ${escapeHTML(item.feedback_status || "pending")}
+        </p>
+
+        <label>Update Feedback Status</label>
+        <select id="adminFeedbackStatus_${item.id}">
+          <option value="pending" ${item.feedback_status === "pending" ? "selected" : ""}>Pending</option>
+          <option value="reviewed" ${item.feedback_status === "reviewed" ? "selected" : ""}>Reviewed</option>
+          <option value="resolved" ${item.feedback_status === "resolved" ? "selected" : ""}>Resolved</option>
+        </select>
+
+        <label>Admin Response</label>
+        <textarea
+          id="adminFeedbackResponse_${item.id}"
+          rows="3"
+          placeholder="Write your response to the company..."
+        >${escapeHTML(item.admin_response || "")}</textarea>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick="saveAdminCompanyFeedback('${item.id}')">
+          Save Response
+        </button>
+
+        <p id="adminFeedbackMessage_${item.id}"></p>
+
+      </article>
+    `).join("");
+
+  } catch (error) {
+    console.error("Admin feedback loading error:", error);
+
+    container.innerHTML =
+      '<div class="empty-state">Unable to load company feedback. Please check the console.</div>';
+  }
+}
+
+
+async function saveAdminCompanyFeedback(feedbackId) {
+  const client = window.deekshaClient;
+
+  const statusElement =
+    document.getElementById(`adminFeedbackStatus_${feedbackId}`);
+
+  const responseElement =
+    document.getElementById(`adminFeedbackResponse_${feedbackId}`);
+
+  const messageElement =
+    document.getElementById(`adminFeedbackMessage_${feedbackId}`);
+
+  if (!statusElement || !responseElement) return;
+
+  const status = statusElement.value;
+  const response = responseElement.value.trim();
+
+  if (messageElement) {
+    messageElement.textContent = "Saving response...";
+  }
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { error } = await client
+      .from("company_feedback")
+      .update({
+        feedback_status: status,
+        admin_response: response,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", feedbackId);
+
+    if (error) throw error;
+
+    if (messageElement) {
+      messageElement.textContent =
+        "Response saved successfully!";
+    }
+
+  } catch (error) {
+    console.error("Admin feedback save error:", error);
+
+    if (messageElement) {
+      messageElement.textContent =
+        error.message || "Unable to save response.";
+    }
+  }
+}
+
+
+async function updateAdminApplicationStatus(applicationId) {
+  const client = window.deekshaClient;
+
+  const select = document.getElementById(
+    `adminApplicationStatus_${applicationId}`
+  );
+
+  const message = document.getElementById(
+    `adminApplicationMessage_${applicationId}`
+  );
+
+  if (!select) return;
+
+  const newStatus = select.value;
+
+  if (message) message.textContent = "Updating status...";
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { error } = await client
+      .from("applications")
+      .update({
+        status: newStatus,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", applicationId);
+
+    if (error) throw error;
+
+    if (message) {
+      message.textContent = "Candidate status updated successfully!";
+    }
+
+  } catch (error) {
+    console.error("Admin application update error:", error);
+
+    if (message) {
+      message.textContent =
+        error.message || "Unable to update candidate status.";
+    }
+  }
+}
+async function scheduleAdminInterview(applicationId) {
+  const client = window.deekshaClient;
+
+  const date = document.getElementById(
+    `interviewDate_${applicationId}`
+  );
+
+  const time = document.getElementById(
+    `interviewTime_${applicationId}`
+  );
+
+  const mode = document.getElementById(
+    `interviewMode_${applicationId}`
+  );
+
+  const link = document.getElementById(
+    `interviewLink_${applicationId}`
+  );
+
+  const location = document.getElementById(
+    `interviewLocation_${applicationId}`
+  );
+
+  const notes = document.getElementById(
+    `interviewNotes_${applicationId}`
+  );
+
+  const message = document.getElementById(
+    `interviewMessage_${applicationId}`
+  );
+
+  if (!date || !time || !mode || !message) return;
+
+  if (!date.value || !time.value) {
+    message.textContent = "Please enter the interview date and time.";
+    return;
+  }
+
+  message.textContent = "Saving interview details...";
+
+  try {
+    const {
+      data: { user },
+      error: authError
+    } = await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { error } = await client
+      .from("application_interviews")
+      .upsert({
+        application_id: applicationId,
+        interview_date: date.value,
+        interview_time: time.value,
+        interview_mode: mode.value,
+        meeting_link: link?.value.trim() || null,
+        interview_location: location?.value.trim() || null,
+        interview_notes: notes?.value.trim() || null,
+        scheduled_by: user.id,
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: "application_id"
+      });
+
+    if (error) throw error;
+
+    message.textContent = "Interview scheduled successfully!";
+
+    toast("Interview scheduled successfully!");
+
+  } catch (error) {
+    console.error("Interview scheduling error:", error);
+
+    message.textContent =
+      error.message || "Unable to save interview details.";
+  }
+}
