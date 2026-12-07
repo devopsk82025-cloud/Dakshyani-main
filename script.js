@@ -1,5 +1,61 @@
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+
+// Resize uploaded profile photos to reduce download time.
+// Original documents such as COI and GST are never passed through this function.
+async function resizeProfilePhoto(file, maxSize = 800, quality = 0.78) {
+  if (!file || !file.type.startsWith("image/")) {
+    return file;
+  }
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    image.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+      const width = Math.round(image.width * scale);
+      const height = Math.round(image.height * scale);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("Unable to resize the profile photo."));
+        return;
+      }
+
+      context.drawImage(image, 0, 0, width, height);
+
+      canvas.toBlob(blob => {
+        URL.revokeObjectURL(objectUrl);
+
+        if (!blob) {
+          reject(new Error("Unable to process the profile photo."));
+          return;
+        }
+
+        // Upload the optimized image as JPEG.
+        resolve(new File(
+          [blob],
+          file.name.replace(/\.[^.]+$/, "") + ".jpg",
+          { type: "image/jpeg", lastModified: Date.now() }
+        ));
+      }, "image/jpeg", quality);
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Unable to read the selected profile photo."));
+    };
+
+    image.src = objectUrl;
+  });
+}
 const sampleProjects = [
  {id:1,title:"Modern SaaS landing page",skill:"UI/UX · React",budget:"₹18,000 – ₹25,000",time:"2–3 weeks",company:"BrightLabs"},
  {id:2,title:"E-commerce website refresh",skill:"HTML · CSS · JavaScript",budget:"₹25,000 – ₹40,000",time:"3–4 weeks",company:"Nova Retail"},
@@ -13,6 +69,10 @@ const talent = [
  {name:"Nisha Patel",title:"Content Strategist",skills:["SEO","Research","Writing"],initial:"N"}
 ];
 let currentRole = "freelancer";
+
+// Cache private photo URLs during the current browser session.
+// This avoids generating new signed URLs every time a dashboard panel opens.
+window.dakshyaniPhotoCache = window.dakshyaniPhotoCache || new Map();
 let selectedRole = "";
 let applications = JSON.parse(localStorage.getItem("dakshyaniTechnologiesApplications") || "[]");
 let postedProjects = JSON.parse(localStorage.getItem("dakshyaniTechnologiesProjects") || "[]");
@@ -438,11 +498,19 @@ function activatePanel(role, panel) {
     renderProjects();
   }
 
-  // Company panels.
+  // Freelancer Feedback.
+  if (role === "freelancer" && panel === "feedback") {
+  loadFreelancerProjectFeedback();
+  }
+
+  // Company Manage Projects panel.
   if (role === "company" && panel === "manage") {
     renderCompanyProjects();
-    loadCompanyJobTracking();
-    loadCompanyFeedback();
+  }
+
+  // Company Feedback Requests panel.
+  if (role === "company" && panel === "feedback") {
+    loadCompanyFeedbackRequests();
   }
 
   // Factory panels.
@@ -450,8 +518,51 @@ function activatePanel(role, panel) {
     renderFactoryRequests();
   }
 
-  if (role === "company" && panel === "profile") {
+  // Load company details when opening either the Profile or Overview.
+  // Load company details and assigned engineer count when opening the Overview or Profile.
+  if (
+    role === "company" &&
+    (panel === "profile" || panel === "overview")
+  ) {
     loadCompanyProfile();
+
+    // Refresh the assigned engineer count on the Company Overview.
+    if (panel === "overview") {
+      loadCompanyAssignedEngineerCount();
+      loadCompanyAssignedEngineerProfiles();
+    }
+  }
+  // Load the number of engineers assigned directly to this company.
+  async function loadCompanyAssignedEngineerCount() {
+    const client = window.deekshaClient;
+    const countElement = document.getElementById("adminAssignedEngineerCount");
+
+    // Stop if Supabase or the dashboard count element is unavailable.
+    if (!client || !countElement) return;
+
+    // Get the logged-in company account.
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError || !user) {
+      console.error("Unable to identify company user:", authError);
+      return;
+    }
+
+    // Count engineers assigned to this company.
+    const { count, error } = await client
+      .from("company_engineer_assignments")
+      .select("engineer_id", { count: "exact", head: true })
+      .eq("company_id", user.id);
+
+    if (error) {
+      console.error("Unable to load assigned engineer count:", error);
+      countElement.textContent = "0";
+      return;
+    }
+
+    // Display the total assigned engineers.
+    countElement.textContent = count ?? 0;
   }
 
   // Admin panels.
@@ -470,10 +581,20 @@ function activatePanel(role, panel) {
     initializeAdminProjectManagement();
     loadAdminProjects();
   }
-    // Admin Company Management.
+    // Admin Job Review & Assignment.
+  if (role === "admin" && panel === "job-review") {
+    loadAdminJobReviews();
+  }
+
+  // Admin Feedback Management.
+  if (role === "admin" && panel === "feedback-management") {
+    loadAdminFreelancerProjectFeedback();
+  }
+
+  // Admin Company Management.
   if (role === "admin" && panel === "companies") {
     loadAdminCompanies();
-    loadAdminCompanyFeedback();
+    initAdminCompanyFeedbackRequests();
   }
 
 }
@@ -1346,6 +1467,8 @@ $("#freelancerProfileForm").addEventListener("submit", async e => {
 });
 
 
+
+
 document.getElementById("postProjectForm").addEventListener("submit", async e => {
   e.preventDefault();
 
@@ -1354,7 +1477,7 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
 
   if (button) {
     button.disabled = true;
-    button.textContent = "Publishing...";
+    button.textContent = "Submitting for review...";
   }
 
   try {
@@ -1386,7 +1509,7 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
         skills: skill.split(",").map(s => s.trim()).filter(Boolean),
         vacancies: 1,
         project_budget: budget,
-        status: "published"
+        status: "draft"
       })
       .select("id")
       .single();
@@ -1403,9 +1526,9 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
 
     if (facilityError) {
       console.error("Timeline save error:", facilityError);
-      toast("Project published, but timeline could not be saved.");
+      toast("Project submitted for Admin review, but timeline could not be saved.");
     } else {
-      toast("Project published successfully!");
+      toast("Project submitted successfully! Waiting for Admin approval.");
     }
 
     form.reset();
@@ -1424,6 +1547,10 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
       }
     }
 
+    // Load company details and photo as soon as the dashboard opens.
+    loadCompanyProfile();
+
+    // Open the existing default panel.
     activatePanel("company", "manage");
 
   } catch (error) {
@@ -1472,9 +1599,10 @@ async function renderCompanyProjects() {
     if (authError) throw authError;
     if (!user) throw new Error("Please log in again.");
 
+    // Fetch this Company's projects, including the Admin's rejection reason.
     const { data: jobs, error } = await client
       .from("jobs")
-      .select("id,title,description,skills,project_budget,status,created_at")
+      .select("id,title,description,skills,project_budget,status,rejection_reason,created_at")
       .eq("factory_id", user.id)
       .order("created_at", { ascending: false });
 
@@ -1486,18 +1614,46 @@ async function renderCompanyProjects() {
       return;
     }
 
-    container.innerHTML = jobs.map(job => `
-      <article class="project-item">
-        <div>
-          <h4>${escapeHTML(job.title)}</h4>
-          <p>${escapeHTML((job.skills || []).join(", "))}</p>
-          <div class="project-meta">
-            <b>₹${Number(job.project_budget || 0).toLocaleString("en-IN")}</b>
+    // Convert database statuses into clear labels for the Company.
+    const statusLabels = {
+      draft: "Pending Review",
+      published: "Approved",
+      rejected: "Rejected",
+      paused: "Paused",
+      closed: "Closed"
+    };
+
+    container.innerHTML = jobs.map(job => {
+      const skills = Array.isArray(job.skills)
+        ? job.skills.join(", ")
+        : job.skills || "No skills specified";
+
+      const statusLabel =
+        statusLabels[job.status] || job.status || "Unknown";
+
+      return `
+        <article class="project-item">
+          <div>
+            <h4>${escapeHTML(job.title)}</h4>
+
+            <p>${escapeHTML(skills)}</p>
+
+            <div class="project-meta">
+              <b>₹${Number(job.project_budget || 0).toLocaleString("en-IN")}</b>
+            </div>
+
+            ${job.status === "rejected" && job.rejection_reason ? `
+              <p class="project-rejection-reason">
+                <strong>Admin's rejection reason:</strong>
+                ${escapeHTML(job.rejection_reason)}
+              </p>
+            ` : ""}
           </div>
-        </div>
-        <span class="status">${escapeHTML(job.status)}</span>
-      </article>
-    `).join("");
+
+          <span class="status">${escapeHTML(statusLabel)}</span>
+        </article>
+      `;
+    }).join("");
 
   } catch (error) {
     console.error("Company projects error:", error);
@@ -2123,11 +2279,14 @@ document.getElementById("uploadProfilePhoto")
       const user = await getFreelancerUser();
       const photoPath = `${user.id}/profile-photo`;
 
+      // Resize the engineer photo before uploading it to Supabase.
+      const optimizedPhoto = await resizeProfilePhoto(file);
+
       const { error: uploadError } = await authClient.storage
         .from(freelancerFilesBucket)
-        .upload(photoPath, file, {
+        .upload(photoPath, optimizedPhoto, {
           upsert: true,
-          contentType: file.type,
+          contentType: optimizedPhoto.type,
           cacheControl: "3600"
         });
 
@@ -2237,6 +2396,841 @@ document.getElementById("uploadResume")
 // ADMIN: LOAD ALL FREELANCER PROFILES
 // ==========================================
 
+
+// ==========================================
+// ADMIN: LOAD COMPANY JOBS FOR REVIEW
+// ==========================================
+
+async function loadAdminJobReviews() {
+  const container = document.getElementById("adminJobReviewList");
+
+  if (!container) return;
+
+  // Bind the Approve and Reject buttons only once.
+  if (container.dataset.reviewHandlerBound !== "true") {
+    container.dataset.reviewHandlerBound = "true";
+
+    container.addEventListener("click", async function(event) {
+
+      // Identify which review action was clicked.
+      const approveButton = event.target.closest(".admin-publish-job-btn");
+      const rejectButton = event.target.closest(".admin-reject-job-btn");
+      const button = approveButton || rejectButton;
+
+      if (!button) return;
+
+      const jobId = button.dataset.jobId;
+      const card = button.closest(".admin-job-review-card");
+
+      if (!jobId || !card) return;
+
+      const isReject = Boolean(rejectButton);
+
+      // Require a reason before rejecting a Company submission.
+      let rejectionReason = "";
+
+      if (isReject) {
+        const enteredReason = window.prompt(
+          "Please enter the reason for rejecting this project:"
+        );
+
+        if (enteredReason === null) return;
+
+        rejectionReason = enteredReason.trim();
+
+        if (!rejectionReason) {
+          toast("A rejection reason is required.");
+          return;
+        }
+      }
+
+      const originalText = button.textContent;
+
+      try {
+        button.disabled = true;
+        button.textContent = isReject ? "Rejecting..." : "Approving...";
+
+        // Update the job status without assigning engineers here.
+        const updateData = {
+          status: isReject ? "rejected" : "published",
+          rejection_reason: isReject ? rejectionReason : null,
+          updated_at: new Date().toISOString()
+        };
+
+        const { data: updatedJob, error: updateError } = await authClient
+          .from("jobs")
+          .update(updateData)
+          .eq("id", jobId)
+          .eq("status", "draft")
+          .select("id");
+
+        if (updateError) throw updateError;
+
+        if (!updatedJob || updatedJob.length === 0) {
+          throw new Error(
+            "This submission was not updated. Please refresh and check its current status."
+          );
+        }
+
+        toast(
+          isReject
+            ? "Project rejected. The Company can view your reason."
+            : "Project approved and published successfully!"
+        );
+
+        await loadAdminJobReviews();
+
+      } catch (error) {
+        console.error("Admin job review error:", error);
+        toast(error.message || "Could not update this project.");
+
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    });
+  }
+  
+
+  container.textContent = "Loading Company submissions...";
+
+  try {
+    const { data: jobs, error: jobsError } = await authClient
+      .from("jobs")
+      .select(`
+        id,
+        title,
+        description,
+        skills,
+        location,
+        vacancies,
+        job_type,
+        salary_min,
+        salary_max,
+        project_budget,
+        factory_id,
+        created_at,
+        status
+      `)
+      .eq("status", "draft")
+      .order("created_at", { ascending: false });
+
+    if (jobsError) throw jobsError;
+    console.log("Admin review - jobs returned:", jobs);
+    console.log("Admin review - jobs count:", jobs?.length ?? 0);
+
+    const { data: { user: adminUser }, error: adminAuthError } =
+      await authClient.auth.getUser();
+
+    console.log("Admin review - logged-in user:", adminUser?.id);
+    console.log("Admin review - auth error:", adminAuthError);
+
+    // Engineer assignment is handled later through Company Management.
+    // No freelancer selection is needed during project approval.
+
+    if (!jobs || jobs.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No Company job submissions are waiting for review.</div>';
+      return;
+    }
+
+        // Display each Company submission with Admin review actions.
+    container.innerHTML = jobs.map(job => {
+      const skills = Array.isArray(job.skills)
+        ? job.skills.join(", ")
+        : job.skills || "Not specified";
+
+      return `
+        <article class="content-card admin-job-review-card"
+          data-job-id="${escapeHTML(job.id)}">
+
+          <h3>${escapeHTML(job.title)}</h3>
+
+          <p>${escapeHTML(job.description || "No description provided.")}</p>
+
+          <div class="project-meta">
+            <span>Type: ${escapeHTML(job.job_type || "Not specified")}</span>
+            <span>Vacancies: ${escapeHTML(job.vacancies ?? "Not specified")}</span>
+            <span>Location: ${escapeHTML(job.location || "Not specified")}</span>
+          </div>
+
+          <p><strong>Skills:</strong> ${escapeHTML(skills)}</p>
+
+          <p><strong>Company Profile ID:</strong> ${escapeHTML(job.factory_id)}</p>
+
+          <div class="job-review-actions">
+            <button
+              type="button"
+              class="mini-btn admin-publish-job-btn"
+              data-job-id="${escapeHTML(job.id)}"
+            >
+              Approve & Publish
+            </button>
+
+            <button
+              type="button"
+              class="mini-btn admin-reject-job-btn"
+              data-job-id="${escapeHTML(job.id)}"
+            >
+              Reject
+            </button>
+          </div>
+
+        </article>
+      `;
+    }).join("");
+
+      
+
+  } catch (error) {
+    console.error("Admin job review loading error:", error);
+
+    container.innerHTML =
+      `<div class="empty-state">Could not load job submissions: ${escapeHTML(error.message)}</div>`;
+  }
+}
+
+
+
+// ==========================================
+// ADMIN: LOAD ALL FREELANCER PROFILES
+// ==========================================
+// Admin creates a feedback request for a specific Freelancer project.
+async function openProjectFeedbackRequest(projectId, freelancerId, projectTitle) {
+  try {
+    const requestMessage = window.prompt(
+      `Enter your feedback request for: ${projectTitle}`
+    );
+
+    if (requestMessage === null) return;
+
+    if (!requestMessage.trim()) {
+      toast("Please enter a feedback request.");
+      return;
+    }
+
+    const { data: { user }, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError) throw userError;
+    if (!user) throw new Error("Admin login session not found.");
+
+    const { error } = await authClient
+      .from("freelancer_project_feedback")
+      .insert({
+        project_id: projectId,
+        freelancer_id: freelancerId,
+        requested_by: user.id,
+        request_message: requestMessage.trim(),
+        feedback_status: "pending"
+      });
+
+    if (error) throw error;
+
+    toast("Project feedback request sent successfully!");
+
+  } catch (error) {
+    console.error("Project feedback request error:", error);
+    toast(error.message || "Could not send feedback request.");
+  }
+}
+// Load project feedback requests for the logged-in Freelancer.
+async function loadFreelancerProjectFeedback() {
+  const container = document.getElementById("freelancerProjectFeedbackList");
+  if (!container) return;
+
+  container.textContent = "Loading your project feedback requests...";
+
+  try {
+    const { data: { user }, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError) throw userError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { data: feedback, error: feedbackError } =
+      await authClient
+        .from("freelancer_project_feedback")
+        .select("*")
+        .eq("freelancer_id", user.id)
+        .order("created_at", { ascending: false });
+
+    if (feedbackError) throw feedbackError;
+
+    container.replaceChildren();
+
+    if (!feedback || feedback.length === 0) {
+      const emptyMessage = document.createElement("p");
+      emptyMessage.textContent = "You don't have any project feedback requests yet.";
+      container.appendChild(emptyMessage);
+      return;
+    }
+
+    const projectIds = [...new Set(feedback.map(item => item.project_id))];
+
+    const { data: projects, error: projectsError } =
+      await authClient
+        .from("engineer_projects")
+        .select("id, title")
+        .in("id", projectIds);
+
+    if (projectsError) throw projectsError;
+
+    const projectMap = new Map(
+      (projects || []).map(project => [project.id, project.title])
+    );
+
+    feedback.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "content-card freelancer-project-feedback-card";
+
+      const projectTitle = document.createElement("h3");
+      projectTitle.textContent =
+        projectMap.get(item.project_id) || "Project";
+
+      const requestLabel = document.createElement("strong");
+      requestLabel.textContent = "Admin's Request";
+
+      const requestMessage = document.createElement("p");
+      requestMessage.textContent = item.request_message;
+
+      const status = document.createElement("p");
+      status.textContent = "Status: " + item.feedback_status;
+
+      card.append(
+        projectTitle,
+        requestLabel,
+        requestMessage,
+        status
+      );
+
+      if (item.feedback_status === "pending") {
+        const replyForm = document.createElement("form");
+        replyForm.className = "freelancer-project-feedback-reply-form";
+
+        const replyLabel = document.createElement("label");
+        replyLabel.textContent = "Your Reply";
+
+        const replyInput = document.createElement("textarea");
+        replyInput.required = true;
+        replyInput.rows = 4;
+        replyInput.placeholder = "Enter your project update or feedback...";
+        replyInput.className = "form-control";
+
+                // Freelancer star rating.
+        let selectedRating = Number(item.freelancer_rating) || 0;
+
+        const ratingLabels = {
+          1: "Worst",
+          2: "Needs Improvement",
+          3: "Good",
+          4: "Better",
+          5: "Excellent"
+        };
+
+        const ratingHeading = document.createElement("strong");
+        ratingHeading.textContent = "Rate Your Project Experience";
+
+        const ratingStars = document.createElement("div");
+        ratingStars.style.display = "flex";
+        ratingStars.style.gap = "8px";
+        ratingStars.style.margin = "10px 0";
+
+        const starButtons = [];
+
+        function updateStarDisplay() {
+          starButtons.forEach((star, index) => {
+            star.textContent = index < selectedRating ? "★" : "☆";
+            star.style.color = index < selectedRating ? "#f5b301" : "#999";
+          });
+        }
+
+        for (let stars = 1; stars <= 5; stars++) {
+          const starButton = document.createElement("button");
+          starButton.type = "button";
+          starButton.textContent = "☆";
+          starButton.style.fontSize = "30px";
+          starButton.style.border = "none";
+          starButton.style.background = "transparent";
+          starButton.style.cursor = "pointer";
+          starButton.style.padding = "2px";
+          starButton.title = ratingLabels[stars];
+
+          starButton.addEventListener("click", () => {
+            selectedRating = stars;
+            updateStarDisplay();
+            ratingLabel.textContent = ratingLabels[stars];
+          });
+
+          starButtons.push(starButton);
+          ratingStars.appendChild(starButton);
+        }
+
+        const ratingLabel = document.createElement("p");
+        ratingLabel.textContent = selectedRating
+          ? ratingLabels[selectedRating]
+          : "Select 1 to 5 stars";
+
+        updateStarDisplay();
+
+        const submitButton = document.createElement("button");
+        submitButton.type = "submit";
+        submitButton.className = "btn btn-primary";
+        submitButton.textContent = "Send Reply & Rating";
+
+        replyLabel.appendChild(replyInput);
+        replyForm.append(
+          replyLabel,
+          ratingHeading,
+          ratingStars,
+          ratingLabel,
+          submitButton
+        );
+
+        replyForm.addEventListener("submit", async event => {
+          event.preventDefault();
+
+          const reply = replyInput.value.trim();
+
+          if (!reply) {
+            toast("Please enter your reply.");
+            return;
+          }
+
+          if (!selectedRating || selectedRating < 1 || selectedRating > 5) {
+            toast("Please select a star rating from 1 to 5.");
+            return;
+          }
+
+          submitButton.disabled = true;
+          submitButton.textContent = "Sending...";
+
+          try {
+            const { error } = await authClient
+              .from("freelancer_project_feedback")
+              .update({
+                freelancer_reply: reply,
+                freelancer_rating: selectedRating,
+                freelancer_rating_label: ratingLabels[selectedRating],
+                freelancer_rated_at: new Date().toISOString(),
+                feedback_status: "responded",
+                replied_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+              })
+              .eq("id", item.id);
+
+            if (error) throw error;
+
+            toast("Your project feedback reply was sent!");
+            await loadFreelancerProjectFeedback();
+
+          } catch (error) {
+            console.error("Freelancer feedback reply error:", error);
+            toast(error.message || "Could not send your reply.");
+            submitButton.disabled = false;
+            submitButton.textContent = "Send Reply";
+          }
+        });
+
+        card.appendChild(replyForm);
+
+      } else {
+        const replyLabel = document.createElement("strong");
+        replyLabel.textContent = "Your Reply";
+
+        const replyMessage = document.createElement("p");
+        replyMessage.textContent =
+          item.freelancer_reply || "No reply submitted.";
+
+        card.append(replyLabel, replyMessage);
+      }
+
+      container.appendChild(card);
+    });
+
+  } catch (error) {
+    console.error("Freelancer project feedback loading error:", error);
+    container.textContent =
+      error.message || "Could not load project feedback requests.";
+  }
+}
+
+// Load Freelancer project feedback in Admin Feedback Management.
+async function loadAdminFreelancerProjectFeedback() {
+  const container = document.getElementById("adminFreelancerProjectFeedback");
+  if (!container) return;
+
+  // Preserve dropdown selections when the feedback list refreshes.
+  const previousFreelancer = container.dataset.selectedFreelancer || "";
+  const previousProject = container.dataset.selectedProject || "";
+
+  container.textContent = "Loading Freelancer project feedback...";
+
+  try {
+    const { data: feedback, error } = await authClient
+      .from("freelancer_project_feedback")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const feedbackItems = feedback || [];
+
+    // Load ALL Freelancer profiles, including those without feedback requests.
+    const { data: freelancers, error: freelancersError } = await authClient
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("role", "freelancer")
+      .order("full_name", { ascending: true });
+
+    if (freelancersError) throw freelancersError;
+
+    // Load all projects assigned to registered Freelancers.
+    const freelancerProfileIds = (freelancers || []).map(person => person.id);
+
+    let projects = [];
+
+    if (freelancerProfileIds.length > 0) {
+      const { data: projectData, error: projectsError } = await authClient
+        .from("engineer_projects")
+        .select("id, title, assigned_engineer_id")
+        .in("assigned_engineer_id", freelancerProfileIds)
+        .order("created_at", { ascending: false });
+
+      if (projectsError) throw projectsError;
+
+      projects = projectData || [];
+    }
+
+    const projectMap = new Map(
+      (projects || []).map(project => [project.id, project.title])
+    );
+
+    const freelancerMap = new Map(
+      (freelancers || []).map(person => [
+        person.id,
+        person.full_name || person.email || "Freelancer"
+      ])
+    );
+
+    // Create Freelancer dropdown.
+    const freelancerLabel = document.createElement("label");
+    freelancerLabel.textContent = "Select Freelancer";
+
+    const freelancerSelect = document.createElement("select");
+    freelancerSelect.className = "form-control";
+
+    const allFreelancersOption = document.createElement("option");
+    allFreelancersOption.value = "";
+    allFreelancersOption.textContent = "All Freelancers";
+    freelancerSelect.appendChild(allFreelancersOption);
+
+    [...(freelancers || []).map(person => person.id)]
+      .sort((a, b) =>
+        (freelancerMap.get(a) || "").localeCompare(
+          freelancerMap.get(b) || ""
+        )
+      )
+      .forEach(id => {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = freelancerMap.get(id) || "Freelancer";
+        freelancerSelect.appendChild(option);
+      });
+
+    freelancerSelect.value = previousFreelancer;
+
+    // Create Project dropdown.
+    const projectLabel = document.createElement("label");
+    projectLabel.textContent = "Select Project";
+
+    const projectSelect = document.createElement("select");
+    projectSelect.className = "form-control";
+
+    const feedbackList = document.createElement("div");
+    feedbackList.className = "admin-freelancer-feedback-list";
+
+    // Admin feedback request comments.
+    const commentsLabel = document.createElement("label");
+    commentsLabel.textContent = "Comments / Feedback Request";
+
+    const commentsInput = document.createElement("textarea");
+    commentsInput.className = "form-control";
+    commentsInput.placeholder =
+      "Write your questions or instructions for the Freelancer...";
+    commentsInput.rows = 4;
+
+    const sendFeedbackButton = document.createElement("button");
+    sendFeedbackButton.type = "button";
+    sendFeedbackButton.className = "btn btn-primary";
+    sendFeedbackButton.textContent = "Send Feedback Request";
+
+    container.replaceChildren(
+      freelancerLabel,
+      freelancerSelect,
+      projectLabel,
+      projectSelect,
+      commentsLabel,
+      commentsInput,
+      sendFeedbackButton,
+      feedbackList
+    );
+    // Send project feedback request from Admin Feedback Management.
+    sendFeedbackButton.addEventListener("click", async () => {
+      const selectedFreelancer = freelancerSelect.value;
+      const selectedProject = projectSelect.value;
+      const requestMessage = commentsInput.value.trim();
+
+      if (!selectedFreelancer) {
+        toast("Please select a Freelancer.");
+        return;
+      }
+
+      if (!selectedProject) {
+        toast("Please select a project.");
+        return;
+      }
+
+      if (!requestMessage) {
+        toast("Please enter your comments or feedback request.");
+        return;
+      }
+
+      sendFeedbackButton.disabled = true;
+      sendFeedbackButton.textContent = "Sending...";
+
+      try {
+        const {
+          data: { user },
+          error: userError
+        } = await authClient.auth.getUser();
+
+        if (userError) throw userError;
+        if (!user) throw new Error("Admin login session not found.");
+
+        const { error: insertError } = await authClient
+          .from("freelancer_project_feedback")
+          .insert({
+            project_id: selectedProject,
+            freelancer_id: selectedFreelancer,
+            requested_by: user.id,
+            request_message: requestMessage,
+            feedback_status: "pending"
+          });
+
+        if (insertError) throw insertError;
+
+        toast("Feedback request sent successfully!");
+
+        await loadAdminFreelancerProjectFeedback();
+
+      } catch (error) {
+        console.error("Send feedback request error:", error);
+        toast(error.message || "Could not send feedback request.");
+
+        sendFeedbackButton.disabled = false;
+        sendFeedbackButton.textContent = "Send Feedback Request";
+      }
+    });
+
+    function updateProjectOptions() {
+      const selectedFreelancer = freelancerSelect.value;
+
+      const availableProjects = projects.filter(project =>
+        !selectedFreelancer ||
+        project.assigned_engineer_id === selectedFreelancer
+      );
+
+      const availableProjectIds = [
+        ...new Set(availableProjects.map(project => project.id))
+      ];
+
+      projectSelect.replaceChildren();
+
+      const allProjectsOption = document.createElement("option");
+      allProjectsOption.value = "";
+      allProjectsOption.textContent = "All Projects";
+      projectSelect.appendChild(allProjectsOption);
+
+      availableProjectIds
+        .sort((a, b) =>
+          (projectMap.get(a) || "").localeCompare(
+            projectMap.get(b) || ""
+          )
+        )
+        .forEach(id => {
+          const option = document.createElement("option");
+          option.value = id;
+          option.textContent = projectMap.get(id) || "Project";
+          projectSelect.appendChild(option);
+        });
+
+      if (
+        previousProject &&
+        availableProjectIds.includes(previousProject) &&
+        !projectSelect.dataset.userChanged
+      ) {
+        projectSelect.value = previousProject;
+      } else {
+        projectSelect.value = "";
+      }
+
+      renderFeedback();
+    }
+
+    function renderFeedback() {
+      const selectedFreelancer = freelancerSelect.value;
+      const selectedProject = projectSelect.value;
+
+      container.dataset.selectedFreelancer = selectedFreelancer;
+      container.dataset.selectedProject = selectedProject;
+
+      const filteredFeedback = feedbackItems.filter(item =>
+        (!selectedFreelancer ||
+          item.freelancer_id === selectedFreelancer) &&
+        (!selectedProject ||
+          item.project_id === selectedProject)
+      );
+
+      feedbackList.replaceChildren();
+
+      if (filteredFeedback.length === 0) {
+        feedbackList.textContent = "No feedback found for this selection.";
+        return;
+      }
+
+      filteredFeedback.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "admin-freelancer-task";
+
+        const projectTitle = document.createElement("h4");
+        projectTitle.textContent =
+          projectMap.get(item.project_id) || "Project";
+
+        const freelancerName = document.createElement("p");
+        freelancerName.textContent =
+          "Freelancer: " +
+          (freelancerMap.get(item.freelancer_id) || "Unknown Freelancer");
+
+        const request = document.createElement("p");
+        request.textContent = "Admin Request: " + item.request_message;
+
+        const reply = document.createElement("p");
+        reply.textContent =
+          "Freelancer Reply: " +
+          (item.freelancer_reply || "Waiting for reply.");
+
+        const status = document.createElement("p");
+        status.textContent = "Status: " + item.feedback_status;
+
+        const date = document.createElement("p");
+        date.textContent = "Requested: " +
+          (item.created_at
+            ? new Date(item.created_at).toLocaleString()
+            : "—");
+
+        card.append(
+          projectTitle,
+          freelancerName,
+          request,
+          reply,
+          status,
+          date
+        );
+
+        // Display the rating submitted by the Freelancer.
+        if (item.freelancer_reply) {
+          const ratingHeading = document.createElement("h4");
+          ratingHeading.textContent = "Freelancer's Project Rating";
+
+          const ratingDisplay = document.createElement("div");
+          ratingDisplay.style.fontSize = "28px";
+          ratingDisplay.style.color = "#f5b301";
+          ratingDisplay.style.margin = "8px 0";
+
+          const rating = Number(item.freelancer_rating) || 0;
+
+          ratingDisplay.textContent = rating
+            ? "★".repeat(rating) + "☆".repeat(5 - rating)
+            : "Not rated";
+
+          const ratingLabel = document.createElement("p");
+
+          const ratingLabels = {
+            1: "Worst",
+            2: "Needs Improvement",
+            3: "Good",
+            4: "Better",
+            5: "Excellent"
+          };
+
+          ratingLabel.textContent = rating
+            ? item.freelancer_rating_label || ratingLabels[rating]
+            : "Freelancer rating not submitted";
+
+          card.append(
+            ratingHeading,
+            ratingDisplay,
+            ratingLabel
+          );
+        }
+        // Admin can mark a Freelancer reply as reviewed.
+        if (item.feedback_status === "responded") {
+          const reviewButton = document.createElement("button");
+          reviewButton.type = "button";
+          reviewButton.className = "btn btn-primary";
+          reviewButton.textContent = "Mark as Reviewed";
+
+          reviewButton.addEventListener("click", async () => {
+            reviewButton.disabled = true;
+            reviewButton.textContent = "Updating...";
+
+            try {
+              const { error: updateError } = await authClient
+                .from("freelancer_project_feedback")
+                .update({
+                  feedback_status: "reviewed",
+                  updated_at: new Date().toISOString()
+                })
+                .eq("id", item.id);
+
+              if (updateError) throw updateError;
+
+              item.feedback_status = "reviewed";
+              status.textContent = "Status: reviewed";
+
+              toast("Feedback marked as reviewed.");
+              renderFeedback();
+
+            } catch (updateError) {
+              console.error("Feedback review error:", updateError);
+              toast(updateError.message || "Could not update feedback.");
+              reviewButton.disabled = false;
+              reviewButton.textContent = "Mark as Reviewed";
+            }
+          });
+
+          card.appendChild(reviewButton);
+        }
+
+        feedbackList.appendChild(card);
+      });
+    }
+
+    freelancerSelect.addEventListener("change", () => {
+      projectSelect.dataset.userChanged = "true";
+      updateProjectOptions();
+    });
+
+    projectSelect.addEventListener("change", renderFeedback);
+
+    updateProjectOptions();
+
+  } catch (error) {
+    console.error("Admin Freelancer project feedback error:", error);
+    container.textContent =
+      error.message || "Could not load Freelancer project feedback.";
+  }
+}
 
 async function loadAdminFreelancers() {
   const container = document.getElementById("adminFreelancerList");
@@ -2471,6 +3465,16 @@ async function loadAdminFreelancers() {
 
         if (tasksError) throw tasksError;
 
+        // Load feedback requests and replies for this Freelancer.
+        const { data: projectFeedback, error: feedbackError } =
+          await authClient
+            .from("freelancer_project_feedback")
+            .select("*")
+            .in("freelancer_id", freelancer.profileIds)
+            .order("created_at", { ascending: false });
+
+        if (feedbackError) throw feedbackError;
+
         const projectGrid = document.createElement("div");
         projectGrid.className = "admin-freelancer-project-grid";
 
@@ -2495,38 +3499,9 @@ async function loadAdminFreelancers() {
             projectDeadline
           );
 
-          const projectTasks = (freelancerTasks || []).filter(
-            task => task.project_id === project.id
-          );
 
-          const taskHeading = document.createElement("strong");
-          taskHeading.textContent = "Tasks";
-          projectCard.appendChild(taskHeading);
+          
 
-          if (projectTasks.length === 0) {
-            const noTasks = document.createElement("p");
-            noTasks.textContent = "No tasks added yet.";
-            projectCard.appendChild(noTasks);
-          }
-
-          projectTasks.forEach(task => {
-            const taskItem = document.createElement("div");
-            taskItem.className = "admin-freelancer-task";
-
-            const taskTitle = document.createElement("strong");
-            taskTitle.textContent = task.title || "Untitled Task";
-
-            const taskStatus = document.createElement("p");
-            taskStatus.textContent =
-              "Status: " + (task.status || "todo");
-
-            const taskPriority = document.createElement("p");
-            taskPriority.textContent =
-              "Priority: " + (task.priority || "medium");
-
-            taskItem.append(taskTitle, taskStatus, taskPriority);
-            projectCard.appendChild(taskItem);
-          });
           projectGrid.appendChild(projectCard);
         });
 
@@ -2535,7 +3510,10 @@ async function loadAdminFreelancers() {
 
       profileContent.appendChild(workSection);
 
+      
+
       card.appendChild(profileContent);
+
       container.appendChild(card);
     }
     container.dataset.loading = "false";
@@ -3087,24 +4065,30 @@ function initializeAdminProjectManagement() {
 }
 
 
+
+// ======================================
+// LOAD COMPANY PROFILE - SUPABASE
+// ======================================
 async function loadCompanyProfile() {
-  // const { data: { user }, error: authError } =
-  //   await supabase.auth.getUser();
   const client = window.deekshaClient;
+
+  // Check that the Supabase connection is available.
   if (!client) {
     console.error("Supabase client is not initialized.");
     toast("Connection error. Please refresh the page.");
     return;
   }
 
+  // Get the currently logged-in company user.
   const { data: { user }, error: authError } =
-      await client.auth.getUser();
+    await client.auth.getUser();
 
   if (authError || !user) {
     console.error("Company authentication error:", authError);
     return;
   }
 
+  // Retrieve the saved company profile.
   const { data, error } = await client
     .from("company_profiles")
     .select("*")
@@ -3117,22 +4101,31 @@ async function loadCompanyProfile() {
     return;
   }
 
-  if (!data) return;
+  // No saved profile exists yet.
+  if (!data) {
+    window.savedCompanyDocuments = {
+      companyPhotoPath: "",
+      coiDocumentPath: "",
+      gstDocumentPath: ""
+    };
+    return;
+  }
 
+  // Fill the Company Profile text fields.
   const fields = {
     companyProfileName: data.company_name,
-    companyProfileLocation: data.location,
-    companyAuthorizedName: data.authorized_person_name,
-    companyAuthorizedContact: data.authorized_person_contact,
+    companyBuildingName: data.company_building_name,
+    companyArea: data.company_area,
+    companyCity: data.company_city,
+    companyState: data.company_state,
+    companyPinCode: data.company_pin_code,
+    companyNearbyLandmark: data.company_nearby_landmark,
+    companyCountry: data.company_country,
     companyProfileContact: data.company_contact,
     companyProfileEmail: data.company_email,
+    companyAuthorizedName: data.authorized_person_name,
     companyAuthorizedEmail: data.authorized_person_email,
-    companyPAN: data.company_pan,
-    companyFactoryLicense: data.factory_license_number,
-    companyPlantManager: data.plant_manager_name,
-    companyDesignation: data.designation,
-    companyOfficialEmail: data.official_email,
-    companyOfficialContact: data.official_contact,
+    companyAuthorizedContact: data.authorized_person_contact,
     companyOfficialWebsite: data.official_website
   };
 
@@ -3140,79 +4133,338 @@ async function loadCompanyProfile() {
     const field = document.getElementById(id);
     if (field) field.value = value || "";
   });
+
+  // Keep the saved Storage paths for future profile updates.
+  window.savedCompanyDocuments = {
+    companyPhotoPath: data.company_photo_path || "",
+    coiDocumentPath: data.coi_document_path || "",
+    gstDocumentPath: data.gst_document_path || ""
+  };
+
+  // Generate or reuse a temporary signed URL for a private Storage file.
+  async function getCompanyDocumentUrl(path) {
+    if (!path) return "";
+
+    // Keep cached company document URLs separate for each logged-in account.
+    const cacheKey = `company-documents:${user.id}:${path}`;
+    const cached = window.dakshyaniPhotoCache.get(cacheKey);
+
+    // Reuse the URL if it is still valid.
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.url;
+    }
+
+    const { data: signedData, error: signedError } = await client.storage
+      .from("company-documents")
+      .createSignedUrl(path, 3600);
+
+    if (signedError) {
+      console.error("Unable to create document URL:", signedError);
+      return "";
+    }
+
+    const signedUrl = signedData?.signedUrl || "";
+
+    // Cache the URL for 55 minutes to avoid using an expired link.
+    if (signedUrl) {
+      window.dakshyaniPhotoCache.set(cacheKey, {
+        url: signedUrl,
+        expiresAt: Date.now() + (55 * 60 * 1000)
+      });
+    }
+
+    return signedUrl;
+  }
+
+  // Display the saved company photo.
+  // Display the saved company photo in the Company Profile.
+  const photoPreview = document.getElementById("companyPhotoPreview");
+
+  // Display the same company photo on the Overview dashboard.
+  const overviewPhoto = document.getElementById("companyOverviewPhoto");
+  const overviewPhotoMessage = document.getElementById("companyOverviewPhotoMessage");
+
+  // Hide old previews before loading the latest saved photo.
+  if (photoPreview) photoPreview.style.display = "none";
+  if (overviewPhoto) overviewPhoto.style.display = "none";
+
+  if (window.savedCompanyDocuments.companyPhotoPath) {
+    const photoUrl = await getCompanyDocumentUrl(
+      window.savedCompanyDocuments.companyPhotoPath
+    );
+
+    if (photoUrl) {
+      // Update the Company Profile photo preview.
+      if (photoPreview) {
+        photoPreview.src = photoUrl;
+        photoPreview.style.display = "block";
+      }
+
+      // Update the Company Overview photo.
+      if (overviewPhoto) {
+        overviewPhoto.src = photoUrl;
+        overviewPhoto.style.display = "block";
+      }
+
+      // Hide the message when a company photo is available.
+      if (overviewPhotoMessage) {
+        overviewPhotoMessage.style.display = "none";
+      }
+    }
+  } else if (overviewPhotoMessage) {
+    overviewPhotoMessage.textContent =
+      "Please upload a company photo in your Company Profile.";
+    overviewPhotoMessage.style.display = "block";
+  }
+
+  // Display the existing COI document link.
+  const coiLink = document.getElementById("companyCoiCurrentLink");
+
+  if (coiLink && window.savedCompanyDocuments.coiDocumentPath) {
+    const coiUrl = await getCompanyDocumentUrl(
+      window.savedCompanyDocuments.coiDocumentPath
+    );
+
+    if (coiUrl) {
+      coiLink.href = coiUrl;
+      coiLink.style.display = "inline-block";
+    }
+  }
+
+  // Display the existing GST document link.
+  const gstLink = document.getElementById("companyGstCurrentLink");
+
+  if (gstLink && window.savedCompanyDocuments.gstDocumentPath) {
+    const gstUrl = await getCompanyDocumentUrl(
+      window.savedCompanyDocuments.gstDocumentPath
+    );
+
+    if (gstUrl) {
+      gstLink.href = gstUrl;
+      gstLink.style.display = "inline-block";
+    }
+  }
 }
 
+// ======================================
+// SAVE COMPANY PROFILE - SUPABASE
+// ======================================
 document.getElementById("companyProfileForm")
   ?.addEventListener("submit", async function (e) {
     e.preventDefault();
 
-    // const { data: { user }, error: authError } =
-    //   await supabase.auth.getUser();
     const client = window.deekshaClient;
 
+    // Check the Supabase connection.
     if (!client) {
       toast("Supabase connection is unavailable.");
       return;
     }
 
+    // Verify the logged-in company user.
     const { data: { user }, error: authError } =
-        await client.auth.getUser();
+      await client.auth.getUser();
+
     if (authError || !user) {
       toast("Please log in again.");
       return;
     }
 
-    const profile = {
-      id: user.id,
-      company_name: document.getElementById("companyProfileName").value.trim(),
-      location: document.getElementById("companyProfileLocation").value.trim(),
-      authorized_person_name: document.getElementById("companyAuthorizedName").value.trim(),
-      authorized_person_contact: document.getElementById("companyAuthorizedContact").value.trim(),
-      company_contact: document.getElementById("companyProfileContact").value.trim(),
-      company_email: document.getElementById("companyProfileEmail").value.trim(),
-      authorized_person_email: document.getElementById("companyAuthorizedEmail").value.trim(),
-      company_pan: document.getElementById("companyPAN").value.trim(),
-      factory_license_number: document.getElementById("companyFactoryLicense").value.trim(),
-      plant_manager_name: document.getElementById("companyPlantManager").value.trim(),
-      designation: document.getElementById("companyDesignation").value.trim(),
-      official_email: document.getElementById("companyOfficialEmail").value.trim(),
-      official_contact: document.getElementById("companyOfficialContact").value.trim(),
-      official_website: document.getElementById("companyOfficialWebsite").value.trim(),
-      updated_at: new Date().toISOString()
-    };
-
     const message = document.getElementById("companyProfileMessage");
     const saveButton = this.querySelector('button[type="submit"]');
 
-    if (saveButton) saveButton.disabled = true;
-    if (message) message.textContent = "Saving company profile...";
+    // Collect the selected files.
+    const photoFile = document.getElementById("companyPhoto").files[0];
+    const coiFile = document.getElementById("companyCoiFile").files[0];
+    const gstFile = document.getElementById("companyGstFile").files[0];
 
-    const { error } = await client
-      .from("company_profiles")
-      .upsert(profile, { onConflict: "id" });
+    // Preserve previously uploaded document paths.
+    const savedDocuments = window.savedCompanyDocuments || {
+      companyPhotoPath: "",
+      coiDocumentPath: "",
+      gstDocumentPath: ""
+    };
 
-    if (saveButton) saveButton.disabled = false;
-
-    if (error) {
-      console.error("Company profile save error:", error);
-      if (message) message.textContent = "Error: " + error.message;
+    // Validate mandatory uploads, including previously saved files.
+    if (!photoFile && !savedDocuments.companyPhotoPath) {
+      toast("Please upload your Company Photo.");
       return;
     }
 
-    if (message) message.textContent = "Company profile saved successfully!";
-    toast("Company profile saved successfully!");
+    if (!coiFile && !savedDocuments.coiDocumentPath) {
+      toast("Please upload your COI Certificate.");
+      return;
+    }
+
+    if (!gstFile && !savedDocuments.gstDocumentPath) {
+      toast("Please upload your GST Certificate.");
+      return;
+    }
+
+    // Collect the complete company location.
+    const buildingName =
+      document.getElementById("companyBuildingName").value.trim();
+
+    const area =
+      document.getElementById("companyArea").value.trim();
+
+    const city =
+      document.getElementById("companyCity").value.trim();
+
+    const state =
+      document.getElementById("companyState").value.trim();
+
+    const pinCode =
+      document.getElementById("companyPinCode").value.trim();
+
+    const landmark =
+      document.getElementById("companyNearbyLandmark").value.trim();
+
+    const country =
+      document.getElementById("companyCountry").value.trim();
+
+    // Upload a selected file to the company's private Storage folder.
+    async function uploadCompanyFile(file, filePrefix) {
+      if (!file) return null;
+
+      // Create a safe filename without spaces or special characters.
+      const originalName = file.name.split(/[\\/]/).pop();
+      const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath =
+        `${user.id}/${filePrefix}-${Date.now()}-${safeName}`;
+
+      const { data, error } = await client.storage
+        .from("company-documents")
+        .upload(filePath, file, {
+          contentType: file.type || "application/octet-stream",
+          upsert: false
+        });
+
+      if (error) {
+        throw new Error(`File upload failed: ${error.message}`);
+      }
+
+      return data.path;
+    }
+
+    if (saveButton) saveButton.disabled = true;
+    if (message) message.textContent = "Uploading documents and saving profile...";
+
+    try {
+      
+      // Resize only the company photo; keep COI and GST documents original.
+      const optimizedCompanyPhoto = photoFile
+        ? await resizeProfilePhoto(photoFile)
+        : null;
+
+      const companyPhotoPath =
+        await uploadCompanyFile(optimizedCompanyPhoto, "company-photo") ||
+        savedDocuments.companyPhotoPath;
+
+      const coiDocumentPath =
+        await uploadCompanyFile(coiFile, "company-coi") ||
+        savedDocuments.coiDocumentPath;
+
+      const gstDocumentPath =
+        await uploadCompanyFile(gstFile, "company-gst") ||
+        savedDocuments.gstDocumentPath;
+
+      // Prepare the updated company profile.
+      const profile = {
+        id: user.id,
+        company_name: document.getElementById("companyProfileName").value.trim(),
+
+        // Keep a combined location value for compatibility with the existing database field.
+        // Save the complete address in the existing location field.
+        location: `${buildingName}, ${area}, ${city}, ${state}, PIN ${pinCode}, Near ${landmark}, ${country}`,
+
+        // Save individual address fields in Supabase.
+        company_building_name: buildingName,
+        company_area: area,
+        company_city: city,
+        company_state: state,
+        company_pin_code: pinCode,
+        company_nearby_landmark: landmark,
+        company_country: country,
+
+        company_contact:
+          document.getElementById("companyProfileContact").value.trim(),
+
+        company_email:
+          document.getElementById("companyProfileEmail").value.trim(),
+
+        authorized_person_name:
+          document.getElementById("companyAuthorizedName").value.trim(),
+
+        authorized_person_email:
+          document.getElementById("companyAuthorizedEmail").value.trim(),
+
+        authorized_person_contact:
+          document.getElementById("companyAuthorizedContact").value.trim(),
+
+        official_website:
+          document.getElementById("companyOfficialWebsite").value.trim(),
+
+        company_photo_path: companyPhotoPath,
+        coi_document_path: coiDocumentPath,
+        gst_document_path: gstDocumentPath,
+
+        updated_at: new Date().toISOString()
+      };
+
+      // Save the profile in Supabase.
+      const { error } = await client
+        .from("company_profiles")
+        .upsert(profile, { onConflict: "id" });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      // Update the saved paths for future profile edits.
+      window.savedCompanyDocuments = {
+        companyPhotoPath,
+        coiDocumentPath,
+        gstDocumentPath
+      };
+
+      // Reload the profile to refresh the photo preview and document links.
+      await loadCompanyProfile();
+
+      if (message) {
+        message.textContent = "Company profile saved successfully!";
+      }
+
+      toast("Company profile saved successfully!");
+
+    } catch (error) {
+      console.error("Company profile save error:", error);
+
+      if (message) {
+        message.textContent = "Error: " + error.message;
+      }
+
+      toast("Unable to save company profile.");
+
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
   });
 
+
 // ======================================
-// COMPANY FEEDBACK - SUPABASE INTEGRATION
+// COMPANY FEEDBACK REQUESTS
+// Admin sends requests; company responds
 // ======================================
 
-async function loadCompanyFeedback() {
+async function loadCompanyFeedbackRequests() {
   const client = window.deekshaClient;
-  const jobSelect = document.getElementById("companyFeedbackJob");
-  const history = document.getElementById("companyFeedbackHistory");
+  const container = document.getElementById("companyFeedbackRequests");
 
-  if (!client) return;
+  if (!client || !container) return;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading feedback requests...</div>';
 
   try {
     const { data: { user }, error: authError } =
@@ -3221,148 +4473,177 @@ async function loadCompanyFeedback() {
     if (authError) throw authError;
     if (!user) throw new Error("Please log in again.");
 
-    // Load company's jobs into dropdown
-    if (jobSelect) {
-      const { data: jobs, error: jobsError } = await client
-        .from("jobs")
-        .select("id,title")
-        .eq("factory_id", user.id)
-        .order("created_at", { ascending: false });
+    const { data, error } = await client
+      .from("company_feedback_requests")
+      .select(`
+        id,
+        request_type,
+        engineer_id,
+        request_message,
+        company_reply,
+        company_rating,
+        feedback_status,
+        created_at,
+        engineer:engineer_id (
+          full_name,
+          email
+        )
+      `)
+      .eq("company_id", user.id)
+      .order("created_at", { ascending: false });
 
-      if (jobsError) throw jobsError;
+    if (error) throw error;
 
-      jobSelect.innerHTML =
-        '<option value="">General feedback</option>' +
-        (jobs || []).map(job =>
-          `<option value="${job.id}">${escapeHTML(job.title)}</option>`
-        ).join("");
+    if (!data || data.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No feedback requests received yet.</div>';
+      return;
     }
 
-    // Load submitted feedback
-    if (history) {
-      history.textContent = "Loading feedback...";
+    container.innerHTML = data.map(item => {
+      const isCompanyReview = item.request_type === "company_review";
+      const isPending = item.feedback_status === "pending";
 
-      const { data, error } = await client
-        .from("company_feedback")
-        .select("*")
-        .eq("company_id", user.id)
-        .order("created_at", { ascending: false });
+      return `
+        <article class="content-card" style="margin-bottom:16px;">
+          <h4>
+            ${isCompanyReview
+              ? "Company Review"
+              : "Assigned Engineer Feedback"}
+          </h4>
 
-      if (error) throw error;
+          ${!isCompanyReview ? `
+            <p>
+              <b>Engineer:</b>
+              ${escapeHTML(item.engineer?.full_name || item.engineer?.email || "Assigned Engineer")}
+            </p>
+          ` : ""}
 
-      if (!data || data.length === 0) {
-        history.innerHTML =
-          '<div class="empty-state">No feedback submitted yet.</div>';
-        return;
-      }
+          <p>
+            <b>Request:</b>
+            ${escapeHTML(item.request_message || "Please share your feedback.")}
+          </p>
 
-      history.innerHTML = data.map(item => `
-        <article class="project-item">
-          <div>
-            <h4>${escapeHTML(item.feedback_title || "Company Feedback")}</h4>
-            <p>${escapeHTML(item.feedback_message)}</p>
-            <p>Rating: ${item.rating ? item.rating + "/5" : "Not provided"}</p>
-            <p>Status: ${escapeHTML(item.feedback_status)}</p>
-            ${item.admin_response ? `
-              <p><strong>Admin Response:</strong>
-              ${escapeHTML(item.admin_response)}</p>
-            ` : ""}
-          </div>
+          <p>
+            <b>Status:</b>
+            ${isPending ? "Awaiting your response" : "Response submitted"}
+          </p>
+
+          ${isPending ? `
+            <label for="companyReply_${item.id}">Your Feedback</label>
+            <textarea
+              id="companyReply_${item.id}"
+              rows="4"
+              placeholder="Write your feedback here..."
+            ></textarea>
+
+            <label for="companyRating_${item.id}">Rating (1–5)</label>
+            <select id="companyRating_${item.id}">
+              <option value="">Select rating</option>
+              <option value="5">5 - Excellent</option>
+              <option value="4">4 - Very Good</option>
+              <option value="3">3 - Good</option>
+              <option value="2">2 - Fair</option>
+              <option value="1">1 - Poor</option>
+            </select>
+
+            <button
+              type="button"
+              class="btn btn-primary"
+              onclick="submitCompanyFeedbackRequest('${item.id}')"
+            >
+              Submit Feedback
+            </button>
+
+            <p id="companyReplyStatus_${item.id}"></p>
+          ` : `
+            <p>
+              <b>Your Feedback:</b>
+              ${escapeHTML(item.company_reply || "No written response")}
+            </p>
+            <p>
+              <b>Your Rating:</b>
+              ${item.company_rating ? item.company_rating + "/5" : "Not provided"}
+            </p>
+          `}
         </article>
-      `).join("");
-    }
+      `;
+    }).join("");
 
   } catch (error) {
-    console.error("Company feedback loading error:", error);
+    console.error("Company feedback requests loading error:", error);
 
-    if (history) {
-      history.textContent = "Unable to load feedback.";
-    }
+    container.innerHTML =
+      '<div class="empty-state">Unable to load feedback requests.</div>';
   }
 }
 
 
-// Submit feedback without refreshing the page
-const companyFeedbackForm =
-  document.getElementById("companyFeedbackForm");
+// Company submits a response to an Admin-created request
+async function submitCompanyFeedbackRequest(requestId) {
+  const client = window.deekshaClient;
 
-if (companyFeedbackForm &&
-    !companyFeedbackForm.dataset.bound) {
+  const replyElement =
+    document.getElementById(`companyReply_${requestId}`);
 
-  companyFeedbackForm.dataset.bound = "true";
+  const ratingElement =
+    document.getElementById(`companyRating_${requestId}`);
 
-  companyFeedbackForm.addEventListener("submit", async function(e) {
-    e.preventDefault();
+  const statusElement =
+    document.getElementById(`companyReplyStatus_${requestId}`);
 
-    const form = this;
-    const button = form.querySelector('button[type="submit"]');
-    const status = document.getElementById("companyFeedbackStatus");
-    const client = window.deekshaClient;
+  if (!replyElement || !ratingElement) return;
 
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Submitting...";
+  const reply = replyElement.value.trim();
+  const ratingValue = ratingElement.value;
+
+  if (!reply) {
+    if (statusElement) {
+      statusElement.textContent = "Please enter your feedback.";
+    }
+    return;
+  }
+
+  if (statusElement) {
+    statusElement.textContent = "Submitting feedback...";
+  }
+
+  try {
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    const { error } = await client
+      .from("company_feedback_requests")
+      .update({
+        company_reply: reply,
+        company_rating: ratingValue ? Number(ratingValue) : null,
+        feedback_status: "responded",
+        responded_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", requestId)
+      .eq("company_id", user.id)
+      .eq("feedback_status", "pending");
+
+    if (error) throw error;
+
+    if (statusElement) {
+      statusElement.textContent = "Feedback submitted successfully!";
     }
 
-    if (status) status.textContent = "Submitting feedback...";
+    await loadCompanyFeedbackRequests();
 
-    try {
-      const { data: { user }, error: authError } =
-        await client.auth.getUser();
+  } catch (error) {
+    console.error("Company feedback submission error:", error);
 
-      if (authError) throw authError;
-      if (!user) throw new Error("Please log in again.");
-
-      const title =
-        document.getElementById("companyFeedbackTitle").value.trim();
-
-      const message =
-        document.getElementById("companyFeedbackMessage").value.trim();
-
-      const jobId =
-        document.getElementById("companyFeedbackJob").value || null;
-
-      const ratingValue =
-        document.getElementById("companyFeedbackRating").value;
-
-      if (!title || !message) {
-        throw new Error("Please enter a title and feedback message.");
-      }
-
-      const { error } = await client
-        .from("company_feedback")
-        .insert({
-          company_id: user.id,
-          job_id: jobId,
-          feedback_title: title,
-          feedback_message: message,
-          rating: ratingValue ? Number(ratingValue) : null
-        });
-
-      if (error) throw error;
-
-      form.reset();
-
-      if (status) {
-        status.textContent = "Feedback submitted successfully!";
-      }
-
-      await loadCompanyFeedback();
-
-    } catch (error) {
-      console.error("Feedback submission error:", error);
-
-      if (status) {
-        status.textContent = error.message || "Unable to submit feedback.";
-      }
-
-    } finally {
-      if (button) {
-        button.disabled = false;
-        button.textContent = "Submit Feedback";
-      }
+    if (statusElement) {
+      statusElement.textContent =
+        error.message || "Unable to submit feedback.";
     }
-  });
+  }
 }
 
 
@@ -3417,6 +4698,67 @@ async function loadAdminCompanies() {
     const profileMap = new Map(
       (profiles || []).map(profile => [profile.id, profile])
     );
+    // Populate the company assignment dropdown using the companies already loaded.
+    const companySelect = document.getElementById("assignmentCompanySelect");
+
+    if (companySelect) {
+      companySelect.innerHTML = '<option value="">Select a company</option>';
+
+      companies.forEach(company => {
+        const profile = profileMap.get(company.id) || {};
+
+        // Prefer the registered company name from Company Profile.
+        const companyName =
+          profile.company_name || company.full_name || company.email;
+
+        const option = document.createElement("option");
+        option.value = company.id;
+        option.textContent = companyName;
+
+        companySelect.appendChild(option);
+      });
+
+      // Refresh the assigned engineer list when Admin selects a company.
+      companySelect.onchange = loadCompanyAssignedEngineers;
+    }
+
+    // Load approved freelancer accounts for company assignment.
+    const engineerSelect = document.getElementById("assignmentEngineerSelect");
+
+    if (engineerSelect) {
+      engineerSelect.innerHTML = '<option value="">Loading engineers...</option>';
+
+      const { data: engineers, error: engineerError } = await client
+        .from("profiles")
+        .select("id,full_name,email")
+        .eq("role", "freelancer")
+        .eq("account_status", "approved")
+        .order("full_name", { ascending: true });
+
+      if (engineerError) {
+        console.error("Unable to load approved engineers:", engineerError);
+        engineerSelect.innerHTML = '<option value="">Unable to load engineers</option>';
+      } else {
+        engineerSelect.innerHTML = '<option value="">Select an engineer</option>';
+
+        (engineers || []).forEach(engineer => {
+          // Display the engineer's name and email.
+          const option = document.createElement("option");
+          option.value = engineer.id;
+          option.textContent =
+            `${engineer.full_name || "Engineer"} (${engineer.email || "No email"})`;
+
+          engineerSelect.appendChild(option);
+        });
+      }
+    }
+
+    // Connect the Admin assignment button to the Supabase save function.
+    const assignButton = document.getElementById("assignEngineerToCompanyBtn");
+
+    if (assignButton) {
+      assignButton.onclick = assignEngineerToCompany;
+    }
 
     // 3. Load projects posted by these companies
     const { data: jobs, error: jobsError } = await client
@@ -3705,162 +5047,918 @@ async function loadAdminCompanies() {
   }
 }
 
+// ==========================================
+// COMPANY PORTAL - ADMIN ASSIGNED ENGINEER PROFILES
+// ==========================================
 
-async function loadAdminCompanyFeedback() {
-  const container = document.getElementById("adminCompanyFeedbackList");
-
-  if (!container) return;
-
+// Load the assigned engineers' names and profile photos for the company.
+async function loadCompanyAssignedEngineerProfiles() {
   const client = window.deekshaClient;
+  const container = document.getElementById("companyAssignedEngineerProfiles");
 
-  container.innerHTML =
-    '<div class="empty-state">Loading company feedback...</div>';
+  if (!client || !container) return;
+
+  container.innerHTML = "<p>Loading assigned engineers...</p>";
 
   try {
-    const { data, error } = await client
-      .from("company_feedback")
-      .select(`
-        id,
-        company_id,
-        job_id,
-        feedback_title,
-        feedback_message,
-        rating,
-        admin_response,
-        feedback_status,
-        created_at,
-        profiles:company_id (
-          full_name,
-          email
-        )
-      `)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-
-    if (!data || data.length === 0) {
-      container.innerHTML =
-        '<div class="empty-state">No company feedback submitted yet.</div>';
-      return;
-    }
-
-    container.innerHTML = data.map(item => `
-      <article class="content-card" style="margin-bottom:16px;">
-
-        <h4>${escapeHTML(item.feedback_title || "Company Feedback")}</h4>
-
-        <p>
-          <b>Company:</b>
-          ${escapeHTML(item.profiles?.full_name || item.profiles?.email || "Company")}
-        </p>
-
-        <p>
-          <b>Email:</b>
-          ${escapeHTML(item.profiles?.email || "Not available")}
-        </p>
-
-        <p>
-          <b>Feedback:</b>
-          ${escapeHTML(item.feedback_message)}
-        </p>
-
-        <p>
-          <b>Rating:</b>
-          ${item.rating ? "⭐".repeat(item.rating) + " (" + item.rating + "/5)" : "Not provided"}
-        </p>
-
-        <p>
-          <b>Current Status:</b>
-          ${escapeHTML(item.feedback_status || "pending")}
-        </p>
-
-        <label>Update Feedback Status</label>
-        <select id="adminFeedbackStatus_${item.id}">
-          <option value="pending" ${item.feedback_status === "pending" ? "selected" : ""}>Pending</option>
-          <option value="reviewed" ${item.feedback_status === "reviewed" ? "selected" : ""}>Reviewed</option>
-          <option value="resolved" ${item.feedback_status === "resolved" ? "selected" : ""}>Resolved</option>
-        </select>
-
-        <label>Admin Response</label>
-        <textarea
-          id="adminFeedbackResponse_${item.id}"
-          rows="3"
-          placeholder="Write your response to the company..."
-        >${escapeHTML(item.admin_response || "")}</textarea>
-
-        <button
-          type="button"
-          class="btn btn-primary"
-          onclick="saveAdminCompanyFeedback('${item.id}')">
-          Save Response
-        </button>
-
-        <p id="adminFeedbackMessage_${item.id}"></p>
-
-      </article>
-    `).join("");
-
-  } catch (error) {
-    console.error("Admin feedback loading error:", error);
-
-    container.innerHTML =
-      '<div class="empty-state">Unable to load company feedback. Please check the console.</div>';
-  }
-}
-
-
-async function saveAdminCompanyFeedback(feedbackId) {
-  const client = window.deekshaClient;
-
-  const statusElement =
-    document.getElementById(`adminFeedbackStatus_${feedbackId}`);
-
-  const responseElement =
-    document.getElementById(`adminFeedbackResponse_${feedbackId}`);
-
-  const messageElement =
-    document.getElementById(`adminFeedbackMessage_${feedbackId}`);
-
-  if (!statusElement || !responseElement) return;
-
-  const status = statusElement.value;
-  const response = responseElement.value.trim();
-
-  if (messageElement) {
-    messageElement.textContent = "Saving response...";
-  }
-
-  try {
+    // Identify the currently logged-in company.
     const { data: { user }, error: authError } =
       await client.auth.getUser();
 
     if (authError) throw authError;
     if (!user) throw new Error("Please log in again.");
 
+    // Retrieve engineers assigned to this company by Admin.
+    const { data: assignments, error: assignmentError } = await client
+      .from("company_engineer_assignments")
+      .select("engineer_id")
+      .eq("company_id", user.id)
+      .order("assigned_at", { ascending: false });
+
+    if (assignmentError) throw assignmentError;
+
+    if (!assignments || assignments.length === 0) {
+      container.innerHTML = "<p>No engineers have been assigned yet.</p>";
+      return;
+    }
+
+    // Get unique engineer IDs from the assignment records.
+    const engineerIds = [
+      ...new Set(assignments.map(item => item.engineer_id))
+    ];
+
+    // Retrieve only the engineers' names.
+    const { data: engineers, error: engineerError } = await client
+      .from("profiles")
+      .select("id,full_name")
+      .in("id", engineerIds);
+
+    if (engineerError) throw engineerError;
+
+    // Retrieve the existing profile photo paths.
+    const { data: photos, error: photoError } = await client
+      .from("freelancer_profiles")
+      .select("user_id,profile_photo_path")
+      .in("user_id", engineerIds);
+
+    if (photoError) throw photoError;
+
+    const photoMap = new Map(
+      (photos || []).map(photo => [
+        photo.user_id,
+        photo.profile_photo_path
+      ])
+    );
+
+    // Generate temporary viewing links for private profile photos.
+    const photoBucket = client.storage.from("freelancer-private-files");
+
+    const cards = await Promise.all((engineers || []).map(async engineer => {
+      const name = engineer.full_name || "Freelancer";
+      const photoPath = photoMap.get(engineer.id);
+      let photoUrl = "";
+
+      if (photoPath) {
+        // Keep engineer photo URLs separate for each logged-in company.
+        const cacheKey = `freelancer-private-files:${user.id}:${photoPath}`;
+        const cached = window.dakshyaniPhotoCache.get(cacheKey);
+
+        if (cached && cached.expiresAt > Date.now()) {
+          photoUrl = cached.url;
+
+        } else {
+          // Generate a new signed URL only when the cache is empty or expired.
+          const { data: signedData, error: signedError } =
+            await photoBucket.createSignedUrl(photoPath, 3600);
+
+          if (!signedError) {
+            photoUrl = signedData?.signedUrl || "";
+
+            // Cache the URL for 55 minutes.
+            if (photoUrl) {
+              window.dakshyaniPhotoCache.set(cacheKey, {
+                url: photoUrl,
+                expiresAt: Date.now() + (55 * 60 * 1000)
+              });
+            }
+          } else {
+            console.warn("Could not load engineer profile photo:", signedError);
+          }
+        }
+      }
+
+      // Show the profile photo when available, otherwise show initials.
+      const avatar = photoUrl
+        ? `<img src="${escapeHTML(photoUrl)}" alt="${escapeHTML(name)}"
+             loading="lazy" decoding="async"
+             width="58" height="58"
+             style="width:58px;height:58px;border-radius:50%;object-fit:cover;">`
+        : `<div style="width:58px;height:58px;border-radius:50%;
+             display:flex;align-items:center;justify-content:center;
+             background:var(--surface-2,#eeeeee);font-weight:700;">
+             ${escapeHTML(name.charAt(0).toUpperCase())}
+           </div>`;
+
+      return `
+        <article class="company-assigned-engineer-card"
+          style="display:flex;align-items:center;gap:14px;padding:12px;
+          margin-bottom:10px;border-radius:12px;">
+          ${avatar}
+          <strong>${escapeHTML(name)}</strong>
+        </article>
+      `;
+    }));
+
+    // Display the assigned engineer profile cards.
+    container.innerHTML = cards.length
+      ? cards.join("")
+      : "<p>No engineer profiles are available.</p>";
+
+  } catch (error) {
+    console.error("Unable to load company assigned engineer profiles:", error);
+    container.innerHTML =
+      "<p>Unable to load assigned engineer profiles. Please check the console.</p>";
+  }
+}
+// ==========================================
+// ADMIN COMPANY ENGINEER ASSIGNMENTS
+// ==========================================
+
+// Load engineers already assigned to the company selected by Admin.
+async function loadCompanyAssignedEngineers() {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("assignmentCompanySelect");
+  const list = document.getElementById("companyAssignedEngineerList");
+
+  if (!client || !companySelect || !list) return;
+
+  const companyId = companySelect.value;
+
+  if (!companyId) {
+    list.innerHTML = "<p>Select a company to view assigned engineers.</p>";
+    return;
+  }
+
+  list.innerHTML = '<p>Loading assigned engineers...</p>';
+
+  try {
+    // Retrieve assignment records for the selected company.
+    const { data: assignments, error: assignmentError } = await client
+      .from("company_engineer_assignments")
+      .select("id,engineer_id,assigned_at")
+      .eq("company_id", companyId)
+      .order("assigned_at", { ascending: false });
+
+    if (assignmentError) throw assignmentError;
+
+    if (!assignments || assignments.length === 0) {
+      list.innerHTML = "<p>No engineers are assigned to this company yet.</p>";
+      return;
+    }
+
+    // Retrieve profile details for the assigned engineers.
+    const engineerIds = [...new Set(assignments.map(item => item.engineer_id))];
+
+    const { data: engineers, error: engineerError } = await client
+      .from("profiles")
+      .select("id,full_name,email")
+      .in("id", engineerIds);
+
+    if (engineerError) throw engineerError;
+
+    const engineerMap = new Map(
+      (engineers || []).map(engineer => [engineer.id, engineer])
+    );
+
+    // Render each assignment with a remove button.
+    list.innerHTML = assignments.map(assignment => {
+      const engineer = engineerMap.get(assignment.engineer_id) || {};
+
+      return `
+        <div class="company-admin-profile-field" style="margin-bottom:10px;">
+          <strong>${escapeHTML(engineer.full_name || "Engineer")}</strong>
+          <small>${escapeHTML(engineer.email || "Email unavailable")}</small>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            data-remove-company-assignment="${escapeHTML(assignment.id)}">
+            Remove Assignment
+          </button>
+        </div>
+      `;
+    }).join("");
+
+    // Attach remove actions without putting JavaScript inside generated HTML.
+    list.querySelectorAll("[data-remove-company-assignment]").forEach(button => {
+      button.addEventListener("click", async () => {
+        await removeCompanyEngineerAssignment(button.dataset.removeCompanyAssignment);
+      });
+    });
+
+  } catch (error) {
+    console.error("Unable to load assigned engineers:", error);
+    list.innerHTML = "<p>Unable to load assigned engineers. Check the console.</p>";
+  }
+}
+
+// Assign the selected approved engineer to the selected company.
+async function assignEngineerToCompany() {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("assignmentCompanySelect");
+  const engineerSelect = document.getElementById("assignmentEngineerSelect");
+  const message = document.getElementById("companyEngineerAssignmentMessage");
+  const button = document.getElementById("assignEngineerToCompanyBtn");
+
+  if (!client || !companySelect || !engineerSelect) return;
+
+  const companyId = companySelect.value;
+  const engineerId = engineerSelect.value;
+
+  if (!companyId) {
+    if (message) message.textContent = "Please select a company.";
+    return;
+  }
+
+  if (!engineerId) {
+    if (message) message.textContent = "Please select an engineer.";
+    return;
+  }
+
+  try {
+    if (button) button.disabled = true;
+    if (message) message.textContent = "Saving engineer assignment...";
+
+    // Record which Admin created the assignment.
+    const { data: { user }, error: authError } = await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
     const { error } = await client
-      .from("company_feedback")
-      .update({
-        feedback_status: status,
-        admin_response: response,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", feedbackId);
+      .from("company_engineer_assignments")
+      .insert({
+        company_id: companyId,
+        engineer_id: engineerId,
+        assigned_by: user.id
+      });
 
     if (error) throw error;
 
-    if (messageElement) {
-      messageElement.textContent =
-        "Response saved successfully!";
-    }
+    if (message) message.textContent = "Engineer assigned successfully.";
+    engineerSelect.value = "";
+
+    await loadCompanyAssignedEngineers();
 
   } catch (error) {
-    console.error("Admin feedback save error:", error);
+    console.error("Company engineer assignment error:", error);
 
-    if (messageElement) {
-      messageElement.textContent =
-        error.message || "Unable to save response.";
+    if (message) {
+      message.textContent = error.code === "23505"
+        ? "This engineer is already assigned to the selected company."
+        : "Unable to assign engineer: " + error.message;
     }
+
+  } finally {
+    if (button) button.disabled = false;
   }
+}
+
+// Remove an engineer's assignment from the currently selected company.
+async function removeCompanyEngineerAssignment(assignmentId) {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("assignmentCompanySelect");
+
+  if (!client || !companySelect || !companySelect.value || !assignmentId) return;
+
+  if (!confirm("Remove this engineer from the selected company?")) return;
+
+  try {
+    const { error } = await client
+      .from("company_engineer_assignments")
+      .delete()
+      .eq("id", assignmentId)
+      .eq("company_id", companySelect.value);
+
+    if (error) throw error;
+
+    const message = document.getElementById("companyEngineerAssignmentMessage");
+    if (message) message.textContent = "Engineer assignment removed.";
+
+    await loadCompanyAssignedEngineers();
+
+  } catch (error) {
+    console.error("Unable to remove engineer assignment:", error);
+
+    const message = document.getElementById("companyEngineerAssignmentMessage");
+    if (message) message.textContent = "Unable to remove assignment: " + error.message;
+  }
+}
+
+
+// ================================================
+// ADMIN COMPANY FEEDBACK REQUESTS
+// Admin sends requests; companies submit their replies
+// ================================================
+
+// Load companies into the Admin feedback request dropdown
+async function loadAdminFeedbackCompanies() {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("adminFeedbackCompanySelect");
+
+  if (!client || !companySelect) return;
+
+  companySelect.innerHTML = '<option value="">Loading companies...</option>';
+
+  const { data: companies, error } = await client
+    .from("profiles")
+    .select("id, full_name, email")
+    .eq("role", "company")
+    .order("full_name");
+
+  if (error) {
+    console.error("Error loading feedback companies:", error);
+    companySelect.innerHTML = '<option value="">Unable to load companies</option>';
+    return;
+  }
+
+  if (!companies || companies.length === 0) {
+    companySelect.innerHTML = '<option value="">No companies registered</option>';
+    return;
+  }
+
+  const companyIds = companies.map(company => company.id);
+
+  const { data: companyProfiles, error: profileError } = await client
+    .from("company_profiles")
+    .select("id, company_name")
+    .in("id", companyIds);
+
+  if (profileError) {
+    console.error("Error loading company names:", profileError);
+  }
+
+  const companyNames = {};
+
+  (companyProfiles || []).forEach(company => {
+    companyNames[company.id] = company.company_name;
+  });
+
+  companySelect.innerHTML = '<option value="">Choose company</option>';
+
+  companies.forEach(company => {
+    const name = companyNames[company.id] || company.full_name || company.email;
+
+    const option = document.createElement("option");
+    option.value = company.id;
+    option.textContent = name;
+
+    companySelect.appendChild(option);
+  });
+}
+
+
+// Load only engineers assigned to the selected company
+async function loadAdminFeedbackAssignedEngineers() {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("adminFeedbackCompanySelect");
+  const engineerSelect = document.getElementById("adminFeedbackEngineerSelect");
+
+  if (!client || !companySelect || !engineerSelect) return;
+
+  const companyId = companySelect.value;
+
+  engineerSelect.innerHTML = '<option value="">Loading assigned engineers...</option>';
+
+  if (!companyId) {
+    engineerSelect.innerHTML = '<option value="">Choose assigned engineer</option>';
+    return;
+  }
+
+  const { data: assignments, error } = await client
+    .from("company_engineer_assignments")
+    .select("engineer_id")
+    .eq("company_id", companyId);
+
+  if (error) {
+    console.error("Error loading company assignments:", error);
+    engineerSelect.innerHTML = '<option value="">Unable to load engineers</option>';
+    return;
+  }
+
+  const engineerIds = [...new Set(
+    (assignments || []).map(item => item.engineer_id).filter(Boolean)
+  )];
+
+  if (engineerIds.length === 0) {
+    engineerSelect.innerHTML = '<option value="">No assigned engineers</option>';
+    return;
+  }
+
+  const { data: engineers, error: engineerError } = await client
+    .from("profiles")
+    .select("id, full_name, email")
+    .in("id", engineerIds);
+
+  if (engineerError) {
+    console.error("Error loading assigned engineer profiles:", engineerError);
+    engineerSelect.innerHTML = '<option value="">Unable to load engineers</option>';
+    return;
+  }
+
+  engineerSelect.innerHTML = '<option value="">Choose assigned engineer</option>';
+
+  (engineers || []).forEach(engineer => {
+    const option = document.createElement("option");
+    option.value = engineer.id;
+    option.textContent = engineer.full_name || engineer.email || "Assigned Engineer";
+
+    engineerSelect.appendChild(option);
+  });
+}
+
+
+// Show or hide the assigned engineer selector
+function updateAdminFeedbackRequestType() {
+  const requestType = document.getElementById("adminFeedbackRequestType");
+  const engineerField = document.getElementById("adminFeedbackEngineerField");
+  const engineerSelect = document.getElementById("adminFeedbackEngineerSelect");
+
+  if (!requestType || !engineerField || !engineerSelect) return;
+
+  const isEngineerRequest = requestType.value === "assigned_engineer";
+
+  engineerField.classList.toggle("hidden", !isEngineerRequest);
+  engineerSelect.required = isEngineerRequest;
+
+  if (isEngineerRequest) {
+    loadAdminFeedbackAssignedEngineers();
+  } else {
+    engineerSelect.value = "";
+  }
+}
+
+
+// Send a new feedback request to the selected company
+async function submitAdminCompanyFeedbackRequest(event) {
+  event.preventDefault();
+
+  const client = window.deekshaClient;
+  const status = document.getElementById("adminFeedbackRequestStatus");
+  const companyId = document.getElementById("adminFeedbackCompanySelect").value;
+  const requestType = document.getElementById("adminFeedbackRequestType").value;
+  const engineerId = document.getElementById("adminFeedbackEngineerSelect").value;
+  const requestMessage = document.getElementById("adminFeedbackRequestMessage").value.trim();
+  const form = document.getElementById("adminCompanyFeedbackRequestForm");
+
+  if (!client || !status || !form) return;
+
+  status.textContent = "Sending feedback request...";
+
+  if (!companyId || !requestType) {
+    status.textContent = "Please select a company and request type.";
+    return;
+  }
+
+  if (requestType === "assigned_engineer" && !engineerId) {
+    status.textContent = "Please select an assigned engineer.";
+    return;
+  }
+
+  const { data: authData, error: authError } = await client.auth.getUser();
+
+  if (authError || !authData.user) {
+    status.textContent = "Unable to verify the Admin account. Please sign in again.";
+    return;
+  }
+
+  const requestData = {
+    company_id: companyId,
+    request_type: requestType,
+    engineer_id: requestType === "assigned_engineer" ? engineerId : null,
+    requested_by: authData.user.id,
+    request_message: requestMessage || null
+  };
+
+  const { error } = await client
+    .from("company_feedback_requests")
+    .insert(requestData);
+
+  if (error) {
+    console.error("Error sending company feedback request:", error);
+    status.textContent = "Could not send the request: " + error.message;
+    return;
+  }
+
+  status.textContent = "Feedback request sent successfully.";
+
+  form.reset();
+  updateAdminFeedbackRequestType();
+
+  await loadAdminCompanyFeedbackRequests();
+}
+
+
+
+// ======================================
+// ADMIN-INITIATED COMPANY FEEDBACK REQUESTS
+// ======================================
+
+// Load companies into the Admin feedback request dropdown.
+async function loadAdminFeedbackCompanies() {
+  const client = window.deekshaClient;
+  const companySelect = document.getElementById("adminFeedbackCompanySelect");
+
+  if (!client || !companySelect) return;
+
+  companySelect.innerHTML = '<option value="">Loading companies...</option>';
+
+  try {
+    const { data: companies, error } = await client
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("role", "company")
+      .order("full_name");
+
+    if (error) throw error;
+
+    if (!companies || companies.length === 0) {
+      companySelect.innerHTML = '<option value="">No companies found</option>';
+      return;
+    }
+
+    const companyIds = companies.map(company => company.id);
+
+    const { data: companyDetails, error: detailsError } = await client
+      .from("company_profiles")
+      .select("id, company_name")
+      .in("id", companyIds);
+
+    if (detailsError) throw detailsError;
+
+    const companyNames = new Map(
+      (companyDetails || []).map(item => [item.id, item.company_name])
+    );
+
+    companySelect.innerHTML =
+      '<option value="">Choose company</option>' +
+      companies.map(company => {
+        const name =
+          companyNames.get(company.id) ||
+          company.full_name ||
+          company.email ||
+          "Company";
+
+        return `
+          <option value="${company.id}">
+            ${escapeHTML(name)}${company.email ? ` (${escapeHTML(company.email)})` : ""}
+          </option>
+        `;
+      }).join("");
+
+  } catch (error) {
+    console.error("Admin feedback company loading error:", error);
+    companySelect.innerHTML = '<option value="">Unable to load companies</option>';
+  }
+}
+
+
+// Load only engineers currently assigned to the selected company.
+async function loadAdminFeedbackEngineers() {
+  const client = window.deekshaClient;
+  const companyId = document.getElementById("adminFeedbackCompanySelect")?.value;
+  const engineerSelect = document.getElementById("adminFeedbackEngineerSelect");
+
+  if (!client || !engineerSelect) return;
+
+  engineerSelect.innerHTML = '<option value="">Loading assigned engineers...</option>';
+
+  if (!companyId) {
+    engineerSelect.innerHTML = '<option value="">Choose company first</option>';
+    return;
+  }
+
+  try {
+    const { data: assignments, error } = await client
+      .from("company_engineer_assignments")
+      .select("engineer_id")
+      .eq("company_id", companyId);
+
+    if (error) throw error;
+
+    const engineerIds = [
+      ...new Set((assignments || []).map(item => item.engineer_id).filter(Boolean))
+    ];
+
+    if (engineerIds.length === 0) {
+      engineerSelect.innerHTML =
+        '<option value="">No assigned engineers found</option>';
+      return;
+    }
+
+    const { data: engineers, error: engineerError } = await client
+      .from("profiles")
+      .select("id, full_name, email")
+      .in("id", engineerIds);
+
+    if (engineerError) throw engineerError;
+
+    engineerSelect.innerHTML =
+      '<option value="">Choose assigned engineer</option>' +
+      (engineers || []).map(engineer => `
+        <option value="${engineer.id}">
+          ${escapeHTML(engineer.full_name || engineer.email || "Engineer")}
+          ${engineer.email ? ` (${escapeHTML(engineer.email)})` : ""}
+        </option>
+      `).join("");
+
+  } catch (error) {
+    console.error("Assigned engineer loading error:", error);
+    engineerSelect.innerHTML =
+      '<option value="">Unable to load assigned engineers</option>';
+  }
+}
+
+
+// Show or hide the engineer selector depending on request type.
+function updateAdminFeedbackRequestType() {
+  const requestType = document.getElementById("adminFeedbackRequestType")?.value;
+  const engineerField = document.getElementById("adminFeedbackEngineerField");
+  const engineerSelect = document.getElementById("adminFeedbackEngineerSelect");
+
+  if (!engineerField || !engineerSelect) return;
+
+  const needsEngineer = requestType === "assigned_engineer";
+
+  engineerField.classList.toggle("hidden", !needsEngineer);
+  engineerSelect.required = needsEngineer;
+
+  if (needsEngineer) {
+    loadAdminFeedbackEngineers();
+  } else {
+    engineerSelect.value = "";
+  }
+}
+
+
+// Send a new feedback request from Admin to a company.
+async function submitAdminCompanyFeedbackRequest(event) {
+  event.preventDefault();
+
+  const client = window.deekshaClient;
+  const statusElement = document.getElementById("adminFeedbackRequestStatus");
+  const companyId = document.getElementById("adminFeedbackCompanySelect")?.value;
+  const requestType = document.getElementById("adminFeedbackRequestType")?.value;
+  const engineerId = document.getElementById("adminFeedbackEngineerSelect")?.value;
+  const requestMessage =
+    document.getElementById("adminFeedbackRequestMessage")?.value.trim() || "";
+
+  if (!client || !statusElement) return;
+
+  if (!companyId || !requestType) {
+    statusElement.textContent = "Please select a company and request type.";
+    return;
+  }
+
+  if (requestType === "assigned_engineer" && !engineerId) {
+    statusElement.textContent = "Please select an assigned engineer.";
+    return;
+  }
+
+  statusElement.textContent = "Sending feedback request...";
+
+  try {
+    const { data: authData, error: authError } = await client.auth.getUser();
+
+    if (authError) throw authError;
+
+    const adminId = authData?.user?.id;
+
+    if (!adminId) {
+      throw new Error("Unable to identify the logged-in Admin account.");
+    }
+
+    const { error } = await client
+      .from("company_feedback_requests")
+      .insert({
+        company_id: companyId,
+        request_type: requestType,
+        engineer_id: requestType === "assigned_engineer" ? engineerId : null,
+        requested_by: adminId,
+        request_message: requestMessage || null
+      });
+
+    if (error) throw error;
+
+    statusElement.textContent = "Feedback request sent successfully.";
+
+    document.getElementById("adminCompanyFeedbackRequestForm")?.reset();
+    updateAdminFeedbackRequestType();
+
+    await loadAdminCompanyFeedbackRequests();
+
+  } catch (error) {
+    console.error("Admin feedback request submission error:", error);
+    statusElement.textContent =
+      error.message || "Unable to send feedback request. Please try again.";
+  }
+}
+
+
+// Load sent feedback requests and company replies for Admin.
+async function loadAdminCompanyFeedbackRequests() {
+  const client = window.deekshaClient;
+  const container = document.getElementById("adminCompanyFeedbackRequests");
+
+  if (!client || !container) return;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading feedback requests...</div>';
+
+  try {
+    const { data: requests, error } = await client
+      .from("company_feedback_requests")
+      .select(`
+        id,
+        company_id,
+        request_type,
+        engineer_id,
+        request_message,
+        company_reply,
+        company_rating,
+        feedback_status,
+        created_at,
+        responded_at
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!requests || requests.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No feedback requests sent yet.</div>';
+      return;
+    }
+
+    const profileIds = [
+      ...new Set(
+        requests.flatMap(item => [item.company_id, item.engineer_id]).filter(Boolean)
+      )
+    ];
+
+    const { data: profiles, error: profilesError } = await client
+      .from("profiles")
+      .select("id, full_name, email")
+      .in("id", profileIds);
+
+    if (profilesError) throw profilesError;
+
+    const profileMap = new Map(
+      (profiles || []).map(profile => [profile.id, profile])
+    );
+
+    const companyIds = [
+      ...new Set(requests.map(item => item.company_id).filter(Boolean))
+    ];
+
+    const { data: companyDetails, error: companyDetailsError } = await client
+      .from("company_profiles")
+      .select("id, company_name")
+      .in("id", companyIds);
+
+    if (companyDetailsError) throw companyDetailsError;
+
+    const companyNameMap = new Map(
+      (companyDetails || []).map(item => [item.id, item.company_name])
+    );
+
+    container.innerHTML = requests.map(item => {
+      const company = profileMap.get(item.company_id);
+      const engineer = item.engineer_id
+        ? profileMap.get(item.engineer_id)
+        : null;
+
+      const companyName =
+        companyNameMap.get(item.company_id) ||
+        company?.full_name ||
+        company?.email ||
+        "Company";
+
+      const requestTitle =
+        item.request_type === "company_review"
+          ? "Company Review"
+          : "Assigned Engineer Feedback";
+
+      const status = item.feedback_status || "pending";
+      const rating = Number(item.company_rating);
+
+      return `
+        <article class="content-card" style="margin-bottom:16px;">
+          <h4>${requestTitle}</h4>
+
+          <p><b>Company:</b> ${escapeHTML(companyName)}</p>
+          <p><b>Company Email:</b> ${escapeHTML(company?.email || "Not available")}</p>
+
+          ${
+            item.request_type === "assigned_engineer"
+              ? `<p><b>Assigned Engineer:</b> ${escapeHTML(engineer?.full_name || engineer?.email || "Engineer")}</p>`
+              : ""
+          }
+
+          <p><b>Request Message:</b><br>
+            ${escapeHTML(item.request_message || "No additional instructions.")}
+          </p>
+
+          <p><b>Status:</b> ${escapeHTML(status)}</p>
+          <p><b>Requested:</b> ${new Date(item.created_at).toLocaleString()}</p>
+
+          <div style="margin-top:12px;">
+            <b>Company Reply:</b>
+            <p>${item.company_reply
+              ? escapeHTML(item.company_reply)
+              : "Waiting for company response."}
+            </p>
+          </div>
+
+          <p><b>Company Rating:</b>
+            ${
+              Number.isInteger(rating) && rating >= 1 && rating <= 5
+                ? `${"⭐".repeat(rating)} (${rating}/5)`
+                : "Not provided"
+            }
+          </p>
+
+          ${
+            item.responded_at
+              ? `<p><b>Responded:</b> ${new Date(item.responded_at).toLocaleString()}</p>`
+              : ""
+          }
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Admin feedback requests loading error:", error);
+
+    container.innerHTML =
+      '<div class="empty-state">Unable to load feedback requests. Please check the console.</div>';
+  }
+}
+
+
+// Initialize the Admin feedback request form and its controls.
+async function initAdminCompanyFeedbackRequests() {
+  const form = document.getElementById("adminCompanyFeedbackRequestForm");
+  const companySelect = document.getElementById("adminFeedbackCompanySelect");
+  const typeSelect = document.getElementById("adminFeedbackRequestType");
+
+  if (form) {
+    form.onsubmit = submitAdminCompanyFeedbackRequest;
+  }
+
+  if (companySelect) {
+    companySelect.onchange = () => {
+      const requestType = typeSelect?.value;
+
+      if (requestType === "assigned_engineer") {
+        loadAdminFeedbackEngineers();
+      }
+    };
+  }
+
+  if (typeSelect) {
+    typeSelect.onchange = updateAdminFeedbackRequestType;
+  }
+
+  await loadAdminFeedbackCompanies();
+  updateAdminFeedbackRequestType();
+  await loadAdminCompanyFeedbackRequests();
+}
+
+// END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS
+
+
+
+
+// Initialize the Admin feedback request form
+async function initAdminCompanyFeedbackRequests() {
+  const form = document.getElementById("adminCompanyFeedbackRequestForm");
+  const companySelect = document.getElementById("adminFeedbackCompanySelect");
+  const requestType = document.getElementById("adminFeedbackRequestType");
+
+  if (!form || !companySelect || !requestType) return;
+
+  // Prevent duplicate event listeners if the Admin panel is opened again
+  if (!form.dataset.feedbackRequestInitialized) {
+    form.addEventListener("submit", submitAdminCompanyFeedbackRequest);
+    companySelect.addEventListener("change", updateAdminFeedbackRequestType);
+    requestType.addEventListener("change", updateAdminFeedbackRequestType);
+
+    form.dataset.feedbackRequestInitialized = "true";
+  }
+
+  await loadAdminFeedbackCompanies();
+  updateAdminFeedbackRequestType();
+  await loadAdminCompanyFeedbackRequests();
 }
 
 

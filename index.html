@@ -6,10 +6,77 @@
   <meta name="theme-color" content="#071a3d" />
   <meta name="description" content="Dakshyani Technologies connects freelancers, companies and factories through focused talent and workforce solutions." />
   <title>Dakshyani Technologies | Connecting Talent &amp; Opportunity</title>
+  <!-- Load Google Fonts with improved cross-origin handling. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="preconnect"
+        href="https://fonts.gstatic.com"
+        crossorigin="anonymous">
+
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+        rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+<style>
+  /* Freelancer Project Feedback - compact 4-column layout */
+  #freelancerProjectFeedbackList {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  #freelancerProjectFeedbackList > p {
+    grid-column: 1 / -1;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card {
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card h3 {
+    font-size: 15px;
+    margin-bottom: 9px;
+    line-height: 1.4;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card p {
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    margin: 6px 0;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card textarea {
+    min-height: 75px;
+    font-size: 12px;
+    padding: 8px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card .btn {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  #freelancerProjectFeedbackList .freelancer-project-feedback-card button[title] {
+    font-size: 24px !important;
+  }
+
+  @media (max-width: 1100px) {
+    #freelancerProjectFeedbackList {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    #freelancerProjectFeedbackList {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
 </head>
 <body>
   <div class="scroll-progress" id="scrollProgress"></div>
@@ -148,9 +215,14 @@
       <button class="side-link" data-panel="applications">
         ◷ <span>My applications</span>
       </button>
+      
       <button class="side-link" data-panel="profile">
         ◎ <span>My profile</span>
       </button>
+      <button class="side-link" data-panel="feedback">
+        ✉ <span>Feedback</span>
+      </button>
+
     <div class="sidebar-bottom">
       <button class="side-link" data-home>↩ <span>Back to website</span></button>
       <button class="side-link" data-logout>⇥ <span>Log out</span></button>
@@ -355,7 +427,27 @@
           <a id="resumeDownloadLink" class="hidden" target="_blank" rel="noopener">View / Download Resume</a>
         </div>
       </form>
+    
     </div>
+
+        <!-- FREELANCER PROJECT FEEDBACK -->
+    <div class="dash-panel hidden" id="freelancer-feedback">
+      <div class="panel-title">
+        <div>
+          <h2>Project Feedback Requests</h2>
+          <p>Review Admin requests and provide updates on your assigned projects.</p>
+        </div>
+        <span class="banner-tag">PROJECT UPDATES</span>
+      </div>
+
+      <div
+        id="freelancerProjectFeedbackList"
+        class="content-card"
+      >
+        <p>Loading your project feedback requests...</p>
+      </div>
+    </div>
+    <!-- END FREELANCER PROJECT FEEDBACK -->
 
   </section>
 </main>
@@ -373,19 +465,87 @@
         ♙ <span>Company Profile</span>
       </button>
 
-      <button class="side-link" data-panel="post">＋ <span>Post a project</span></button>
+      <button class="side-link" data-panel="post">
+        ＋ <span>Post a project</span>
+      </button>
       <button class="side-link" data-panel="manage">
         ▤ <span>Manage Projects</span>
       </button>
+
+      <!-- Dedicated Company Feedback Requests menu -->
+      <button class="side-link" data-panel="feedback">
+        ✉ <span>Feedback Requests</span>
+      </button>
+
       <div class="sidebar-bottom"><button class="side-link" data-home>↩ <span>Back to website</span></button><button class="side-link" data-logout>⇥ <span>Log out</span></button></div>
     </aside>
     <section class="dash-main">
       <div class="dash-top"><div><span class="eyebrow">COMPANY WORKSPACE</span><h1 id="companyGreeting">Welcome back, Studio North 👋</h1><p>Your hiring activity at a glance.</p></div><div class="user-pill"><span class="user-avatar company-avatar">S</span><span><b id="companyName">Studio North</b><small>Company</small></span></div></div>
+      <!-- COMPANY OVERVIEW -->
       <div class="dash-panel" id="company-overview">
-        <div class="welcome-banner company-banner"><div><span class="banner-tag">BUILD YOUR DREAM TEAM</span><h2>The right talent<br>changes everything.</h2><p>Post a project and meet professionals ready to make it happen.</p><button class="btn btn-light" data-panel="post">Post a project ↗</button></div><div class="banner-orb">⌘</div></div>
-        <div class="metric-grid"><div class="metric-card"><span>Active projects</span><strong id="activeProjectCount">02</strong><small>Projects in progress</small></div><div class="metric-card"><span>Freelancers available</span><strong>128</strong><small class="positive">Across key skill areas</small></div><div class="metric-card"><span>Shortlisted</span><strong id="shortlistCount">04</strong><small>Potential project matches</small></div></div>
-      </div>
 
+        <!-- Welcome banner -->
+        <div class="welcome-banner company-banner">
+          <div>
+            <span class="banner-tag">BUILD YOUR DREAM TEAM</span>
+            <h2>The right talent<br>changes everything.</h2>
+            <p>Post a project and meet professionals ready to make it happen.</p>
+            <button class="btn btn-light" data-panel="post">Post a project ↗</button>
+          </div>
+          <div class="banner-orb">⌘</div>
+        </div>
+
+        <!-- Company photo displayed on the overview dashboard -->
+        <div class="content-card company-overview-photo-card">
+          <h3>Company Photo</h3>
+          <img
+            id="companyOverviewPhoto"
+            alt="Company photo"
+            style="display:none;max-width:180px;max-height:140px;object-fit:cover;border-radius:10px;"
+          >
+          <p id="companyOverviewPhotoMessage">Your company photo will appear here after completing your Company Profile.</p>
+        </div>
+
+        <!-- Dashboard metrics -->
+        <div class="metric-grid">
+
+          <!-- Existing Active Projects metric - unchanged -->
+          <div class="metric-card">
+            <span>Active projects</span>
+            <strong id="activeProjectCount">02</strong>
+            <small>Projects in progress</small>
+          </div>
+
+          <!-- Replaces Freelancers Available with Admin Assigned Engineers -->
+          <div class="metric-card">
+            <span>Admin Assigned Engineers</span>
+            <strong id="adminAssignedEngineerCount">0</strong>
+            <small>Engineers assigned to your company</small>
+          </div>
+
+          <!-- Existing Shortlisted metric - unchanged -->
+          <div class="metric-card">
+            <span>Shortlisted</span>
+            <strong id="shortlistCount">04</strong>
+            <small>Potential project matches</small>
+          </div>
+
+        </div>
+
+        <!-- ADMIN ASSIGNED ENGINEERS -->
+        <div class="content-card company-assigned-engineers-card">
+          <h3>Engineers Assigned by Admin</h3>
+
+          <!-- Assigned freelancer/student profile cards will load here -->
+          <div id="companyAssignedEngineerProfiles" class="project-list">
+            <p>Assigned engineers will appear here.</p>
+          </div>
+        </div>
+
+      </div>
+      <!-- END COMPANY OVERVIEW -->
+
+      
       <!-- COMPANY PROFILE -->
       <div class="dash-panel hidden" id="company-profile">
 
@@ -398,76 +558,151 @@
 
         <form class="content-card project-form" id="companyProfileForm">
 
+          <!-- Company Information -->
           <h3>Company Information</h3>
 
-          <label>Name of Company
+          <label>Company Name
             <input id="companyProfileName" required placeholder="Registered company name">
           </label>
 
-          <label>Company Location
-            <input id="companyProfileLocation" required placeholder="City, State, Country">
+          <!-- Company Photo Upload -->
+          <label>Company Photo
+            <input id="companyPhoto" type="file" accept="image/*">
           </label>
 
+          <!-- Displays the saved company photo. -->
+          <img id="companyPhotoPreview"
+              alt="Company photo preview"
+              style="display:none;max-width:150px;border-radius:10px;">
+
+          <!-- Company Location -->
+          <h3>Company Location</h3>
+
           <div class="form-row">
-            <label>Authorized Person Name
-              <input id="companyAuthorizedName" required placeholder="Full name">
+            <label>Building Name
+              <input id="companyBuildingName" required placeholder="Building name">
             </label>
 
-            <label>Authorized Person Contact
-              <input id="companyAuthorizedContact" required placeholder="Contact number">
+            <label>Area
+              <input id="companyArea" required placeholder="Area / locality">
             </label>
           </div>
+
+          <div class="form-row">
+            <label>City
+              <input id="companyCity" required placeholder="City">
+            </label>
+
+            <label>State
+              <input id="companyState" required placeholder="State">
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>PIN Code
+              <input id="companyPinCode"
+                    required
+                    inputmode="numeric"
+                    pattern="[0-9]{6}"
+                    maxlength="6"
+                    placeholder="6-digit PIN code">
+            </label>
+
+            <label>Nearby Landmark
+              <input id="companyNearbyLandmark" required placeholder="Nearby landmark">
+            </label>
+          </div>
+
+          <label>Country
+            <input id="companyCountry" required placeholder="Country">
+          </label>
+
+          <!-- Company Website -->
+          <label>Company Website
+            <input id="companyOfficialWebsite"
+                  type="url"
+                  required
+                  placeholder="https://www.example.com">
+          </label>
+
+          <!-- Company Documents -->
+          <h3>Company Documents</h3>
+
+          <div class="company-document-field">
+            <label>Certificate of Incorporation (COI)
+              <input id="companyCoiFile"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png">
+            </label>
+
+            <!-- Link to the previously uploaded COI document. -->
+            <a id="companyCoiCurrentLink"
+              href="#"
+              target="_blank"
+              rel="noopener"
+              style="display:none;">
+              View Existing COI Document
+            </a>
+          </div>
+
+          <div class="company-document-field">
+            <label>GST Certificate
+              <input id="companyGstFile"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png">
+            </label>
+
+            <!-- Link to the previously uploaded GST document. -->
+            <a id="companyGstCurrentLink"
+              href="#"
+              target="_blank"
+              rel="noopener"
+              style="display:none;">
+              View Existing GST Certificate
+            </a>
+          </div>
+
+          <!-- Contact Information -->
+          <h3>Contact Information</h3>
 
           <div class="form-row">
             <label>Company Contact
-              <input id="companyProfileContact" required placeholder="Company phone number">
+              <input id="companyProfileContact"
+                    required
+                    placeholder="Company phone number">
             </label>
 
             <label>Company Email ID
-              <input id="companyProfileEmail" type="email" required placeholder="company@example.com">
+              <input id="companyProfileEmail"
+                    type="email"
+                    required
+                    placeholder="company@example.com">
             </label>
           </div>
 
-          <label>Authorized Person Email ID
-            <input id="companyAuthorizedEmail" type="email" placeholder="authorized@example.com">
+          <!-- Authorized Person -->
+          <h3>Authorized Person</h3>
+
+          <label>Authorized Person Name
+            <input id="companyAuthorizedName" required placeholder="Full name">
           </label>
 
           <div class="form-row">
-            <label>Company PAN Number
-              <input id="companyPAN" placeholder="PAN number">
+            <label>Authorized Person Email
+              <input id="companyAuthorizedEmail"
+                    type="email"
+                    required
+                    placeholder="authorized@example.com">
             </label>
 
-            <label>Factory Licence Number
-              <input id="companyFactoryLicense" placeholder="Factory licence number">
-            </label>
-          </div>
-
-          <h3>Management Information</h3>
-
-          <div class="form-row">
-            <label>Plant Manager / Unit Manager Name
-              <input id="companyPlantManager" placeholder="Manager name">
-            </label>
-
-            <label>Designation
-              <input id="companyDesignation" placeholder="e.g. Plant Manager">
+            <label>Authorized Person Contact
+              <input id="companyAuthorizedContact"
+                    required
+                    placeholder="Contact number">
             </label>
           </div>
 
-          <div class="form-row">
-            <label>Official Email ID
-              <input id="companyOfficialEmail" type="email" placeholder="official@example.com">
-            </label>
-
-            <label>Official Contact Number
-              <input id="companyOfficialContact" placeholder="Official phone number">
-            </label>
-          </div>
-
-          <label>Official Website
-            <input id="companyOfficialWebsite" type="url" placeholder="https://www.example.com">
-          </label>
-
+          <!-- Save Company Profile -->
           <button type="submit" class="btn btn-primary">
             Save Company Profile
           </button>
@@ -478,15 +713,18 @@
       </div>
       <!-- END COMPANY PROFILE -->
 
+
+
       <div class="dash-panel hidden" id="company-post"><div class="panel-title"><div><h2>Post a project</h2><p>Tell freelancers what you need. Keep the brief clear and specific.</p></div></div><form class="content-card project-form" id="postProjectForm"><label>Project title<input id="newProjectTitle" placeholder="e.g. Build a responsive company website" required></label><div class="form-row"><label>Required skill<input id="newProjectSkill" placeholder="e.g. React, UI/UX" required></label><label>Budget (₹)<input id="newProjectBudget" type="number" min="1" placeholder="e.g. 25000" required></label></div><label>Project description<textarea id="newProjectDescription" rows="4" placeholder="Describe the work, goals and expected deliverables..." required></textarea></label><label>Timeline<select id="newProjectTimeline"><option>1–2 weeks</option><option>2–4 weeks</option><option>1–3 months</option><option>Flexible</option></select></label><button class="btn btn-primary">Publish project ↗</button></form></div>
       <div class="dash-panel hidden" id="company-talent"><div class="panel-title"><div><h2>Discover talent</h2><p>Explore professionals by their skills.</p></div><input class="search-input" id="talentSearch" placeholder="Search name or skill..."></div><div id="talentDirectory" class="talent-grid"></div></div>
       
+      <!-- COMPANY MANAGE PROJECTS PANEL -->
       <div class="dash-panel hidden" id="company-manage">
 
         <div class="panel-title">
           <div>
             <h2>Manage Projects</h2>
-            <p>Manage posted jobs, track candidates and communicate with Dakshyani Admin.</p>
+            <p>Manage your posted projects.</p>
           </div>
         </div>
 
@@ -496,70 +734,25 @@
           <div id="companyProjectList" class="project-list"></div>
         </div>
 
-        <!-- Job and Candidate Tracking -->
-        <div class="content-card">
-          <h3>Job Tracking & Candidate Management</h3>
-          <p>Review applications and update candidate progress.</p>
-          <div id="companyJobTracking">
-            <div class="empty-state">Loading job tracking...</div>
+      </div>
+
+      <!-- COMPANY FEEDBACK REQUESTS PANEL -->
+      <div class="dash-panel hidden" id="company-feedback">
+
+        <div class="panel-title">
+          <div>
+            <h2>Feedback Requests</h2>
+            <p>Respond to feedback requests sent by Dakshyani Technologies.</p>
           </div>
         </div>
 
-        <!-- Company Feedback -->
+        <!-- Admin-created company and assigned engineer feedback requests -->
         <div class="content-card">
-          <h3>Feedback to Dakshyani Admin</h3>
-          <p>Share feedback about recruitment, candidates and our services.</p>
-
-          <form id="companyFeedbackForm" class="project-form">
-
-            <label>Feedback Title
-              <input
-                type="text"
-                id="companyFeedbackTitle"
-                placeholder="Enter feedback title"
-                required
-              >
-            </label>
-
-            <label>Related Job (Optional)
-              <select id="companyFeedbackJob">
-                <option value="">General feedback</option>
-              </select>
-            </label>
-
-            <label>Rating
-              <select id="companyFeedbackRating">
-                <option value="">Select rating</option>
-                <option value="5">5 - Excellent</option>
-                <option value="4">4 - Very Good</option>
-                <option value="3">3 - Good</option>
-                <option value="2">2 - Needs Improvement</option>
-                <option value="1">1 - Poor</option>
-              </select>
-            </label>
-
-            <label>Your Feedback
-              <textarea
-                id="companyFeedbackMessage"
-                rows="5"
-                placeholder="Write your feedback here..."
-                required
-              ></textarea>
-            </label>
-
-            <button type="submit" class="btn btn-primary">
-              Submit Feedback
-            </button>
-
-            <p id="companyFeedbackStatus"></p>
-          </form>
-        </div>
-
-        <!-- Previous Feedback -->
-        <div class="content-card">
-          <h3>Feedback History</h3>
-          <div id="companyFeedbackHistory">
-            <div class="empty-state">Your submitted feedback will appear here.</div>
+          <h3>Feedback Requests from Dakshyani Admin</h3>
+          <div id="companyFeedbackRequests">
+            <div class="empty-state">
+              Your feedback requests will appear here.
+            </div>
           </div>
         </div>
 
@@ -595,11 +788,21 @@
         ▦ <span>Overview</span>
       </button>
 
+      <button class="side-link" data-panel="feedback-management">
+        ⭐ <span>Feedback Management</span>
+      </button>
+
       <button class="side-link" data-panel="freelancers">
         👥 <span>Freelancer Management</span>
       </button>
+
       <button class="side-link" data-panel="companies">
         🏢 <span>Company Management</span>
+      </button>
+
+      <!-- Admin reviews Company project submissions before publication -->
+      <button class="side-link" data-panel="job-review">
+        📋 <span>Job Review & Assignment</span>
       </button>
 
       <div class="sidebar-bottom">
@@ -706,7 +909,63 @@
         </div>
 
       </div>
+      <!-- JOB REVIEW & ASSIGNMENT -->
+      <div class="dash-panel hidden" id="admin-job-review">
+
+        <div class="panel-title">
+          <div>
+            <h2>Job Review & Assignment</h2>
+            <p>Review Company job submissions, select freelancers and publish approved jobs.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Company Job Submissions</h3>
+
+          <div id="adminJobReviewList" class="project-list">
+            <p>Pending Company submissions will appear here.</p>
+          </div>
+        </div>
+
+      </div>
+      <!-- END JOB REVIEW & ASSIGNMENT -->
       
+      <!-- ADMIN FEEDBACK MANAGEMENT -->
+      <div class="dash-panel hidden" id="admin-feedback-management">
+
+        <div class="panel-title">
+          <div>
+            <h2>Feedback Management</h2>
+            <p>Review and manage feedback about engineers and freelancers.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Freelancer Project Feedback</h3>
+          <p>Review project feedback requests and Freelancer replies.</p>
+          <div id="adminFreelancerProjectFeedback">
+            <p>Freelancer project feedback will appear here.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Company Feedback on Engineers</h3>
+          <p>Review feedback submitted by companies about engineers.</p>
+          <div id="adminCompanyEngineerFeedback">
+            <p>Company feedback will appear here.</p>
+          </div>
+        </div>
+
+        <div class="content-card">
+          <h3>Factory Feedback on Engineers</h3>
+          <p>Review feedback submitted by factories about engineers.</p>
+          <div id="adminFactoryEngineerFeedback">
+            <p>Factory feedback will appear here.</p>
+          </div>
+        </div>
+
+      </div>
+      <!-- END ADMIN FEEDBACK MANAGEMENT -->
       <!-- FREELANCER MANAGEMENT -->
       <div class="dash-panel hidden" id="admin-freelancers">
 
@@ -888,29 +1147,131 @@
 
           <div class="admin-accordion-content">
             <p>Expand a company to view its profile, projects, candidates and feedback.</p>
+            <!-- Existing company records list -->
+          <div id="adminCompanyList" class="project-list">
+            <p>Company records will appear here.</p>
+          </div>
 
-            <div id="adminCompanyList" class="project-list">
-              <p>Company records will appear here.</p>
+          <!-- ADMIN DIRECT COMPANY ENGINEER ASSIGNMENT -->
+          <div class="admin-project-workspace">
+
+            <!-- Assign engineers to a selected company -->
+            <div class="content-card admin-project-panel" id="adminCompanyEngineerAssignment">
+
+              <h3>Assign Engineers to Company</h3>
+
+              <form class="admin-project-fields">
+
+                <label>
+                  Select Company
+                  <select id="assignmentCompanySelect" required>
+                    <option value="">Choose company</option>
+                  </select>
+                </label>
+
+                <label>
+                  Engineer / Freelancer
+                  <select id="assignmentEngineerSelect" required>
+                    <option value="">Choose freelancer</option>
+                  </select>
+                </label>
+
+                <div class="admin-project-full">
+                  <button type="button" class="btn btn-primary" id="assignEngineerToCompanyBtn">
+                    Submit Assignment
+                  </button>
+
+                  <!-- Assignment success or error message -->
+                  <p id="companyEngineerAssignmentMessage"></p>
+                </div>
+
+              </form>
+
             </div>
+
+            <!-- Display and manage existing company assignments -->
+            <div class="content-card admin-project-panel">
+
+              <h3>Currently Assigned Engineers</h3>
+              <p>View and manage engineers assigned to the selected company.</p>
+
+              <div id="companyAssignedEngineerList" class="project-list">
+                <p>Select a company to view assigned engineers.</p>
+              </div>
+
+            </div>
+
+          </div>
           </div>
         </details>
 
-        <!-- COMPANY FEEDBACK MANAGEMENT -->
+                <!-- ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
         <details class="admin-accordion">
           <summary>
-            <span>Company Feedback & Ratings</span>
+            <span>Company Feedback Requests</span>
             <span class="accordion-arrow">＋</span>
           </summary>
 
           <div class="admin-accordion-content">
-            <p>Review company feedback, ratings and submit Admin responses.</p>
+            <p>Send feedback requests to companies and review their replies.</p>
 
-            <div id="adminCompanyFeedbackList" class="project-list">
-              <p>Company feedback will appear here.</p>
+            <!-- Admin creates a feedback request for a company -->
+            <div class="content-card">
+              <h3>Send New Feedback Request</h3>
+
+              <form id="adminCompanyFeedbackRequestForm" class="project-form">
+
+                <label>Select Company
+                  <select id="adminFeedbackCompanySelect" required>
+                    <option value="">Choose company</option>
+                  </select>
+                </label>
+
+                <label>Feedback Request Type
+                  <select id="adminFeedbackRequestType" required>
+                    <option value="">Choose request type</option>
+                    <option value="company_review">Company Review</option>
+                    <option value="assigned_engineer">Assigned Engineer Feedback</option>
+                  </select>
+                </label>
+
+                <!-- Shown only for Assigned Engineer Feedback -->
+                <label id="adminFeedbackEngineerField" class="hidden">
+                  Select Assigned Engineer
+                  <select id="adminFeedbackEngineerSelect">
+                    <option value="">Choose assigned engineer</option>
+                  </select>
+                </label>
+
+                <label>Request Message
+                  <textarea
+                    id="adminFeedbackRequestMessage"
+                    rows="4"
+                    placeholder="Write instructions or questions for the company..."
+                  ></textarea>
+                </label>
+
+                <button type="submit" class="btn btn-primary">
+                  Send Feedback Request
+                </button>
+
+                <p id="adminFeedbackRequestStatus"></p>
+              </form>
+            </div>
+
+            <!-- Admin reviews requests and company replies -->
+            <div class="content-card">
+              <h3>Sent Feedback Requests & Company Replies</h3>
+
+              <div id="adminCompanyFeedbackRequests" class="project-list">
+                <div class="empty-state">
+                  Feedback requests will appear here.
+                </div>
+              </div>
             </div>
           </div>
         </details>
-        <!-- END COMPANY FEEDBACK MANAGEMENT -->
+        <!-- END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
 
 
       </div>
