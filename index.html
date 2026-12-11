@@ -447,9 +447,224 @@
         <p>Loading your project feedback requests...</p>
       </div>
     </div>
+    
     <!-- END FREELANCER PROJECT FEEDBACK -->
 
+    <!-- FREELANCER PROJECT SLIDE-OUT PANEL -->
+    <div id="freelancerProjectDrawer" class="project-drawer-backdrop hidden">
+
+      <!-- Clicking this backdrop will close the project panel. -->
+      <div class="project-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerProjectTitle">
+
+        <!-- Project panel header -->
+        <div class="project-drawer-header">
+          <div>
+            <span class="banner-tag">PROJECT WORKSPACE</span>
+            <h2 id="drawerProjectTitle">Project Details</h2>
+            <p id="drawerProjectStatus">Project status</p>
+          </div>
+
+          <button
+            type="button"
+            id="closeProjectDrawer"
+            class="project-drawer-close"
+            aria-label="Close project details"
+          >×</button>
+        </div>
+
+        <!-- PROJECT DETAILS VIEW -->
+        <div id="drawerProjectView" class="project-drawer-content">
+
+          <div class="drawer-project-description">
+            <h3>About this project</h3>
+            <p id="drawerProjectDescription">Project description will appear here.</p>
+          </div>
+
+          <!-- Project progress -->
+          <div class="drawer-project-progress">
+            <div class="drawer-progress-heading">
+              <strong>Project progress</strong>
+              <span id="drawerProjectProgress">0%</span>
+            </div>
+
+            <div class="assigned-project-track">
+              <div id="drawerProjectProgressFill" class="assigned-project-fill"></div>
+            </div>
+          </div>
+
+          <!-- Project information -->
+          <div class="drawer-project-info">
+            <div>
+              <span>Start date</span>
+              <strong id="drawerProjectStartDate">Not specified</strong>
+            </div>
+
+            <div>
+              <span>Deadline</span>
+              <strong id="drawerProjectDueDate">Not specified</strong>
+            </div>
+
+            <div>
+              <span>Total tasks</span>
+              <strong id="drawerProjectTaskCount">0</strong>
+            </div>
+          </div>
+
+          <!-- Admin project review history -->
+          <div class="drawer-project-review-history">
+            <div class="drawer-review-heading">
+              <h3>Admin Review History</h3>
+              <span>Submission updates and Admin feedback</span>
+            </div>
+
+            <!-- Review entries are loaded from Supabase. -->
+            <div id="drawerProjectReviewHistory">
+              <p>No review history yet.</p>
+            </div>
+          </div>
+          <!-- End Admin project review history -->
+
+
+          <!-- Three-column Jira-style task board -->
+          <div class="drawer-task-board">
+            <div class="drawer-task-board-heading">
+              <h3>Project Tasks</h3>
+              <span>Manage your project work</span>
+            </div>
+
+            <div class="drawer-task-columns">
+
+              <!-- To Do column -->
+              <div class="drawer-task-column">
+                <div class="drawer-task-column-heading">
+                  <strong>To Do</strong>
+                  <span id="drawerTodoCount">0</span>
+                </div>
+                <div id="drawerTodoTasks" class="drawer-task-list"></div>
+              </div>
+
+              <!-- In Progress column -->
+              <div class="drawer-task-column">
+                <div class="drawer-task-column-heading">
+                  <strong>In Progress</strong>
+                  <span id="drawerInProgressCount">0</span>
+                </div>
+                <div id="drawerInProgressTasks" class="drawer-task-list"></div>
+              </div>
+
+              <!-- Done column -->
+              <div class="drawer-task-column">
+                <div class="drawer-task-column-heading">
+                  <strong>Done</strong>
+                  <span id="drawerDoneCount">0</span>
+                </div>
+                <div id="drawerDoneTasks" class="drawer-task-list"></div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Freelancer project submission -->
+          <div class="drawer-project-actions">
+            <button type="button" id="submitProjectForReview" class="btn btn-primary">
+              Submit for Admin Review
+            </button>
+            <p id="drawerSubmissionMessage"></p>
+          </div>
+
+        </div>
+
+                <!-- NESTED TASK DETAIL PANEL -->
+        <div id="drawerTaskView" class="drawer-task-detail-panel hidden">
+
+          <!-- Back button returns to the project task board. -->
+          <div class="drawer-task-detail-header">
+            <button type="button" id="drawerBackToProject" class="drawer-back-button">
+              ← Back to Project
+            </button>
+
+            <button
+              type="button"
+              id="closeTaskDetail"
+              class="project-drawer-close"
+              aria-label="Close task details"
+            >×</button>
+          </div>
+
+          <div class="drawer-task-detail-content">
+
+            <span class="banner-tag">TASK DETAILS</span>
+            <h2 id="drawerTaskTitle">Task title</h2>
+
+            <!-- Task information. -->
+            <div class="drawer-task-detail-info">
+              <div>
+                <span>Status</span>
+                <strong id="drawerTaskStatus">To Do</strong>
+              </div>
+
+              <div>
+                <span>Priority</span>
+                <strong id="drawerTaskPriority">Medium</strong>
+              </div>
+
+              <div>
+                <span>Deadline</span>
+                <strong id="drawerTaskDeadline">Not specified</strong>
+              </div>
+
+              <div>
+                <span>Assigned freelancer</span>
+                <strong id="drawerTaskAssignee">Not specified</strong>
+              </div>
+            </div>
+
+            <!-- Full task description. -->
+            <div class="drawer-task-description">
+              <h3>Description</h3>
+              <p id="drawerTaskDescription">Task description will appear here.</p>
+            </div>
+
+            <!-- Freelancer task status control. -->
+            <div class="drawer-task-status-control">
+              <label for="drawerTaskStatusSelect">Update task status</label>
+              <select id="drawerTaskStatusSelect">
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+              </select>
+            </div>
+
+            <!-- Admin and freelancer discussion history. -->
+            <div class="drawer-task-comments">
+              <h3>Discussion & Comments</h3>
+
+              <div id="drawerTaskComments">
+                <p>Task discussion will appear here.</p>
+              </div>
+
+              <!-- New comments are saved through the existing comment handler. -->
+              <form id="drawerTaskCommentForm">
+                <label for="drawerTaskCommentInput">Add a comment</label>
+                <textarea
+                  id="drawerTaskCommentInput"
+                  rows="3"
+                  placeholder="Write a message..."
+                ></textarea>
+
+                <button type="submit" class="btn btn-primary">
+                  Send Comment
+                </button>
+              </form>
+            </div>
+
+          </div>
+        </div>
+        <!-- END NESTED TASK DETAIL PANEL -->
+    <!-- END FREELANCER PROJECT SLIDE-OUT PANEL -->
+
   </section>
+
 </main>
 <!-- End Freelancer workspace -->
 
@@ -523,12 +738,6 @@
             <small>Engineers assigned to your company</small>
           </div>
 
-          <!-- Existing Shortlisted metric - unchanged -->
-          <div class="metric-card">
-            <span>Shortlisted</span>
-            <strong id="shortlistCount">04</strong>
-            <small>Potential project matches</small>
-          </div>
 
         </div>
 
@@ -666,41 +875,58 @@
           <h3>Contact Information</h3>
 
           <div class="form-row">
-            <label>Company Contact
-              <input id="companyProfileContact"
-                    required
-                    placeholder="Company phone number">
+            <label>Contact Person Name
+              <input
+                id="companyContactPersonName"
+                required
+                placeholder="Enter contact person name">
             </label>
 
-            <label>Company Email ID
-              <input id="companyProfileEmail"
-                    type="email"
-                    required
-                    placeholder="company@example.com">
+            <label>Contact Person Phone Number
+              <input
+                id="companyProfileContact"
+                type="tel"
+                required
+                placeholder="Enter contact person phone number">
             </label>
           </div>
 
-          <!-- Authorized Person -->
-          <h3>Authorized Person</h3>
+          <label>Contact Person Email ID
+            <input
+              id="companyProfileEmail"
+              type="email"
+              required
+              placeholder="contact@example.com">
+          </label>
 
-          <label>Authorized Person Name
-            <input id="companyAuthorizedName" required placeholder="Full name">
+          <!-- Project Manager Details -->
+          <h3>Project Manager</h3>
+
+          <label>Project Manager Name
+            <input
+              id="companyAuthorizedName"
+              required
+              placeholder="Full name">
           </label>
 
           <div class="form-row">
-            <label>Authorized Person Email
-              <input id="companyAuthorizedEmail"
-                    type="email"
-                    required
-                    placeholder="authorized@example.com">
+            <label>Project Manager Email
+              <input
+                id="companyAuthorizedEmail"
+                type="email"
+                required
+                placeholder="manager@example.com">
             </label>
 
-            <label>Authorized Person Contact
-              <input id="companyAuthorizedContact"
-                    required
-                    placeholder="Contact number">
+            <label>Project Manager Phone Number
+              <input
+                id="companyAuthorizedContact"
+                type="tel"
+                required
+                placeholder="Enter phone number">
             </label>
           </div>
+
 
           <!-- Save Company Profile -->
           <button type="submit" class="btn btn-primary">
@@ -800,9 +1026,9 @@
         🏢 <span>Company Management</span>
       </button>
 
-      <!-- Admin reviews Company project submissions before publication -->
-      <button class="side-link" data-panel="job-review">
-        📋 <span>Job Review & Assignment</span>
+      <!-- Admin manages Factory manpower requirements. -->
+      <button class="side-link" data-panel="manpower-management">
+        🏭 <span>Manpower Requests</span>
       </button>
 
       <div class="sidebar-bottom">
@@ -862,28 +1088,146 @@
           </div>
         </div>
 
-        <!-- ADMIN STATISTICS -->
+        <!-- ADMIN STATISTICS: REGISTRATION AND PLACEMENT OVERVIEW -->
         <div class="metric-grid">
 
+          <!-- Total registered freelancers. -->
           <div class="metric-card">
             <span>Total Freelancers</span>
             <strong id="adminFreelancerCount">00</strong>
             <small>Registered freelancer accounts</small>
           </div>
 
+          <!-- Company registration and placement counts displayed side by side. -->
           <div class="metric-card">
-            <span>Active Projects</span>
-            <strong id="adminActiveProjectCount">00</strong>
-            <small>Projects currently in progress</small>
+            <div class="metric-card-split">
+              <div>
+                <span>Registered Companies</span>
+                <strong id="adminCompanyCount">00</strong>
+              </div>
+              <div>
+                <span>Candidates Placed</span>
+                <strong id="adminCompanyPlacedCount">00</strong>
+              </div>
+            </div>
           </div>
 
+          <!-- Factory registration and placement counts displayed side by side. -->
           <div class="metric-card">
-            <span>Completed Projects</span>
-            <strong id="adminCompletedProjectCount">00</strong>
-            <small>Projects completed</small>
+            <div class="metric-card-split">
+              <div>
+                <span>Registered Factories</span>
+                <strong id="adminFactoryCount">00</strong>
+              </div>
+              <div>
+                <span>Candidates Placed</span>
+                <strong id="adminFactoryPlacedCount">00</strong>
+              </div>
+            </div>
           </div>
 
         </div>
+        <!-- END ADMIN STATISTICS -->
+       
+        
+        <!-- END ADMIN RECRUITMENT ANALYTICS -->
+                 <!-- ADMIN FACTORY-WISE RECRUITMENT REPORT -->
+        <div class="content-card admin-factory-recruitment-report">
+
+          <div class="panel-title">
+            <div>
+              <h3>Factory-wise Recruitment Report</h3>
+              <p>Compare manpower recruitment progress across Factories.</p>
+            </div>
+          </div>
+
+          <!-- Filter the recruitment report by company, unit, request and submission date. -->
+          <div class="admin-factory-analytics-filters">
+            <label>
+              Company
+              <select id="adminFactoryAnalyticsCompanyFilter">
+                <option value="">All companies</option>
+              </select>
+            </label>
+            <label>
+              Factory unit
+              <select id="adminFactoryAnalyticsUnitFilter">
+                <option value="">All units</option>
+              </select>
+            </label>
+            <label>
+              Manpower request
+              <select id="adminFactoryAnalyticsRequestFilter">
+                <option value="">All requests</option>
+              </select>
+            </label>
+            <label>
+              From date
+              <input type="date" id="adminFactoryAnalyticsFromDate">
+            </label>
+            <label>
+              To date
+              <input type="date" id="adminFactoryAnalyticsToDate">
+            </label>
+            <button type="button" class="mini-btn" id="adminFactoryAnalyticsReset">Reset filters</button>
+          </div>
+
+          <!-- Filtered Factory recruitment reports are loaded from Supabase. -->
+          <div
+            id="adminFactoryRecruitmentReport"
+            class="project-list"
+          >
+            <div class="empty-state">
+              Factory recruitment reports will appear here.
+            </div>
+          </div>
+
+        </div>
+        <!-- END ADMIN FACTORY-WISE RECRUITMENT REPORT -->
+        <!-- ADMIN COMPANY-WISE RECRUITMENT REPORT -->
+        <div class="content-card admin-company-recruitment-report">
+
+          <div class="panel-title">
+            <div>
+              <h3>Company-wise Recruitment Report</h3>
+              <p>Compare project applications and recruitment progress across registered companies.</p>
+            </div>
+          </div>
+
+          <!-- Filter company recruitment activity by company, project and application date. -->
+          <div class="admin-company-analytics-filters">
+            <label>
+              Company
+              <select id="adminCompanyAnalyticsCompanyFilter">
+                <option value="">All companies</option>
+              </select>
+            </label>
+            <label>
+              Project
+              <select id="adminCompanyAnalyticsProjectFilter">
+                <option value="">All projects</option>
+              </select>
+            </label>
+            <label>
+              From date
+              <input type="date" id="adminCompanyAnalyticsFromDate">
+            </label>
+            <label>
+              To date
+              <input type="date" id="adminCompanyAnalyticsToDate">
+            </label>
+            <button type="button" class="mini-btn" id="adminCompanyAnalyticsReset">Reset filters</button>
+          </div>
+
+          <!-- Company recruitment report is populated from company jobs and applications. -->
+          <div id="adminCompanyRecruitmentReport" class="project-list">
+            <div class="empty-state">
+              Company recruitment reports will appear here.
+            </div>
+          </div>
+
+        </div>
+        <!-- END ADMIN COMPANY-WISE RECRUITMENT REPORT -->
 
         <!-- ADMIN WELCOME CARD -->
         <div class="welcome-banner">
@@ -963,7 +1307,77 @@
             <p>Factory feedback will appear here.</p>
           </div>
         </div>
+        <!-- ADMIN-INITIATED FACTORY FEEDBACK REQUESTS -->
+        <details class="admin-accordion">
+          <summary>
+            <span>Factory Feedback Requests</span>
+            <span class="accordion-arrow">＋</span>
+          </summary>
 
+          <div class="admin-accordion-content">
+            <p>Send feedback requests to factories and review their responses.</p>
+
+            <!-- Admin creates a feedback request for a Factory. -->
+            <div class="content-card">
+              <h3>Send New Factory Feedback Request</h3>
+
+              <form id="adminFactoryFeedbackRequestForm" class="project-form">
+
+                <label>
+                  Select Factory
+                  <select id="adminFactoryFeedbackSelect" required>
+                    <option value="">Choose Factory</option>
+                  </select>
+                </label>
+
+                <label>
+                  Feedback Request Type
+                  <select id="adminFactoryFeedbackType" required>
+                    <option value="">Choose request type</option>
+                    <option value="consultancy_review">Deeksha Consultancy Review</option>
+                    <option value="placed_candidate">Placed Candidate Feedback</option>
+                  </select>
+                </label>
+
+                <!-- Shown only when Admin requests feedback about a placed candidate. -->
+                <label id="adminFactoryFeedbackCandidateField" class="hidden">
+                  Select Placed Candidate
+                  <select id="adminFactoryFeedbackCandidate">
+                    <option value="">Choose placed candidate</option>
+                  </select>
+                </label>
+
+                <label>
+                  Request Message
+                  <textarea
+                    id="adminFactoryFeedbackMessage"
+                    rows="4"
+                    placeholder="Write instructions or questions for the Factory..."
+                  ></textarea>
+                </label>
+
+                <button type="submit" class="btn btn-primary">
+                  Send Feedback Request
+                </button>
+
+                <p id="adminFactoryFeedbackStatus"></p>
+              </form>
+            </div>
+
+            <!-- Admin reviews Factory feedback requests and responses. -->
+            <div class="content-card">
+              <h3>Sent Feedback Requests & Factory Replies</h3>
+
+              <div id="adminFactoryFeedbackRequests" class="project-list">
+                <div class="empty-state">
+                  Factory feedback requests will appear here.
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </details>
+        <!-- END ADMIN-INITIATED FACTORY FEEDBACK REQUESTS -->
       </div>
       <!-- END ADMIN FEEDBACK MANAGEMENT -->
       <!-- FREELANCER MANAGEMENT -->
@@ -1109,6 +1523,18 @@
 
         </div>
 
+        <!-- PENDING PROJECT REVIEWS -->
+        <div class="content-card admin-pending-reviews-panel">
+          <h3>Pending Project Reviews</h3>
+          <p>Review completed freelancer projects and approve them or request changes.</p>
+
+          <!-- Projects awaiting Admin approval will appear here. -->
+          <div id="adminPendingProjectReviews" class="project-list">
+            <p>Loading pending project reviews...</p>
+          </div>
+        </div>
+        <!-- END PENDING PROJECT REVIEWS -->
+
         <!-- PROJECTS AND TASKS LIST -->
         <div class="content-card admin-all-projects-panel">
           <h3>Projects and Tasks</h3>
@@ -1138,6 +1564,87 @@
             <p>Manage registered companies, posted projects, candidates and feedback.</p>
           </div>
         </div>
+
+        <!-- COMPANY RECRUITMENT ANALYTICS -->
+        <section class="content-card admin-company-management-analytics" id="adminCompanyManagementAnalytics">
+          <div class="panel-title">
+            <div>
+              <h3>Recruitment Analytics</h3>
+              <p>Monitor project applications and hiring progress across registered companies.</p>
+            </div>
+            <span class="banner-tag">COMPANY RECRUITMENT</span>
+          </div>
+
+          <!-- Filter Company recruitment statistics by company, project and application date. -->
+          <div class="admin-company-management-filters">
+            <label>
+              Company
+              <select id="adminCompanyManagementCompanyFilter">
+                <option value="">All companies</option>
+              </select>
+            </label>
+            <label>
+              Project
+              <select id="adminCompanyManagementProjectFilter">
+                <option value="">All projects</option>
+              </select>
+            </label>
+            <label>
+              From date
+              <input type="date" id="adminCompanyManagementFromDate">
+            </label>
+            <label>
+              To date
+              <input type="date" id="adminCompanyManagementToDate">
+            </label>
+            <button type="button" class="mini-btn" id="adminCompanyManagementReset">Reset filters</button>
+          </div>
+
+          <!-- Overall totals update whenever the filters change. -->
+          <div class="admin-company-management-metrics">
+            <article class="metric-card">
+              <span>Projects</span>
+              <strong id="adminCompanyAnalyticsProjects">0</strong>
+              <small>Matching company projects</small>
+            </article>
+            <article class="metric-card">
+              <span>Total Applications</span>
+              <strong id="adminCompanyAnalyticsApplications">0</strong>
+              <small>Applications received</small>
+            </article>
+            <article class="metric-card">
+              <span>Shortlisted / Interview</span>
+              <strong id="adminCompanyAnalyticsShortlisted">0</strong>
+              <small>Candidates progressing through selection</small>
+            </article>
+            <article class="metric-card">
+              <span>Selected</span>
+              <strong id="adminCompanyAnalyticsSelected">0</strong>
+              <small>Selected candidates</small>
+            </article>
+            <article class="metric-card">
+              <span>In Progress</span>
+              <strong id="adminCompanyAnalyticsInProgress">0</strong>
+              <small>Active engagements</small>
+            </article>
+            <article class="metric-card">
+              <span>Completed</span>
+              <strong id="adminCompanyAnalyticsCompleted">0</strong>
+              <small>Completed engagements</small>
+            </article>
+          </div>
+
+          <div class="panel-title admin-company-management-results-heading">
+            <div>
+              <h4>Company-wise Performance</h4>
+              <p>Application status breakdown and selection / delivery progress.</p>
+            </div>
+          </div>
+          <div id="adminCompanyManagementAnalyticsResults" class="project-list">
+            <div class="empty-state">Company recruitment analytics will appear here.</div>
+          </div>
+        </section>
+        <!-- END COMPANY RECRUITMENT ANALYTICS -->
 
         <details class="admin-accordion">
           <summary>
@@ -1270,11 +1777,193 @@
               </div>
             </div>
           </div>
+        
         </details>
         <!-- END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
 
+        
 
       </div>
+
+            <!-- ADMIN MANPOWER REQUEST MANAGEMENT -->
+      <div class="dash-panel hidden" id="admin-manpower-management">
+
+        <div class="panel-title">
+          <div>
+            <h2>Manpower Request Management</h2>
+            <p>Review Factory manpower requirements and manage their progress.</p>
+          </div>
+        </div>
+
+        <!-- Manpower request statistics -->
+        <div class="metric-grid">
+
+          <div class="metric-card">
+            <span>Total Requests</span>
+            <strong id="adminManpowerTotal">00</strong>
+            <small>All Factory requests</small>
+          </div>
+
+          <div class="metric-card">
+            <span>Pending Requests</span>
+            <strong id="adminManpowerPending">00</strong>
+            <small>Awaiting review</small>
+          </div>
+
+          <div class="metric-card">
+            <span>In Progress</span>
+            <strong id="adminManpowerInProgress">00</strong>
+            <small>Requests being processed</small>
+          </div>
+
+          <div class="metric-card">
+            <span>Completed</span>
+            <strong id="adminManpowerCompleted">00</strong>
+            <small>Completed requests</small>
+          </div>
+
+        </div>
+        <!-- FACTORY RECRUITMENT ANALYTICS -->
+        <div class="content-card admin-recruitment-analytics">
+
+          <div class="panel-title">
+            <div>
+              <h3>Recruitment Analytics</h3>
+              <p>Monitor Factory manpower recruitment performance.</p>
+            </div>
+          </div>
+
+          <!-- Live recruitment statistics from Supabase. -->
+          <div class="metric-grid">
+
+            <div class="metric-card">
+              <span>Total Manpower Required</span>
+              <strong id="adminTotalManpowerRequired">00</strong>
+              <small>Across all Factory requests</small>
+            </div>
+
+            <div class="metric-card">
+              <span>Shortlisted Candidates</span>
+              <strong id="adminTotalShortlisted">00</strong>
+              <small>Candidates shortlisted</small>
+            </div>
+
+            <div class="metric-card">
+              <span>Successfully Placed</span>
+              <strong id="adminTotalPlaced">00</strong>
+              <small>Manpower successfully placed</small>
+            </div>
+
+            <div class="metric-card">
+              <span>Remaining Vacancies</span>
+              <strong id="adminRemainingVacancies">00</strong>
+              <small>Manpower yet to be placed</small>
+            </div>
+
+          </div>
+
+          <!-- Overall factory placement progress. -->
+          <div class="content-card">
+            <div class="panel-title">
+              <div>
+                <h4>Overall Placement Progress</h4>
+                <p id="adminPlacementPercentage">0% placed</p>
+              </div>
+            </div>
+
+            <div class="progress-track"
+              style="width:100%;height:12px;background:var(--border-color);border-radius:20px;overflow:hidden;">
+              <div id="adminPlacementProgressBar"
+                style="width:0%;height:100%;background:var(--primary);border-radius:20px;transition:width 0.3s ease;">
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <!-- END FACTORY RECRUITMENT ANALYTICS -->
+         
+        <!-- Recruitment reporting is displayed in the Admin analytics section above. -->
+        <!-- Manpower request records loaded from Supabase -->
+        
+        <!-- Factory Directory: one searchable entry per registered company. -->
+        <div class="content-card admin-factory-directory">
+
+          <div class="panel-title">
+            <div>
+              <h3>Factory Directory</h3>
+              <p>Manage registered Factory companies, their profiles and recruitment activities.</p>
+            </div>
+          </div>
+
+          <!-- Search registered Factories by company name or location. -->
+          <div class="form-group">
+            <label for="adminFactorySearchInput">Search Factories</label>
+            <input
+              type="search"
+              id="adminFactorySearchInput"
+              placeholder="Search by company name or location..."
+              autocomplete="off"
+            />
+          </div>
+
+          <!-- Factory company cards are rendered here from Supabase. -->
+          <div id="adminManpowerRequestList" class="project-list">
+            <div class="empty-state">
+              Registered Factories will appear here.
+            </div>
+          </div>
+
+        </div>
+        <!-- END FACTORY DIRECTORY -->
+
+
+        <!-- Right-side drawer for viewing one Factory and its manpower requests. -->
+        <div
+          id="adminFactoryDrawerOverlay"
+          class="admin-factory-drawer-overlay hidden"
+          aria-hidden="true"
+        >
+          <aside
+            id="adminFactoryDrawer"
+            class="admin-factory-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adminFactoryDrawerTitle"
+          >
+            <div class="admin-factory-drawer-header">
+              <div>
+                <h3 id="adminFactoryDrawerTitle">Factory Details</h3>
+                <p id="adminFactoryDrawerSubtitle">
+                  Factory information and manpower recruitment.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                id="adminFactoryDrawerClose"
+                class="admin-factory-drawer-close"
+                aria-label="Close Factory details"
+              >
+                &times;
+              </button>
+            </div>
+
+            <!-- Factory profile and request details will be rendered here. -->
+            <div
+              id="adminFactoryDrawerContent"
+              class="admin-factory-drawer-content"
+            >
+              <div class="empty-state">
+                Select a Factory to view its details.
+              </div>
+            </div>
+          </aside>
+        </div>
+        <!-- END FACTORY DETAILS DRAWER -->
+
+
+      </div>
+      <!-- END ADMIN MANPOWER REQUEST MANAGEMENT -->
       <!-- END COMPANY MANAGEMENT -->
     </section>
   </main>
@@ -1285,14 +1974,346 @@
   <main class="dashboard hidden" id="factoryDashboard">
     <aside class="sidebar">
       <a class="brand side-brand" href="#" data-home><span class="brand-mark">DT</span><span>Dakshyani <span class="brand-accent">Technologies</span></span></a><div class="side-label">FACTORY WORKSPACE</div>
-      <button class="side-link active" data-panel="overview">▦ <span>Overview</span></button><button class="side-link" data-panel="request">＋ <span>Request manpower</span></button><button class="side-link" data-panel="history">◷ <span>Request history</span></button>
+      
+      <!-- Factory dashboard navigation -->
+      <button class="side-link active" data-panel="overview">
+        ▦ <span>Overview</span>
+      </button>
+      <button class="side-link" data-panel="profile">
+        ◉ <span>Factory Profile</span>
+      </button>
+      <button class="side-link" data-panel="request">
+        ＋ <span>Request manpower</span>
+      </button>
+      <button class="side-link" data-panel="history">
+        ◷ <span>Request history</span>
+      </button>
+      <!-- Factory feedback navigation -->
+      <button class="side-link" data-panel="feedback">
+        ★ <span>Feedback</span>
+      </button>
       <div class="sidebar-bottom"><button class="side-link" data-home>↩ <span>Back to website</span></button><button class="side-link" data-logout>⇥ <span>Log out</span></button></div>
+      
     </aside>
     <section class="dash-main">
-      <div class="dash-top"><div><span class="eyebrow">FACTORY WORKSPACE</span><h1 id="factoryGreeting">Welcome to your factory workspace 👋</h1><p>Manage workforce requirements for your operations.</p></div><div class="user-pill"><span class="user-avatar company-avatar">F</span><span><b id="factoryName">Factory Team</b><small>Factory</small></span></div></div>
-      <div class="dash-panel" id="factory-overview"><div class="welcome-banner factory-banner"><div><span class="banner-tag">WORKFORCE SUPPORT</span><h2>The right team<br>keeps work moving.</h2><p>Share your staffing needs for production, warehouse and operations.</p><button class="btn btn-light" data-panel="request">Request manpower ↗</button></div><div class="banner-orb">▦</div></div><div class="metric-grid"><div class="metric-card"><span>Requests submitted</span><strong id="factoryRequestCount">00</strong><small>Your saved manpower requests</small></div><div class="metric-card"><span>Service focus</span><strong>03</strong><small>Production · Warehouse · Operations</small></div><div class="metric-card"><span>Support</span><strong>24/7</strong><small>Share your requirement anytime</small></div></div></div>
-      <div class="dash-panel hidden" id="factory-request"><div class="panel-title"><div><h2>Submit manpower requirement</h2><p>Share your factory staffing details with Dakshyani Technologies.</p></div></div><form class="content-card project-form" id="factoryManpowerForm"><div class="form-row"><label>Factory / company name<input name="company" required placeholder="Factory name"></label><label>Contact person<input name="contact" required placeholder="Your name"></label></div><div class="form-row"><label>Work email<input name="email" type="email" required placeholder="you@company.com"></label><label>Phone number<input name="phone" required placeholder="Contact number"></label></div><div class="form-row"><label>Number of people required<input name="count" type="number" min="1" required placeholder="e.g. 40"></label><label>Roles required<input name="roles" required placeholder="Operators, helpers, technicians"></label></div><div class="form-row"><label>Work location<input name="location" required placeholder="City, State"></label><label>Shift / working hours<input name="shift" placeholder="Day / Night / Rotational"></label></div><label>Additional requirements<textarea name="notes" rows="4" placeholder="Skills, experience, start date or other details"></textarea></label><button class="btn btn-primary">Submit factory requirement ↗</button><small class="form-note">Prototype only: details are saved in this browser. Connect a secure backend before live use.</small></form></div>
+      <!-- Factory Profile: all 14 factory details are mandatory -->
+      <div class="dash-panel hidden" id="factory-profile">
+        <div class="panel-title">
+          <div>
+            <h2>Factory Profile</h2>
+            <p>Complete your factory information to manage your projects and workforce requirements.</p>
+          </div>
+        </div>
+
+        <form class="content-card project-form" id="factoryProfileForm">
+
+          <!-- Factory company logo or photo upload field. -->
+          <div class="form-row">
+            <label>
+              Company Logo / Factory Photo
+              <input
+                id="factoryCompanyLogo"
+                name="company_logo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+              >
+              <small>Upload JPG, PNG or WebP. Maximum size: 2 MB.</small>
+            </label>
+            
+            <!-- Preview of the selected Factory company photo. -->
+            <div class="factory-logo-preview" id="factoryLogoPreview" hidden>
+              <img
+                id="factoryLogoPreviewImage"
+                src=""
+                alt="Factory company logo preview"
+              >
+              <small>Company photo preview</small>
+            </div>
+            <!-- END FACTORY PHOTO PREVIEW -->
+
+          </div>
+          <!-- END FACTORY COMPANY PHOTO UPLOAD FIELD -->
+
+
+          <div class="form-row">
+            <label>Company Name
+              <input id="factoryProfileCompanyName" name="company_name" type="text" required placeholder="Enter registered company name">
+            </label>
+            <label>Factory / Unit Name
+              <input id="factoryUnitName" name="unit_name" type="text" required placeholder="Enter factory or unit name">
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>Company Type
+              <input id="factoryCompanyType" name="company_type" type="text" required placeholder="e.g. Private Limited, LLP">
+            </label>
+            <label>CIN Number
+              <input id="factoryCinNumber" name="cin_number" type="text" required placeholder="Enter CIN number">
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>GSTIN
+              <input id="factoryGstin" name="gstin" type="text" required placeholder="Enter GSTIN">
+            </label>
+            <label>PAN Number (Company PAN)
+              <input id="factoryPanNumber" name="pan_number" type="text" required placeholder="Enter company PAN">
+            </label>
+          </div>
+
+          
+          <!-- Factory address: street address and building number. -->
+          <div class="form-row">
+            <label>Address *
+              <input id="factoryAddress" name="factory_address" type="text" required placeholder="Enter street / road address">
+            </label>
+            <label>Building Number *
+              <input id="factoryBuildingNumber" name="building_number" type="text" required placeholder="Enter building / door number">
+            </label>
+          </div>
+
+          <!-- Factory locality: area and city. -->
+          <div class="form-row">
+            <label>Area *
+              <input id="factoryArea" name="factory_area" type="text" required placeholder="Enter area / locality">
+            </label>
+            <label>City *
+              <input id="factoryCity" name="factory_city" type="text" required placeholder="Enter city">
+            </label>
+          </div>
+
+          <!-- Factory region: state and country. -->
+          <div class="form-row">
+            <label>State *
+              <input id="factoryState" name="factory_state" type="text" required placeholder="Enter state">
+            </label>
+            <label>Country *
+              <input id="factoryCountry" name="factory_country" type="text" required placeholder="Enter country">
+            </label>
+          </div>
+
+          <!-- Factory industry classification. -->
+          <div class="form-row">
+            <label>Industry Type *
+              <input id="factoryIndustryType" name="industry_type" type="text" required placeholder="e.g. Manufacturing, Automotive">
+            </label>
+          </div>
+
+
+          <div class="form-row">
+            <label>Factory Licence Number
+              <input id="factoryLicenceNumber" name="licence_number" type="text" required placeholder="Enter factory licence number">
+            </label>
+            <label>Authorized Name (Plant Manager / Unit Manager)
+              <input id="factoryAuthorizedName" name="authorized_name" type="text" required placeholder="Enter authorized person's name">
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>Designation
+              <input id="factoryDesignation" name="designation" type="text" required placeholder="e.g. Plant Manager">
+            </label>
+            <label>Official Email ID
+              <input id="factoryOfficialEmail" name="official_email" type="email" required placeholder="name@company.com">
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>Official Contact Number
+              <input id="factoryOfficialContact" name="official_contact" type="tel" required placeholder="Enter official contact number">
+            </label>
+            <label>Official Website
+              <input id="factoryOfficialWebsite" name="official_website" type="url" required placeholder="https://www.example.com">
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Factory Profile ↗</button>
+          <small id="factoryProfileMessage" class="form-note">All 14 fields are required.</small>
+
+        </form>
+      </div>
+      
+      <!-- FACTORY OVERVIEW -->
+      <div class="dash-panel" id="factory-overview">
+
+        <!-- Factory company profile header. -->
+        <div class="content-card factory-overview-profile">
+          
+        </div>
+
+        <!-- Existing Factory welcome banner. -->
+        
+        <!-- Factory Workforce Support banner with company photo. -->
+        <div class="welcome-banner factory-banner">
+          <div>
+            <span class="banner-tag">WORKFORCE SUPPORT</span>
+            <h2>The right team<br>keeps work moving.</h2>
+            <p>Share your staffing needs for production, warehouse and operations.</p>
+          </div>
+
+          <!-- Uploaded Factory company photo appears on the right. -->
+          <div class="factory-banner-photo" id="factoryOverviewPhoto">
+            🏭
+          </div>
+        </div>
+        <!-- END FACTORY WORKFORCE SUPPORT BANNER -->
+
+
+        <!-- Factory Overview statistics. -->
+        <div class="metric-grid">
+
+          <div class="metric-card">
+            <span>Requests Submitted</span>
+            <strong id="factoryRequestCount">00</strong>
+            <small>Your saved manpower requests</small>
+          </div>
+
+          <div class="metric-card">
+            <span>Candidates Currently Working</span>
+            <strong id="factoryWorkingCandidatesCount">00</strong>
+            <small>Successfully placed candidates</small>
+          </div>
+
+        </div>
+
+        <!-- Profiles of candidates currently working. -->
+        <div class="content-card factory-working-candidates">
+
+          <div class="panel-title">
+            <div>
+              <h3>Currently Working Candidates</h3>
+              <p>View the profiles of candidates placed at your Factory.</p>
+            </div>
+          </div>
+
+          <div id="factoryWorkingCandidatesList" class="project-list">
+            <div class="empty-state">
+              Candidate profiles will appear here.
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+      <!-- END FACTORY OVERVIEW -->
+
+      <div class="dash-panel hidden" id="factory-request"><div class="panel-title"><div><h2>Submit manpower requirement</h2><p>Share your factory staffing details with Dakshyani Technologies.</p></div></div>
+      
+      <!-- Factory manpower request form: profile details will be prefilled later by JavaScript. -->
+      <form class="content-card project-form" id="factoryManpowerForm">
+
+        <!-- Factory details: editable even when populated from the saved profile. -->
+        <h3>Factory and Contact Details</h3>
+
+        <div class="form-row">
+          <label>Factory / company name
+            <input name="company" required placeholder="Factory name">
+          </label>
+          <label>Contact person
+            <input name="contact" required placeholder="Your name">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>Work email
+            <input name="email" type="email" required placeholder="you@company.com">
+          </label>
+          <label>Phone number
+            <input name="phone" required placeholder="Contact number">
+          </label>
+        </div>
+
+        <!-- Manpower requirement details. -->
+        <h3>Manpower Requirements</h3>
+
+        <div class="form-row">
+          <label>Number of people required
+            <input name="count" type="number" min="1" required placeholder="e.g. 40">
+          </label>
+          <label>Roles required
+            <input name="roles" required placeholder="Operators, helpers, technicians">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>Required skills
+            <input name="skills" placeholder="Machine operation, welding, packing">
+          </label>
+          <label>Experience requirement
+            <select name="experience">
+              <option value="">Select experience</option>
+              <option value="Fresher">Fresher</option>
+              <option value="Experienced">Experienced</option>
+              <option value="Both">Both</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>Education / technical qualification
+            <input name="qualification" placeholder="ITI, Diploma, 10th, 12th, etc.">
+          </label>
+          <label>Salary / wage offered
+            <input name="salary" placeholder="e.g. ₹15,000 per month">
+          </label>
+        </div>
+
+        <!-- Work location and joining information. -->
+        <h3>Work Location and Schedule</h3>
+
+        <div class="form-row">
+          <label>Work location
+            <input name="location" required placeholder="City, State">
+          </label>
+          <label>Shift / working hours
+            <input name="shift" placeholder="Day / Night / Rotational">
+          </label>
+        </div>
+
+        <label>Expected joining date
+          <input name="joining_date" type="date">
+        </label>
+
+        <label>Additional requirements
+          <textarea name="notes" rows="4"
+            placeholder="Share experience, skills, job responsibilities or other details"></textarea>
+        </label>
+
+        <button class="btn btn-primary" type="submit">
+          Submit factory requirement ↗
+        </button>
+
+        <small class="form-note">
+          Your manpower requirement will be submitted for review by the Dakshyani Technologies team.
+        </small>
+
+      </form>
+
+    </div>
       <div class="dash-panel hidden" id="factory-history"><div class="panel-title"><div><h2>Request history</h2><p>Manpower requirements submitted from this browser.</p></div></div><div class="content-card"><div id="factoryRequestHistory" class="project-list"></div></div></div>
+      <!-- Factory Feedback panel: Admin-initiated feedback requests. -->
+      <div class="dash-panel hidden" id="factory-feedback">
+
+        <div class="panel-title">
+          <div>
+            <h2>Feedback Requests</h2>
+            <p>Share your experience with Dakshyani Technologies and provide feedback about candidates placed at your Factory.</p>
+          </div>
+        </div>
+
+        <!-- Feedback requests sent by the Admin will appear here. -->
+        <div class="content-card">
+          <div id="factoryFeedbackRequests" class="project-list">
+            <div class="empty-state">
+              Feedback requests from the Admin will appear here.
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <!-- END FACTORY FEEDBACK PANEL -->
+    
     </section>
   </main>
 

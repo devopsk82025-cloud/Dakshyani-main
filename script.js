@@ -76,7 +76,9 @@ window.dakshyaniPhotoCache = window.dakshyaniPhotoCache || new Map();
 let selectedRole = "";
 let applications = JSON.parse(localStorage.getItem("dakshyaniTechnologiesApplications") || "[]");
 let postedProjects = JSON.parse(localStorage.getItem("dakshyaniTechnologiesProjects") || "[]");
-let shortlisted = JSON.parse(localStorage.getItem("dakshyaniTechnologiesShortlist") || "[]");
+// Store real freelancer profiles loaded from Supabase.
+let companyTalentProfiles = [];
+let companyTalentSearchTerm = "";
 
 window.addEventListener("load", () => setTimeout(() => $("#loader").classList.add("done"), 700));
 window.addEventListener("scroll", () => {
@@ -165,6 +167,351 @@ let authMode = "signin";
 
 // Get the existing Supabase client.
 const authClient = window.deekshaClient;
+
+
+// Load the saved Factory Profile from Supabase.
+async function loadFactoryProfile() {
+  const form = document.querySelector("#factoryProfileForm");
+  const message = document.querySelector("#factoryProfileMessage");
+
+  // Stop if the Factory Profile form is not available.
+  if (!form) return;
+
+  try {
+    // Get the currently signed-in Factory user.
+    const { data: { user }, error: authError } =
+      await authClient.auth.getUser();
+
+    if (authError) throw authError;
+
+    if (!user) {
+      throw new Error("Please sign in again to load your Factory Profile.");
+    }
+
+    // Fetch this user's saved Factory Profile.
+    const { data: profile, error } = await authClient
+      .from("factory_profiles")
+      .select("*")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    // Keep the form unchanged if no profile has been saved yet.
+    if (!profile) {
+      if (message) {
+        message.textContent = "No saved profile found. Complete your profile and save it.";
+      }
+      return;
+    }
+
+    // Populate the form using the saved Supabase values.
+    
+      // Map saved Supabase values to the Factory Profile form fields.
+    const fields = {
+      factoryProfileCompanyName: profile.organization_name,
+      factoryUnitName: profile.factory_unit_name,
+      factoryCompanyType: profile.company_type,
+      factoryCinNumber: profile.cin_number,
+      factoryGstin: profile.gstin,
+      factoryPanNumber: profile.pan_number,
+
+      // Load the six separate Factory Location fields.
+      factoryAddress: profile.factory_address,
+      factoryBuildingNumber: profile.building_number,
+      factoryArea: profile.factory_area,
+      factoryCity: profile.factory_city,
+      factoryState: profile.factory_state,
+      factoryCountry: profile.factory_country,
+
+      factoryIndustryType: profile.industry,
+      factoryLicenceNumber: profile.factory_licence_number,
+      factoryAuthorizedName: profile.authorized_name,
+      factoryDesignation: profile.designation,
+      factoryOfficialEmail: profile.official_email,
+      factoryOfficialContact: profile.official_contact,
+      factoryOfficialWebsite: profile.website
+    };
+
+
+    Object.entries(fields).forEach(([id, value]) => {
+      const field = document.getElementById(id);
+      if (field) field.value = value || "";
+    });
+
+    // Update the Factory Overview with saved company information.
+    const overviewCompanyName = document.getElementById(
+      "factoryOverviewCompanyName"
+    );
+
+    const overviewUnitName = document.getElementById(
+      "factoryOverviewUnitName"
+    );
+
+    if (overviewCompanyName) {
+      overviewCompanyName.textContent =
+        profile.organization_name || "Company Name";
+    }
+
+    if (overviewUnitName) {
+      overviewUnitName.textContent =
+        profile.factory_unit_name || "Factory / Unit Name";
+    }
+
+    // Display the saved Factory company photo in the Overview.
+    const overviewPhoto = document.getElementById("factoryOverviewPhoto");
+
+    if (overviewPhoto) {
+      overviewPhoto.textContent = "";
+
+      if (profile.company_logo_url) {
+        const companyImage = document.createElement("img");
+
+        companyImage.src = profile.company_logo_url;
+        companyImage.alt = "Factory company photo";
+        companyImage.className = "factory-overview-photo-image";
+
+        overviewPhoto.appendChild(companyImage);
+      } else {
+        // Show the default factory icon if no photo has been saved.
+        overviewPhoto.textContent = "🏭";
+      }
+    }
+
+
+    // Confirm that the saved Factory Profile has loaded.
+    if (message) {
+      message.textContent = "Factory Profile loaded successfully.";
+    }
+
+    // Prefill the five editable fields in the manpower request form.
+    const manpowerForm = document.querySelector("#factoryManpowerForm");
+
+    if (manpowerForm) {
+      const manpowerFields = {
+        company: profile.organization_name,
+        contact: profile.authorized_name,
+        email: profile.official_email,
+        phone: profile.official_contact,
+
+        // Combine the saved address components into one readable location.
+        location: [
+          profile.factory_address,
+          profile.building_number,
+          profile.factory_area,
+          profile.factory_city,
+          profile.factory_state,
+          profile.factory_country
+        ].filter(Boolean).join(", ")
+      };
+
+      Object.entries(manpowerFields).forEach(([name, value]) => {
+        const field = manpowerForm.querySelector(`[name="${name}"]`);
+
+        // Only prefill empty fields so existing user edits are preserved.
+        if (field && !field.value.trim()) {
+          field.value = value || "";
+        }
+      });
+    }
+
+  } catch (error) {
+    console.error("Factory Profile loading error:", error);
+
+    if (message) {
+      message.textContent = error.message || "Unable to load Factory Profile.";
+    }
+  }
+}
+
+
+// Preview the selected Factory company photo before uploading.
+const factoryCompanyLogo = document.getElementById("factoryCompanyLogo");
+const factoryLogoPreview = document.getElementById("factoryLogoPreview");
+const factoryLogoPreviewImage = document.getElementById("factoryLogoPreviewImage");
+
+if (
+  factoryCompanyLogo &&
+  !factoryCompanyLogo.dataset.previewHandlerBound
+) {
+  factoryCompanyLogo.dataset.previewHandlerBound = "true";
+
+  factoryCompanyLogo.addEventListener("change", () => {
+    const file = factoryCompanyLogo.files[0];
+
+    // Hide the preview when no image is selected.
+    if (!file) {
+      factoryLogoPreview.hidden = true;
+      factoryLogoPreviewImage.src = "";
+      return;
+    }
+
+    // Accept only supported image formats.
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      toast("Please select a JPG, PNG or WebP image.");
+      factoryCompanyLogo.value = "";
+      factoryLogoPreview.hidden = true;
+      return;
+    }
+
+    // Restrict the image size to 2 MB.
+    if (file.size > 2 * 1024 * 1024) {
+      toast("Company photo must be smaller than 2 MB.");
+      factoryCompanyLogo.value = "";
+      factoryLogoPreview.hidden = true;
+      return;
+    }
+
+    // Display the selected image.
+    const imageURL = URL.createObjectURL(file);
+    factoryLogoPreviewImage.src = imageURL;
+    factoryLogoPreview.hidden = false;
+  });
+}
+
+// Save the Factory Profile to Supabase.
+const factoryProfileForm = document.querySelector("#factoryProfileForm");
+
+if (factoryProfileForm && !factoryProfileForm.dataset.saveHandlerBound) {
+  factoryProfileForm.dataset.saveHandlerBound = "true";
+
+  factoryProfileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = document.querySelector("#factoryProfileMessage");
+    const submitButton = factoryProfileForm.querySelector('[type="submit"]');
+
+    try {
+      // Get the currently signed-in Factory user.
+      const { data: { user }, error: authError } =
+        await authClient.auth.getUser();
+
+      if (authError) throw authError;
+
+      if (!user) {
+        throw new Error("Please sign in again before saving your profile.");
+      }
+
+      // Retrieve the existing company photo URL so it is preserved
+      // when the Factory saves other profile details without selecting a new photo.
+      const { data: existingFactoryProfile, error: existingProfileError } =
+        await authClient
+          .from("factory_profiles")
+          .select("company_logo_url")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+      if (existingProfileError) throw existingProfileError;
+
+      // Keep the existing photo unless a new one is selected.
+      let companyLogoUrl =
+        existingFactoryProfile?.company_logo_url || null;
+
+      const photoFile = factoryCompanyLogo?.files?.[0];
+
+      // Upload a newly selected company photo.
+      if (photoFile) {
+        const extension = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp"
+        }[photoFile.type];
+
+        if (!extension) {
+          throw new Error("Please select a JPG, PNG or WebP image.");
+        }
+
+        if (photoFile.size > 2 * 1024 * 1024) {
+          throw new Error("Company photo must be smaller than 2 MB.");
+        }
+
+        // Use a unique filename inside this Factory user's folder.
+        const photoPath =
+          `${user.id}/${Date.now()}-company-logo.${extension}`;
+
+        const { error: uploadError } = await authClient.storage
+          .from("factory-company-logos")
+          .upload(photoPath, photoFile, {
+            contentType: photoFile.type,
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        // Retrieve the public URL of the uploaded company photo.
+        const { data: publicPhoto } = authClient.storage
+          .from("factory-company-logos")
+          .getPublicUrl(photoPath);
+
+        companyLogoUrl = publicPhoto.publicUrl;
+      }
+
+
+      // Collect all 14 mandatory Factory Profile fields.
+      
+      // Collect all Factory Profile details for Supabase.
+      const profile = {
+        user_id: user.id,
+        organization_name: document.getElementById("factoryProfileCompanyName").value.trim(),
+        factory_unit_name: document.getElementById("factoryUnitName").value.trim(),
+        company_type: document.getElementById("factoryCompanyType").value.trim(),
+        cin_number: document.getElementById("factoryCinNumber").value.trim(),
+        gstin: document.getElementById("factoryGstin").value.trim(),
+        pan_number: document.getElementById("factoryPanNumber").value.trim(),
+
+        // Save the six separate Factory Location fields.
+        factory_address: document.getElementById("factoryAddress").value.trim(),
+        building_number: document.getElementById("factoryBuildingNumber").value.trim(),
+        factory_area: document.getElementById("factoryArea").value.trim(),
+        factory_city: document.getElementById("factoryCity").value.trim(),
+        factory_state: document.getElementById("factoryState").value.trim(),
+        factory_country: document.getElementById("factoryCountry").value.trim(),
+
+        industry: document.getElementById("factoryIndustryType").value.trim(),
+        factory_licence_number: document.getElementById("factoryLicenceNumber").value.trim(),
+        authorized_name: document.getElementById("factoryAuthorizedName").value.trim(),
+        designation: document.getElementById("factoryDesignation").value.trim(),
+        official_email: document.getElementById("factoryOfficialEmail").value.trim(),
+        official_contact: document.getElementById("factoryOfficialContact").value.trim(),
+        website: document.getElementById("factoryOfficialWebsite").value.trim(),
+        // Save the public URL of the Factory company photo.
+        company_logo_url: companyLogoUrl,
+        updated_at: new Date().toISOString()
+      };
+
+
+      if (submitButton) submitButton.disabled = true;
+      if (message) message.textContent = "Saving Factory Profile...";
+
+      // Insert a new profile or update the existing user's profile.
+      const { error } = await authClient
+        .from("factory_profiles")
+        .upsert(profile, { onConflict: "user_id" });
+
+      if (error) throw error;
+      // Refresh the Factory Overview with the newly saved company photo.
+      await loadFactoryProfile();
+      if (message) {
+        message.textContent = "Factory Profile saved successfully.";
+      }
+
+      if (typeof toast === "function") {
+        toast("Factory Profile saved successfully.");
+      }
+
+    } catch (error) {
+      console.error("Factory Profile saving error:", error);
+
+      if (message) {
+        message.textContent = error.message || "Unable to save Factory Profile.";
+      }
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  });
+}
 
 // Switch the form to Sign In mode.
 $("#signInMode").addEventListener("click", () => {
@@ -417,24 +764,47 @@ async function showDashboard(role, name) {
     ]);
 
   } else if (role === "company") {
-    $("#companyGreeting").textContent = `Welcome back, ${name} 👋`;
-    $("#companyName").textContent = name;
+  $("#companyGreeting").textContent = `Welcome back, ${name} 👋`;
+  $("#companyName").textContent = name;
 
-    renderTalent();
-    renderCompanyProjects();
-    renderFeaturedTalent();
+  // Load real approved freelancers for the Company Talent Directory.
+  await loadCompanyTalentDirectory();
 
+  // Continue loading the existing company projects.
+  renderCompanyProjects();
+
+  
+// Open the Factory dashboard.
   } else if (role === "factory") {
-    $("#factoryGreeting").textContent = `Welcome back, ${name} 👋`;
-    $("#factoryName").textContent = name;
 
-    renderFactoryRequests();
+    // Update the greeting only when the HTML element exists.
+    const factoryGreeting = $("#factoryGreeting");
+    if (factoryGreeting) {
+      factoryGreeting.textContent = `Welcome back, ${name} 👋`;
+    }
+
+    // Update the Factory name only when the HTML element exists.
+    const factoryName = $("#factoryName");
+    if (factoryName) {
+      factoryName.textContent = name;
+    }
+
+    // Load the saved Factory Profile from Supabase.
+    await loadFactoryProfile();
+
+    // Load Factory manpower request history from Supabase.
+    await loadFactoryRequests();
 
   } else if (role === "admin") {
+
     $("#adminGreeting").textContent = `Welcome back, ${name} 👋`;
     $("#adminName").textContent = name;
 
+    // Load existing Admin freelancer information.
     loadAdminFreelancers();
+
+    // Load manpower requests and refresh Recruitment Analytics.
+    await loadAdminManpowerRequests();
   }
 
   window.scrollTo(0, 0);
@@ -514,8 +884,14 @@ function activatePanel(role, panel) {
   }
 
   // Factory panels.
+    // Factory panels.
   if (role === "factory" && panel === "history") {
     renderFactoryRequests();
+  }
+
+  // Factory Feedback Requests panel.
+  if (role === "factory" && panel === "feedback") {
+    loadFactoryFeedbackRequests();
   }
 
   // Load company details when opening either the Profile or Overview.
@@ -565,6 +941,13 @@ function activatePanel(role, panel) {
     countElement.textContent = count ?? 0;
   }
 
+    // Refresh registration and placement statistics when Admin opens Overview.
+  if (role === "admin" && panel === "overview") {
+    loadAdminOverviewStats();
+    loadAdminCompanyRecruitmentReport();
+  }
+
+  
   // Admin panels.
   // Admin Freelancer Management.
   if (role === "admin" && panel === "freelancers") {
@@ -572,32 +955,42 @@ function activatePanel(role, panel) {
     loadAdminProjectFreelancers();
     initializeAdminProjectManagement();
     loadAdminProjects();
+
+    // Load projects waiting for Admin approval.
+    loadAdminPendingProjectReviews();
   }
-  // Admin panels.
-  // Admin Freelancer Management.
-  if (role === "admin" && panel === "freelancers") {
-    loadAdminFreelancers();
-    loadAdminProjectFreelancers();
-    initializeAdminProjectManagement();
-    loadAdminProjects();
-  }
+
     // Admin Job Review & Assignment.
   if (role === "admin" && panel === "job-review") {
     loadAdminJobReviews();
   }
 
   // Admin Feedback Management.
-  if (role === "admin" && panel === "feedback-management") {
-    loadAdminFreelancerProjectFeedback();
-  }
+  
 
-  // Admin Company Management.
+    // Admin Company Management.
+    // Admin Company Management.
+    // Admin Company Management.
+    // Admin Company Management.
   if (role === "admin" && panel === "companies") {
+    loadAdminCompanyManagementRecruitmentAnalytics();
     loadAdminCompanies();
     initAdminCompanyFeedbackRequests();
   }
 
+  // Admin Feedback Management.
+  if (role === "admin" && panel === "feedback-management") {
+    loadAdminFreelancerProjectFeedback();
+    initAdminFactoryFeedbackRequests();
+  }
+
+  // Admin Manpower Request Management.
+  if (role === "admin" && panel === "manpower-management") {
+    loadAdminManpowerRequests();
+  }
+
 }
+  
 
   
 
@@ -799,6 +1192,7 @@ async function loadFreelancerOverviewStats() {
 }
 
 
+
 async function loadAssignedProjects() {
   const container = document.getElementById("assignedProjects");
   if (!container) return;
@@ -806,18 +1200,20 @@ async function loadAssignedProjects() {
   container.innerHTML = "<p>Loading your projects...</p>";
 
   try {
+    // Get the currently signed-in freelancer.
     const { data: sessionData, error: sessionError } =
       await authClient.auth.getSession();
 
     if (sessionError) throw sessionError;
-    if (sessionError) throw sessionError;
 
     const user = sessionData?.session?.user;
+
     if (!user) {
       container.innerHTML = "<p>Please sign in again.</p>";
       return;
     }
 
+    // Load projects assigned to this freelancer.
     const { data: projects, error } = await authClient
       .from("engineer_projects")
       .select("*")
@@ -826,10 +1222,11 @@ async function loadAssignedProjects() {
 
     if (error) throw error;
 
+    const allProjects = projects || [];
+
+    // Update the existing project counters.
     const activeElement = document.getElementById("activeProjectCount");
     const completedElement = document.getElementById("completedProjectCount");
-
-    const allProjects = projects || [];
 
     const activeCount = allProjects.filter(project =>
       ["assigned", "active", "in_progress", "planned", "on_hold"]
@@ -843,142 +1240,164 @@ async function loadAssignedProjects() {
     if (activeElement) activeElement.textContent = activeCount;
     if (completedElement) completedElement.textContent = completedCount;
 
-    if (!projects?.length) {
+    if (!allProjects.length) {
       container.innerHTML = "<p>No projects assigned yet.</p>";
+      window.freelancerProjectData = { projects: [], tasks: [] };
       return;
     }
 
+    // Load tasks belonging to these projects and assigned to this freelancer.
+    const projectIds = allProjects.map(project => project.id);
 
-    const projectIds = projects.map(p => p.id);
-
+    
     const { data: tasks, error: taskError } = await authClient
       .from("engineer_tasks")
-      .select("id, project_id, title, description, status, priority, due_date")
+      // Include assigned_to so the task detail panel can identify the freelancer.
+      .select("id, project_id, assigned_to, title, description, status, priority, due_date")
       .eq("assigned_to", user.id)
       .in("project_id", projectIds);
 
     if (taskError) throw taskError;
 
+
     const allTasks = tasks || [];
 
+    // Keep the loaded records available for the project and task detail panels.
+    window.freelancerProjectData = {
+      projects: allProjects,
+      tasks: allTasks
+    };
+
+    // Normalize existing database status values for dashboard display.
     function normalizeStatus(value) {
       const status = String(value || "").toLowerCase();
 
       if (["assigned", "pending", "to_do"].includes(status)) return "todo";
       if (["completed", "complete"].includes(status)) return "done";
+      if (status === "checking") return "in_progress";
 
       return status;
     }
 
-    const columns = [
-      { id: "todo", label: "To Do" },
-      { id: "in_progress", label: "In Progress" },
-      { id: "checking", label: "Checking" },
+    // Group projects into the three agreed dashboard categories.
+    function getProjectCategory(project) {
+      const status = String(project.status || "").toLowerCase();
+
+      if (status === "completed") return "done";
+
+      if (["assigned", "planned", "draft", "pending"].includes(status)) {
+        return "assigned";
+      }
+
+      return "active";
+    }
+
+    const projectGroups = [
+      { id: "active", label: "Active" },
+      { id: "assigned", label: "Assigned" },
       { id: "done", label: "Done" }
     ];
 
-    container.innerHTML = projects.map(project => {
-      const projectTasks = allTasks.filter(
-        task => task.project_id === project.id
+    // Build compact project cards without embedding task boards.
+    container.innerHTML = projectGroups.map(group => {
+      const groupProjects = allProjects.filter(
+        project => getProjectCategory(project) === group.id
       );
 
-      const completed = projectTasks.filter(
-        task => normalizeStatus(task.status) === "done"
-      ).length;
+      return `
+        <section class="freelancer-project-group freelancer-project-group-${group.id}">
+          <div class="freelancer-project-group-heading">
+            <h3>${group.label}</h3>
+            <span>${groupProjects.length}</span>
+          </div>
 
-      const progress =
-        String(project.status).toLowerCase() === "completed"
-          ? 100
-          : projectTasks.length
-            ? Math.round(completed / projectTasks.length * 100)
-            : 0;
+          <div class="freelancer-project-group-cards">
+            ${groupProjects.length
+              ? groupProjects.map(project => {
+                  const projectTasks = allTasks.filter(
+                    task => task.project_id === project.id
+                  );
 
-      const taskColumns = columns.map(column => {
-        const columnTasks = projectTasks.filter(
-          task => normalizeStatus(task.status) === column.id
-        );
+                  const completedTasks = projectTasks.filter(
+                    task => normalizeStatus(task.status) === "done"
+                  ).length;
 
-        return `
-          <div class="project-task-column">
-            <div class="project-task-heading">
-              <strong>${column.label}</strong>
-              <span>${columnTasks.length}</span>
-            </div>
+                  const progress =
+                    String(project.status || "").toLowerCase() === "completed"
+                      ? 100
+                      : projectTasks.length
+                        ? Math.round(
+                            completedTasks / projectTasks.length * 100
+                          )
+                        : 0;
 
-            ${columnTasks.length
-              ? columnTasks.map(task => `
-                <article class="project-task-card">
-                  <h4>${escapeHTML(task.title || "Untitled task")}</h4>
-                  <p>${escapeHTML(task.description || "No description")}</p>
+                  return `
+                    <article
+                      class="assigned-project-card freelancer-compact-project-card"
+                      data-project-id="${escapeHTML(project.id)}"
+                      role="button"
+                      tabindex="0"
+                      aria-label="Open project ${escapeHTML(project.title || "Untitled project")}"
+                    >
+                      <div class="assigned-project-top">
+                        <span class="assigned-project-status">
+                          ${escapeHTML(project.status || "planned")}
+                        </span>
+                        <span class="assigned-project-percent">${progress}%</span>
+                      </div>
 
-                  <div class="project-task-meta">
-                    <span>${escapeHTML(task.priority || "Medium")} priority</span>
-                    <span>${escapeHTML(task.due_date || "No deadline")}</span>
-                  </div>
+                      <h3>${escapeHTML(project.title || "Untitled project")}</h3>
 
-                  <select
-                    class="project-task-status"
-                    data-task-id="${escapeHTML(task.id)}"
-                    aria-label="Update task status"
-                  >
-                    ${columns.map(option => `
-                      <option value="${option.id}"
-                        ${option.id === column.id ? "selected" : ""}>
-                        ${option.label}
-                      </option>
-                    `).join("")}
-                  </select>
-                </article>
-              `).join("")
-              : '<p class="project-task-empty">No tasks</p>'
+                      <p class="assigned-project-description">
+                        ${escapeHTML(project.description || "No description available")}
+                      </p>
+
+                      <div class="assigned-project-progress">
+                        <div class="assigned-project-progress-heading">
+                          <span>Progress</span>
+                          <strong>${progress}%</strong>
+                        </div>
+
+                        <div class="assigned-project-track">
+                          <div
+                            class="assigned-project-fill"
+                            style="width: ${progress}%"
+                          ></div>
+                        </div>
+                      </div>
+
+                      <div class="assigned-project-footer">
+                        <span>
+                          Deadline: ${escapeHTML(project.due_date || "Not specified")}
+                        </span>
+                        <span>${projectTasks.length} tasks</span>
+                      </div>
+
+                      <span class="freelancer-project-open-hint">
+                        Open project →
+                      </span>
+                    </article>
+                  `;
+                }).join("")
+              : '<p class="freelancer-project-empty">No projects in this category.</p>'
             }
           </div>
-        `;
-      }).join("");
-
-      return `
-        <article class="assigned-project-card">
-          <div class="assigned-project-top">
-            <span class="assigned-project-status">
-              ${escapeHTML(project.status || "planned")}
-            </span>
-            <span class="assigned-project-percent">${progress}%</span>
-          </div>
-
-          <h3>${escapeHTML(project.title || "Untitled project")}</h3>
-          <p class="assigned-project-description">
-            ${escapeHTML(project.description || "No description available")}
-          </p>
-
-          <div class="assigned-project-progress">
-            <div class="assigned-project-progress-heading">
-              <span>Project progress</span>
-              <strong>${progress}%</strong>
-            </div>
-            <div class="assigned-project-track">
-              <div class="assigned-project-fill"
-                style="width:${progress}%"></div>
-            </div>
-          </div>
-
-          <div class="assigned-project-footer">
-            <span>Deadline: ${escapeHTML(project.due_date || "Not specified")}</span>
-            <span>${projectTasks.length} tasks</span>
-          </div>
-
-          <div class="project-task-board">
-            <h4 class="project-task-board-title">Project Tasks</h4>
-            <div class="project-task-columns">
-              ${taskColumns}
-            </div>
-          </div>
-        </article>
+        </section>
       `;
     }).join("");
 
-    container.querySelectorAll(".project-task-status").forEach(select => {
-      select.addEventListener("change", () => {
-        updateFreelancerTaskStatus(select);
+    // Open the project drawer when a project card is clicked.
+    container.querySelectorAll(".freelancer-compact-project-card").forEach(card => {
+      card.addEventListener("click", () => {
+        openFreelancerProject(card.dataset.projectId);
+      });
+
+      // Also allow keyboard users to open a project card.
+      card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openFreelancerProject(card.dataset.projectId);
+        }
       });
     });
 
@@ -987,6 +1406,7 @@ async function loadAssignedProjects() {
     container.innerHTML = "<p>Unable to load projects. Please refresh.</p>";
   }
 }
+
 
 
 // ========================================
@@ -1139,9 +1559,14 @@ loadFreelancerTasks();
 // ========================================
 
 
+
 async function updateFreelancerTaskStatus(select) {
-  const taskId = select.dataset.taskId;
+  const taskId = select.dataset.taskId || window.currentFreelancerTaskId;
   const newStatus = select.value;
+
+  // Remember which project and task are currently open.
+  const projectId = window.currentFreelancerProjectId;
+  const wasTaskOpen = Boolean(window.currentFreelancerTaskId);
 
   select.disabled = true;
 
@@ -1169,7 +1594,18 @@ async function updateFreelancerTaskStatus(select) {
       toast("Task status updated.");
     }
 
+    // Refresh the dashboard and its project/task data.
     await loadAssignedProjects();
+
+    // Restore the same project drawer after refreshing.
+    if (projectId) {
+      openFreelancerProject(projectId);
+
+      // Restore the same task detail panel.
+      if (wasTaskOpen) {
+        await openFreelancerTask(taskId);
+      }
+    }
 
   } catch (error) {
     console.error("Task update error:", error);
@@ -1179,8 +1615,645 @@ async function updateFreelancerTaskStatus(select) {
     }
 
     await loadAssignedProjects();
+
+    // Restore the project workspace even if the update failed.
+    if (projectId) {
+      openFreelancerProject(projectId);
+
+      if (wasTaskOpen) {
+        await openFreelancerTask(taskId);
+      }
+    }
+
+  } finally {
+    select.disabled = false;
   }
 }
+
+
+
+/* =========================================
+   FREELANCER PROJECT AND TASK DRAWER
+   ========================================= */
+
+// Keep track of the currently opened project and task.
+window.currentFreelancerProjectId = null;
+window.currentFreelancerTaskId = null;
+
+// Convert database task statuses into the three dashboard columns.
+function getFreelancerTaskStatus(status) {
+  const value = String(status || "").toLowerCase();
+
+  if (["assigned", "pending", "to_do", "blocked", "on_hold"].includes(value)) {
+    return "todo";
+  }
+
+  if (["completed", "complete", "done"].includes(value)) {
+    return "done";
+  }
+
+  return "in_progress";
+}
+
+// Open the selected project's slide-out drawer.
+function openFreelancerProject(projectId) {
+  const data = window.freelancerProjectData || {};
+  const projects = data.projects || [];
+  const tasks = data.tasks || [];
+
+  const project = projects.find(item => item.id === projectId);
+
+  if (!project) {
+    console.error("Project not found:", projectId);
+    return;
+  }
+
+  const backdrop = document.getElementById("freelancerProjectDrawer");
+  const projectView = document.getElementById("drawerProjectView");
+  const taskView = document.getElementById("drawerTaskView");
+
+  if (!backdrop || !projectView || !taskView) {
+    console.error("Project drawer HTML elements are missing.");
+    return;
+  }
+
+  window.currentFreelancerProjectId = projectId;
+  window.currentFreelancerTaskId = null;
+
+  // Show the project drawer and keep the task panel closed initially.
+  backdrop.classList.remove("hidden");
+  projectView.classList.remove("hidden");
+  taskView.classList.add("hidden");
+
+  // Fill in the project information.
+  document.getElementById("drawerProjectTitle").textContent =
+    project.title || "Untitled project";
+
+  document.getElementById("drawerProjectStatus").textContent =
+    project.status || "Not specified";
+
+  document.getElementById("drawerProjectDescription").textContent =
+    project.description || "No description available.";
+
+  document.getElementById("drawerProjectStartDate").textContent =
+    project.start_date || "Not specified";
+
+  document.getElementById("drawerProjectDueDate").textContent =
+    project.due_date || "Not specified";
+
+  const projectTasks = tasks.filter(task => task.project_id === projectId);
+
+  const completedTasks = projectTasks.filter(
+    task => getFreelancerTaskStatus(task.status) === "done"
+  ).length;
+
+  const progress =
+    String(project.status || "").toLowerCase() === "completed"
+      ? 100
+      : projectTasks.length
+        ? Math.round(completedTasks / projectTasks.length * 100)
+        : 0;
+
+  document.getElementById("drawerProjectProgress").textContent =
+    progress + "%";
+
+  document.getElementById("drawerProjectProgressFill").style.width =
+    progress + "%";
+
+  document.getElementById("drawerProjectTaskCount").textContent =
+    projectTasks.length;
+
+  // Build the three task columns.
+  const taskColumns = [
+    { id: "todo", container: "drawerTodoTasks", count: "drawerTodoCount" },
+    {
+      id: "in_progress",
+      container: "drawerInProgressTasks",
+      count: "drawerInProgressCount"
+    },
+    { id: "done", container: "drawerDoneTasks", count: "drawerDoneCount" }
+  ];
+
+  taskColumns.forEach(column => {
+    const columnTasks = projectTasks.filter(
+      task => getFreelancerTaskStatus(task.status) === column.id
+    );
+
+    const list = document.getElementById(column.container);
+    const count = document.getElementById(column.count);
+
+    if (count) count.textContent = columnTasks.length;
+
+    if (!list) return;
+
+    list.innerHTML = columnTasks.length
+      ? columnTasks.map(task => `
+          <article
+            class="project-task-card drawer-clickable-task"
+            data-task-id="${escapeHTML(task.id)}"
+            role="button"
+            tabindex="0"
+            aria-label="Open task ${escapeHTML(task.title || "Untitled task")}"
+          >
+            <h4>${escapeHTML(task.title || "Untitled task")}</h4>
+
+            <div class="project-task-meta">
+              <span>${escapeHTML(task.priority || "Medium")} priority</span>
+              <span>${escapeHTML(task.due_date || "No deadline")}</span>
+            </div>
+
+            <span class="drawer-task-open-hint">View task details →</span>
+          </article>
+        `).join("")
+      : '<p class="project-task-empty">No tasks</p>';
+  });
+
+  // Connect each task card to its nested detail panel.
+  document.querySelectorAll("#drawerProjectView .drawer-clickable-task")
+    .forEach(card => {
+      card.addEventListener("click", () => {
+        openFreelancerTask(card.dataset.taskId);
+      });
+
+      card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openFreelancerTask(card.dataset.taskId);
+        }
+      });
+    });
+
+  // Connect drawer buttons and forms once.
+  bindFreelancerDrawerControls();
+
+  // Load the Admin review history for this project.
+  loadFreelancerProjectReviewHistory(projectId);
+}
+
+
+/* =========================================
+   FREELANCER PROJECT REVIEW HISTORY
+   ========================================= */
+
+// Load the submission and Admin decision history for a project.
+async function loadFreelancerProjectReviewHistory(projectId) {
+  const container = document.getElementById("drawerProjectReviewHistory");
+
+  if (!container) return;
+
+  container.textContent = "Loading review history...";
+
+  try {
+    // Fetch the complete review history for this project.
+    const { data: reviews, error } = await authClient
+      .from("engineer_project_reviews")
+      .select("action, message, actor_role, created_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    container.replaceChildren();
+
+    if (!reviews || !reviews.length) {
+      container.textContent = "No review history yet.";
+      return;
+    }
+
+    // Display each review safely without inserting raw HTML.
+    reviews.forEach(review => {
+      const entry = document.createElement("div");
+      entry.className = "freelancer-review-entry";
+
+      const heading = document.createElement("strong");
+
+      const actionLabels = {
+        submitted: "Submitted for Admin Review",
+        approved: "Project Approved",
+        changes_requested: "Changes Requested by Admin"
+      };
+
+      heading.textContent =
+        actionLabels[review.action] || review.action;
+
+      const date = document.createElement("small");
+      date.textContent = review.created_at
+        ? new Date(review.created_at).toLocaleString()
+        : "Date unavailable";
+
+      const message = document.createElement("p");
+      message.textContent = review.message || "No additional message.";
+
+      entry.append(heading, date, message);
+      container.appendChild(entry);
+    });
+
+  } catch (error) {
+    console.error("Freelancer review history error:", error);
+    container.textContent =
+      "Could not load review history: " + error.message;
+  }
+}
+
+// Open the nested detail panel for one task.
+async function openFreelancerTask(taskId) {
+  const data = window.freelancerProjectData || {};
+  const tasks = data.tasks || [];
+
+  const task = tasks.find(item => item.id === taskId);
+
+  if (!task) {
+    console.error("Task not found:", taskId);
+    return;
+  }
+
+  const taskView = document.getElementById("drawerTaskView");
+
+  if (!taskView) return;
+
+  window.currentFreelancerTaskId = taskId;
+
+  // Display the nested panel without hiding the project workspace.
+  taskView.classList.remove("hidden");
+
+  document.getElementById("drawerTaskTitle").textContent =
+    task.title || "Untitled task";
+
+  document.getElementById("drawerTaskDescription").textContent =
+    task.description || "No description available.";
+
+  document.getElementById("drawerTaskPriority").textContent =
+    task.priority || "Medium";
+
+  document.getElementById("drawerTaskDeadline").textContent =
+    task.due_date || "Not specified";
+
+  document.getElementById("drawerTaskStatus").textContent =
+    String(task.status || "todo").replace(/_/g, " ");
+
+  // Retrieve the assigned freelancer's display name.
+  const assigneeElement = document.getElementById("drawerTaskAssignee");
+
+  if (assigneeElement) {
+    assigneeElement.textContent = "Loading...";
+
+    try {
+      const { data: profile, error } = await authClient
+        .from("profiles")
+        .select("full_name")
+        .eq("id", task.assigned_to)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      assigneeElement.textContent =
+        profile?.full_name || "Assigned freelancer";
+
+    } catch (error) {
+      console.error("Freelancer name lookup error:", error);
+      assigneeElement.textContent = "Assigned freelancer";
+    }
+  }
+
+  // Prepare the task status dropdown using the actual database status.
+  const statusSelect = document.getElementById("drawerTaskStatusSelect");
+
+  if (statusSelect) {
+    const normalizedStatus = getFreelancerTaskStatus(task.status);
+
+    const options = [
+      { value: "todo", label: "To Do" },
+      { value: "in_progress", label: "In Progress" },
+      { value: "done", label: "Done" }
+    ];
+
+    statusSelect.innerHTML = options.map(option => `
+      <option value="${option.value}"
+        ${option.value === normalizedStatus ? "selected" : ""}>
+        ${option.label}
+      </option>
+    `).join("");
+
+    // Preserve an existing special status until the freelancer changes it.
+    if (!["todo", "in_progress", "done"].includes(String(task.status).toLowerCase())) {
+      const originalOption = document.createElement("option");
+      originalOption.value = task.status;
+      originalOption.textContent = String(task.status).replace(/_/g, " ");
+      originalOption.selected = true;
+      statusSelect.appendChild(originalOption);
+    }
+  }
+
+  bindFreelancerDrawerControls();
+
+  // Load the persistent discussion history.
+  await loadFreelancerTaskComments(taskId);
+}
+
+// Load all comments belonging to the selected task.
+async function loadFreelancerTaskComments(taskId) {
+  const commentsContainer = document.getElementById("drawerTaskComments");
+
+  if (!commentsContainer) return;
+
+  commentsContainer.innerHTML = "<p>Loading comments...</p>";
+
+  try {
+    const { data: comments, error } = await authClient
+      .from("engineer_task_comments")
+      .select("id, author_name, author_role, comment_text, created_at")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+
+    if (!comments?.length) {
+      commentsContainer.innerHTML = "<p>No comments yet.</p>";
+      return;
+    }
+
+    commentsContainer.innerHTML = comments.map(comment => {
+      const commentDate = comment.created_at
+        ? new Date(comment.created_at).toLocaleString()
+        : "";
+
+      return `
+        <article class="drawer-task-comment">
+          <div class="drawer-task-comment-heading">
+            <strong>${escapeHTML(comment.author_name)}</strong>
+            <span>${escapeHTML(comment.author_role)}</span>
+          </div>
+
+          <small>${escapeHTML(commentDate)}</small>
+
+          <p>${escapeHTML(comment.comment_text)}</p>
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Task comments loading error:", error);
+    commentsContainer.innerHTML =
+      "<p>Unable to load task comments.</p>";
+  }
+}
+
+// Save a new comment to Supabase.
+async function submitFreelancerTaskComment(event) {
+  event.preventDefault();
+
+  const taskId = window.currentFreelancerTaskId;
+  const input = document.getElementById("drawerTaskCommentInput");
+  const submitButton = event.currentTarget.querySelector(
+    'button[type="submit"]'
+  );
+
+  const commentText = input?.value.trim();
+
+  if (!taskId || !commentText) return;
+
+  if (submitButton) submitButton.disabled = true;
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const user = sessionData?.session?.user;
+
+    if (!user) throw new Error("Please sign in again.");
+
+    // Retrieve the current user's own profile name and role.
+    const { data: profile, error: profileError } = await authClient
+      .from("profiles")
+      .select("full_name, role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError) throw profileError;
+
+    const role = String(profile?.role || "").toLowerCase();
+
+    if (!["admin", "freelancer"].includes(role)) {
+      throw new Error("Your account cannot comment on this task.");
+    }
+
+    const { error } = await authClient
+      .from("engineer_task_comments")
+      .insert({
+        task_id: taskId,
+        author_id: user.id,
+        author_name: profile?.full_name || user.email || "User",
+        author_role: role,
+        comment_text: commentText
+      });
+
+    if (error) throw error;
+
+    input.value = "";
+
+    await loadFreelancerTaskComments(taskId);
+
+    if (typeof toast === "function") {
+      toast("Comment added successfully.");
+    }
+
+  } catch (error) {
+    console.error("Task comment submission error:", error);
+
+    if (typeof toast === "function") {
+      toast("Unable to send comment: " + error.message);
+    }
+
+  } finally {
+    if (submitButton) submitButton.disabled = false;
+  }
+}
+
+// Connect the drawer's close, back, status, and comment controls.
+function bindFreelancerDrawerControls() {
+  const backdrop = document.getElementById("freelancerProjectDrawer");
+  const closeProject = document.getElementById("closeProjectDrawer");
+  const closeTask = document.getElementById("closeTaskDetail");
+  const backButton = document.getElementById("drawerBackToProject");
+  const statusSelect = document.getElementById("drawerTaskStatusSelect");
+  const commentForm = document.getElementById("drawerTaskCommentForm");
+
+  // Connect the project review submission button.
+  const submitProjectButton = document.getElementById("submitProjectForReview");
+
+  if (submitProjectButton && !submitProjectButton.dataset.bound) {
+    submitProjectButton.dataset.bound = "true";
+
+    submitProjectButton.addEventListener("click", () => {
+      submitFreelancerProjectForReview();
+    });
+  }
+
+
+  // Close the entire project workspace.
+  if (closeProject && !closeProject.dataset.bound) {
+    closeProject.dataset.bound = "true";
+
+    closeProject.addEventListener("click", () => {
+      closeFreelancerProjectDrawer();
+    });
+  }
+
+  // Clicking the backdrop outside the drawer closes the workspace.
+  if (backdrop && !backdrop.dataset.bound) {
+    backdrop.dataset.bound = "true";
+
+    backdrop.addEventListener("click", event => {
+      if (event.target === backdrop) {
+        closeFreelancerProjectDrawer();
+      }
+    });
+  }
+
+  // Close only the nested task panel.
+  if (closeTask && !closeTask.dataset.bound) {
+    closeTask.dataset.bound = "true";
+
+    closeTask.addEventListener("click", () => {
+      closeFreelancerTaskPanel();
+    });
+  }
+
+  // Return from task details to the project board.
+  if (backButton && !backButton.dataset.bound) {
+    backButton.dataset.bound = "true";
+
+    backButton.addEventListener("click", () => {
+      closeFreelancerTaskPanel();
+    });
+  }
+
+  // Keep the existing Supabase task update function.
+  if (statusSelect && !statusSelect.dataset.bound) {
+    statusSelect.dataset.bound = "true";
+
+    statusSelect.addEventListener("change", () => {
+      updateFreelancerTaskStatus(statusSelect);
+    });
+  }
+
+  // Submit task comments.
+  if (commentForm && !commentForm.dataset.bound) {
+    commentForm.dataset.bound = "true";
+
+    commentForm.addEventListener("submit", submitFreelancerTaskComment);
+  }
+
+  // Support Escape to close the topmost panel.
+  if (!window.freelancerDrawerEscapeBound) {
+    window.freelancerDrawerEscapeBound = true;
+
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+
+      const taskPanel = document.getElementById("drawerTaskView");
+      const projectPanel = document.getElementById("freelancerProjectDrawer");
+
+      if (taskPanel && !taskPanel.classList.contains("hidden")) {
+        closeFreelancerTaskPanel();
+      } else if (projectPanel && !projectPanel.classList.contains("hidden")) {
+        closeFreelancerProjectDrawer();
+      }
+    });
+  }
+}
+
+// Close the nested task detail panel and return to the project board.
+function closeFreelancerTaskPanel() {
+  const taskView = document.getElementById("drawerTaskView");
+
+  if (taskView) taskView.classList.add("hidden");
+
+  window.currentFreelancerTaskId = null;
+}
+
+// Close the complete project drawer.
+function closeFreelancerProjectDrawer() {
+  const backdrop = document.getElementById("freelancerProjectDrawer");
+  const taskView = document.getElementById("drawerTaskView");
+
+  if (backdrop) backdrop.classList.add("hidden");
+  if (taskView) taskView.classList.add("hidden");
+
+  window.currentFreelancerProjectId = null;
+  window.currentFreelancerTaskId = null;
+}
+
+
+/* =========================================
+   FREELANCER PROJECT REVIEW SUBMISSION
+   ========================================= */
+
+// Submit the currently open project for Admin review.
+async function submitFreelancerProjectForReview() {
+  const projectId = window.currentFreelancerProjectId;
+  const submitButton = document.getElementById("submitProjectForReview");
+  const messageElement = document.getElementById("drawerSubmissionMessage");
+
+  if (!projectId || !submitButton) return;
+
+  // Prevent repeated submissions while Supabase processes the request.
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting...";
+  
+  if (messageElement) {
+    messageElement.textContent = "Submitting your project for review...";
+  }
+
+  try {
+    const { data, error } = await authClient.rpc(
+      "submit_engineer_project",
+      { p_project_id: projectId }
+    );
+
+    if (error) throw error;
+
+    if (!data?.success) {
+      throw new Error(data?.message || "Project submission failed.");
+    }
+
+    if (typeof toast === "function") {
+      toast("Project submitted for Admin review.");
+    }
+
+    if (messageElement) {
+      messageElement.textContent = "Your project has been submitted for Admin review.";
+    }
+
+    // Refresh the project information from Supabase.
+    await loadAssignedProjects();
+
+    if (window.freelancerProjectData?.projects?.some(
+      project => project.id === projectId
+    )) {
+      openFreelancerProject(projectId);
+    }
+
+  } catch (error) {
+    console.error("Project submission error:", error);
+
+    if (messageElement) {
+      messageElement.textContent = error.message;
+    }
+
+    if (typeof toast === "function") {
+      toast("Unable to submit project: " + error.message);
+    }
+
+  } finally {
+    // Restore the button; we'll control its availability based on project status.
+    submitButton.disabled = false;
+    submitButton.textContent = "Submit for Admin Review";
+  }
+}
+
 
 // Safely display database text as HTML.
 function escapeHTML(value) {
@@ -1564,25 +2637,201 @@ document.getElementById("postProjectForm").addEventListener("submit", async e =>
   }
 });
 
-function talentCard(t){const isShort=shortlisted.includes(t.name);return `<article class="talent-card-small"><div class="talent-avatar">${t.initial}</div><h4>${escapeHTML(t.name)}</h4><p>${escapeHTML(t.title)}</p><div class="skill-tags">${t.skills.map(s=>`<span>${escapeHTML(s)}</span>`).join("")}</div><button class="mini-btn ${isShort?"applied":""}" data-shortlist="${escapeHTML(t.name)}" style="margin-top:14px">${isShort?"Shortlisted ✓":"Shortlist talent +"}</button></article>`}
-function renderTalent(){
- $("#talentDirectory").innerHTML=talent.map(talentCard).join("");bindShortlist();
-}
-function renderFeaturedTalent() {
-  const container = $("#featuredTalent");
 
-  // This section may not exist on every dashboard.
+// ==========================================
+// COMPANY PORTAL - LIVE FREELANCER TALENT DIRECTORY
+// ==========================================
+
+// Convert profile skills into a consistent array for display and searching.
+// Get skills from the extended profile, falling back to account skills.
+function getCompanyTalentSkills(profile, extendedProfile) {
+  const extendedSkills = extendedProfile?.skills;
+  const profileSkills = profile?.skills;
+
+  // Use extended skills only when they contain actual values.
+  const skills =
+    Array.isArray(extendedSkills) && extendedSkills.length > 0
+      ? extendedSkills
+      : profileSkills || [];
+
+  // Support both Supabase arrays and comma-separated profile strings.
+  if (Array.isArray(skills)) {
+    return skills
+      .map(skill => String(skill).trim())
+      .filter(Boolean);
+  }
+
+  return String(skills)
+    .split(",")
+    .map(skill => skill.trim())
+    .filter(Boolean);
+}
+
+// Build a talent card using the real freelancer account ID.
+// Build a talent card using the real freelancer account ID.
+// Shortlist buttons have been removed; profile details remain visible.
+function talentCard(profile) {
+  const name = profile.full_name || "Freelancer";
+  const initial = name.charAt(0).toUpperCase();
+  const skills = profile.displaySkills || [];
+
+  return `
+    <article class="talent-card-small">
+      <div class="talent-avatar">${escapeHTML(initial)}</div>
+
+      <h4>${escapeHTML(name)}</h4>
+
+      <p>${escapeHTML(profile.displayTitle || "Freelancer")}</p>
+
+      <div class="skill-tags">
+        ${skills.map(skill => `
+          <span>${escapeHTML(skill)}</span>
+        `).join("")}
+      </div>
+    </article>
+  `;
+}
+
+// Render the complete Talent Directory and apply the current search.
+function renderTalent() {
+  const container = document.getElementById("talentDirectory");
+
   if (!container) return;
 
-  container.innerHTML = talent
+  const filteredProfiles = companyTalentProfiles.filter(profile => {
+    const searchText = [
+      profile.full_name,
+      profile.displayTitle,
+      ...(profile.displaySkills || [])
+    ].join(" ").toLowerCase();
+
+    return searchText.includes(companyTalentSearchTerm);
+  });
+
+  container.innerHTML = filteredProfiles.length
+    ? filteredProfiles.map(talentCard).join("")
+    : '<div class="empty-state">No matching approved freelancers found.</div>';
+}
+
+// Render the first three real profiles in the Featured Talent section.
+function renderFeaturedTalent() {
+  const container = document.getElementById("featuredTalent");
+
+  if (!container) return;
+
+  container.innerHTML = companyTalentProfiles
     .slice(0, 3)
     .map(talentCard)
     .join("");
-
-  bindShortlist();
 }
-function bindShortlist(){$$("[data-shortlist]").forEach(b=>b.addEventListener("click",()=>{const name=b.dataset.shortlist;if(!shortlisted.includes(name))shortlisted.push(name);else shortlisted=shortlisted.filter(n=>n!==name);localStorage.setItem("dakshyaniTechnologiesShortlist",JSON.stringify(shortlisted));$("#shortlistCount").textContent=String(shortlisted.length+4).padStart(2,"0");renderTalent();renderFeaturedTalent();toast(shortlisted.includes(name)?"Talent added to shortlist.":"Removed from shortlist.");}))}
-$("#talentSearch").addEventListener("input",e=>{$("#talentDirectory").innerHTML=talent.filter(t=>(t.name+" "+t.title+" "+t.skills.join(" ")).toLowerCase().includes(e.target.value.toLowerCase())).map(talentCard).join("")||'<div class="empty-state">No matching talent found.</div>';bindShortlist()});
+// Load approved freelancer accounts and their extended profile information.
+// Load approved freelancer accounts and their extended profile information.
+async function loadCompanyTalentDirectory() {
+  const directory = document.getElementById("talentDirectory");
+  const featured = document.getElementById("featuredTalent");
+
+  if (!directory) {
+    console.error("[Talent Directory] #talentDirectory element not found.");
+    return;
+  }
+
+  directory.innerHTML =
+    '<div class="empty-state">Loading approved freelancers...</div>';
+
+  const client = window.deekshaClient;
+
+  try {
+    // Get the currently logged-in company account.
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // Retrieve only approved freelancer accounts.
+    const { data: freelancers, error: freelancerError } = await client
+      .from("profiles")
+      .select("id,full_name,email,professional_title,skills,about")
+      .eq("role", "freelancer")
+      .eq("account_status", "approved")
+      .order("full_name", { ascending: true });
+
+    if (freelancerError) throw freelancerError;
+
+    const freelancerIds = (freelancers || []).map(person => person.id);
+
+    // Load the extended profile information for those freelancers.
+    let extendedProfiles = [];
+
+    if (freelancerIds.length > 0) {
+      const { data, error } = await client
+        .from("freelancer_profiles")
+        .select("user_id,professional_title,skills,bio,github_url,linkedin_url,portfolio_url")
+        .in("user_id", freelancerIds);
+
+      if (error) throw error;
+
+      extendedProfiles = data || [];
+    }
+
+    const extendedProfileMap = new Map(
+      extendedProfiles.map(profile => [profile.user_id, profile])
+    );
+
+    // Combine account and extended profile information.
+    companyTalentProfiles = (freelancers || []).map(profile => {
+      const extendedProfile = extendedProfileMap.get(profile.id) || {};
+
+      return {
+        ...profile,
+        displayTitle:
+          extendedProfile.professional_title ||
+          profile.professional_title ||
+          "Freelancer",
+        displaySkills: getCompanyTalentSkills(profile, extendedProfile),
+        about:
+          extendedProfile.bio ||
+          profile.about ||
+          "",
+        github_url: extendedProfile.github_url || "",
+        linkedin_url: extendedProfile.linkedin_url || "",
+        portfolio_url: extendedProfile.portfolio_url || ""
+      };
+    });
+
+    // Make the loaded profiles available to other Company Portal features.
+    window.companyTalentData = companyTalentProfiles;
+
+    renderTalent();
+    renderFeaturedTalent();
+
+    if (companyTalentProfiles.length === 0 && featured) {
+      featured.innerHTML =
+        '<div class="empty-state">No approved freelancer profiles are available yet.</div>';
+    }
+
+  } catch (error) {
+    console.error("Company Talent Directory error:", error);
+
+    directory.innerHTML =
+      '<div class="empty-state">Unable to load freelancers. Please check the console.</div>';
+
+    if (featured) {
+      featured.innerHTML =
+        '<div class="empty-state">Unable to load featured freelancers.</div>';
+    }
+  }
+}
+
+// Search the real freelancer directory by name, title, or skill.
+const talentSearchInput = document.getElementById("talentSearch");
+
+if (talentSearchInput) {
+  talentSearchInput.addEventListener("input", event => {
+    companyTalentSearchTerm = event.target.value.trim().toLowerCase();
+    renderTalent();
+  });
+}
 
 async function renderCompanyProjects() {
   const container = document.getElementById("companyProjectList");
@@ -1944,13 +3193,371 @@ renderManpowerRequests();
 
 // Factory dashboard: demo-only local request storage.
 let factoryRequests=JSON.parse(localStorage.getItem('dakshyaniFactoryRequests')||'[]');
-function renderFactoryRequests(){
- const list=document.querySelector('#factoryRequestHistory');
- if(list)list.innerHTML=factoryRequests.length?factoryRequests.map(r=>`<article class="project-item"><div><h4>${escapeHTML(r.company)} · ${escapeHTML(r.count)} people</h4><p>${escapeHTML(r.roles)} · ${escapeHTML(r.location)}</p><div class="project-meta"><span>Contact: ${escapeHTML(r.contact)}</span><span>${escapeHTML(r.email)}</span><span>${escapeHTML(r.phone)}</span></div></div><span class="status">Saved</span></article>`).join(''):'<div class="empty-state">No factory manpower requests submitted yet.</div>';
- const count=document.querySelector('#factoryRequestCount');if(count)count.textContent=String(factoryRequests.length).padStart(2,'0');
+// Display Factory manpower request history with live database statuses.
+function renderFactoryRequests() {
+  const list = document.querySelector("#factoryRequestHistory");
+
+  if (list) {
+    list.innerHTML = factoryRequests.length
+      ? factoryRequests.map(request => {
+          // Use the saved Supabase status, with a fallback for older browser records.
+          const status = String(request.status || "submitted")
+            .replace(/_/g, " ");
+
+          return `
+            <article class="project-item">
+              <div>
+                <h4>
+                  ${escapeHTML(request.company)} ·
+                  ${escapeHTML(request.count)} people
+                </h4>
+
+                <p>
+                  ${escapeHTML(request.roles)} ·
+                  ${escapeHTML(request.location)}
+                </p>
+
+                <div class="project-meta">
+                  <span>Contact: ${escapeHTML(request.contact)}</span>
+                  <span>${escapeHTML(request.email)}</span>
+                  <span>${escapeHTML(request.phone)}</span>
+                </div>
+
+                <!-- Show recruitment progress updated by Admin. -->
+                <div class="project-meta factory-recruitment-progress">
+                  <span>
+                    Required: ${escapeHTML(request.count ?? 0)}
+                  </span>
+
+                  <span>
+                    Shortlisted: ${escapeHTML(request.shortlisted_count ?? 0)}
+                  </span>
+
+                  <span>
+                    Placed: ${escapeHTML(request.placed_count ?? 0)}
+                  </span>
+                </div>
+
+                ${request.recruitment_notes ? `
+                  <p class="factory-recruitment-notes">
+                    <strong>Recruitment Update:</strong>
+                    ${escapeHTML(request.recruitment_notes)}
+                  </p>
+                ` : ""}
+              </div>
+
+              <span class="status">${escapeHTML(status)}</span>
+            </article>
+          `;
+        }).join("")
+      : '<div class="empty-state">No factory manpower requests submitted yet.</div>';
+  }
+
+  // Update the total number of Factory requests.
+  const count = document.querySelector("#factoryRequestCount");
+
+  if (count) {
+    count.textContent = String(factoryRequests.length).padStart(2, "0");
+  }
 }
-const factoryManpowerForm=document.querySelector('#factoryManpowerForm');
-if(factoryManpowerForm){factoryManpowerForm.addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(factoryManpowerForm).entries());factoryRequests.unshift({...data,created:new Date().toISOString()});localStorage.setItem('dakshyaniFactoryRequests',JSON.stringify(factoryRequests));factoryManpowerForm.reset();renderFactoryRequests();toast('Factory manpower request saved in this browser demo.');});}
+
+// Load Factory manpower requests from Supabase and preserve older browser history.
+async function loadFactoryRequests() {
+  try {
+    // Get the currently signed-in Factory account.
+    const { data: { user }, error: authError } =
+      await authClient.auth.getUser();
+
+    if (authError) throw authError;
+
+    if (!user) {
+      throw new Error("Please sign in again to load your request history.");
+    }
+
+    // Fetch this Factory account's requests from Supabase.
+    const { data: requests, error } = await authClient
+      .from("manpower_requests")
+      .select("*")
+      .eq("factory_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    // Convert Supabase records into the format used by the existing history display.
+    const savedRequests = (requests || []).map(request => ({
+      id: request.id,
+      company: request.facility_name,
+      contact: request.contact_person,
+      email: request.contact_email,
+      phone: request.contact_phone || "",
+      count: request.headcount,
+      roles: request.roles_required,
+      location: request.location,
+      shift: request.shift_details || "",
+      notes: request.notes || "",
+      created: request.created_at,
+      status: request.status,
+
+      // Include recruitment progress received from Supabase.
+      shortlisted_count: request.shortlisted_count ?? 0,
+      placed_count: request.placed_count ?? 0,
+      recruitment_notes: request.recruitment_notes || ""
+    }));
+
+    // Use only the requests currently saved in Supabase.
+    // This prevents deleted requests from reappearing from old browser storage.
+    factoryRequests = savedRequests.sort(
+      (a, b) => new Date(b.created || 0) - new Date(a.created || 0)
+    );
+
+    // Replace old browser history with the current Supabase records.
+    localStorage.setItem(
+      "dakshyaniFactoryRequests",
+      JSON.stringify(factoryRequests)
+    );
+
+    // Keep the combined history available in this browser.
+    localStorage.setItem(
+      "dakshyaniFactoryRequests",
+      JSON.stringify(factoryRequests)
+    );
+
+    renderFactoryRequests();
+    // Refresh the Currently Working Candidates section.
+    await loadFactoryWorkingCandidates();
+
+  } catch (error) {
+    console.error("Factory request history loading error:", error);
+    toast(error.message || "Unable to load Factory request history.");
+
+    // Continue displaying older browser history if Supabase loading fails.
+    renderFactoryRequests();
+  }
+}
+
+
+// Load candidates placed against this Factory's manpower requests.
+async function loadFactoryWorkingCandidates() {
+  const container = document.getElementById(
+    "factoryWorkingCandidatesList"
+  );
+
+  if (!container) return;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading candidates...</div>';
+
+  try {
+    // Identify the currently signed-in Factory account.
+    const { data: { user }, error: authError } =
+      await authClient.auth.getUser();
+
+    if (authError) throw authError;
+
+    if (!user) {
+      throw new Error("Please sign in again to view candidates.");
+    }
+
+    // Retrieve only this Factory's manpower request IDs.
+    const { data: requests, error: requestError } = await authClient
+      .from("manpower_requests")
+      .select("id")
+      .eq("factory_id", user.id);
+
+    if (requestError) throw requestError;
+
+    const requestIds = (requests || []).map(request => request.id);
+
+    
+    if (requestIds.length === 0) {
+      // Reset the candidate count when no requests exist.
+      const candidateCount = document.getElementById(
+        "factoryWorkingCandidatesCount"
+      );
+
+      if (candidateCount) {
+        candidateCount.textContent = "00";
+      }
+
+      container.innerHTML =
+        '<div class="empty-state">No currently working candidates yet.</div>';
+      return;
+    }
+
+
+    // Fetch candidates linked to this Factory's requests.
+    const { data: candidates, error: candidateError } = await authClient
+      .from("manpower_candidates")
+      .select("id, candidate_name, photo_url, manpower_request_id")
+      .in("manpower_request_id", requestIds)
+      .order("created_at", { ascending: false });
+
+    if (candidateError) throw candidateError;
+    // Update the total number of individual working candidates.
+    const candidateCount = document.getElementById(
+      "factoryWorkingCandidatesCount"
+    );
+
+    if (candidateCount) {
+      candidateCount.textContent = String(
+        (candidates || []).length
+      ).padStart(2, "0");
+    }
+
+    if (!candidates || candidates.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No currently working candidates yet.</div>';
+      return;
+    }
+
+    // Generate temporary private photo URLs for the candidate cards.
+    const candidateCards = await Promise.all(
+      candidates.map(async candidate => {
+        let photoUrl = "";
+
+        if (candidate.photo_url) {
+          const { data: signedPhoto, error: photoError } =
+            await authClient.storage
+              .from("manpower-candidate-photos")
+              .createSignedUrl(candidate.photo_url, 3600);
+
+          if (photoError) {
+            console.error("Candidate photo loading error:", photoError);
+          } else {
+            photoUrl = signedPhoto.signedUrl;
+          }
+        }
+
+        return `
+          <article class="project-item factory-candidate-card">
+            <div class="factory-candidate-photo">
+              ${
+                photoUrl
+                  ? `<img src="${escapeHTML(photoUrl)}" alt="${escapeHTML(candidate.candidate_name)}">`
+                  : "👤"
+              }
+            </div>
+
+            <h4>${escapeHTML(candidate.candidate_name)}</h4>
+          </article>
+        `;
+      })
+    );
+
+    // Display the candidate cards.
+    container.innerHTML = candidateCards.join("");
+
+  } catch (error) {
+    console.error("Factory candidate loading error:", error);
+
+    container.innerHTML =
+      `<div class="empty-state">Unable to load candidates: ${escapeHTML(error.message)}</div>`;
+  }
+}
+
+// Connect the Factory manpower form to Supabase.
+const factoryManpowerForm = document.querySelector("#factoryManpowerForm");
+
+if (factoryManpowerForm) {
+  factoryManpowerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const submitButton = factoryManpowerForm.querySelector(
+      'button[type="submit"]'
+    );
+
+    if (submitButton) submitButton.disabled = true;
+
+    try {
+      // Get the currently signed-in Factory account.
+      const { data: { user }, error: authError } =
+        await authClient.auth.getUser();
+
+      if (authError) throw authError;
+
+      if (!user) {
+        throw new Error("Please sign in again before submitting your request.");
+      }
+
+      // Read all values entered in the manpower form.
+      const data = Object.fromEntries(
+        new FormData(factoryManpowerForm).entries()
+      );
+
+      // Combine additional requirement details into the existing notes column.
+      const additionalDetails = [
+        data.skills ? `Skills required: ${data.skills}` : "",
+        data.experience ? `Experience: ${data.experience}` : "",
+        data.qualification ? `Qualification: ${data.qualification}` : "",
+        data.salary ? `Salary offered: ${data.salary}` : "",
+        data.notes ? `Additional requirements: ${data.notes}` : ""
+      ].filter(Boolean).join("\n");
+
+      // Match the form fields to the existing manpower_requests columns.
+      const requestRecord = {
+        factory_id: user.id,
+        facility_name: data.company.trim(),
+        contact_person: data.contact.trim(),
+        contact_email: data.email.trim(),
+        contact_phone: data.phone.trim(),
+        roles_required: data.roles.trim(),
+        headcount: Number(data.count),
+        location: data.location.trim(),
+        shift_details: data.shift || null,
+        expected_start_date: data.joining_date || null,
+        notes: additionalDetails || null
+      };
+
+      // Save the manpower request in Supabase.
+      const { data: savedRequest, error: saveError } = await authClient
+        .from("manpower_requests")
+        .insert(requestRecord)
+        .select()
+        .single();
+
+      if (saveError) throw saveError;
+
+      // Keep the current browser history display working.
+      const historyRecord = {
+        id: savedRequest.id,
+        company: savedRequest.facility_name,
+        contact: savedRequest.contact_person,
+        email: savedRequest.contact_email,
+        phone: savedRequest.contact_phone,
+        count: savedRequest.headcount,
+        roles: savedRequest.roles_required,
+        location: savedRequest.location,
+        shift: savedRequest.shift_details || "",
+        notes: savedRequest.notes || "",
+        created: savedRequest.created_at
+      };
+
+      factoryRequests.unshift(historyRecord);
+
+      localStorage.setItem(
+        "dakshyaniFactoryRequests",
+        JSON.stringify(factoryRequests)
+      );
+
+      // Clear the form only after Supabase confirms successful submission.
+      factoryManpowerForm.reset();
+
+      renderFactoryRequests();
+
+      toast("Factory manpower request submitted successfully.");
+
+    } catch (error) {
+      console.error("Factory manpower submission error:", error);
+
+      toast(error.message || "Unable to submit manpower request.");
+
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  });
+}
+
+// Display the existing browser request history.
 renderFactoryRequests();
 
 // Contact enquiry prototype. Replace with a secure backend/email integration before going live.
@@ -2589,6 +4196,1133 @@ async function loadAdminJobReviews() {
   }
 }
 
+// Load all Factory manpower requests for Admin review.
+async function loadAdminManpowerRequests() {
+  const container = document.getElementById("adminManpowerRequestList");
+
+    // Stop if the Admin Manpower Requests panel is unavailable.
+  if (!container) return;
+  // Get the Factory details drawer elements.
+  const factoryDrawerOverlay = document.getElementById(
+    "adminFactoryDrawerOverlay"
+  );
+  const factoryDrawerClose = document.getElementById(
+    "adminFactoryDrawerClose"
+  );
+
+  // Bind drawer closing controls only once.
+  if (
+    factoryDrawerOverlay &&
+    factoryDrawerClose &&
+    factoryDrawerOverlay.dataset.closeHandlerBound !== "true"
+  ) {
+    factoryDrawerOverlay.dataset.closeHandlerBound = "true";
+
+    // Close the drawer using the close button.
+    factoryDrawerClose.addEventListener("click", () => {
+      factoryDrawerOverlay.classList.add("hidden");
+      factoryDrawerOverlay.setAttribute("aria-hidden", "true");
+    });
+
+    // Close only when the dark background itself is clicked.
+    factoryDrawerOverlay.addEventListener("click", event => {
+      if (event.target === factoryDrawerOverlay) {
+        factoryDrawerOverlay.classList.add("hidden");
+        factoryDrawerOverlay.setAttribute("aria-hidden", "true");
+      }
+    });
+
+    // Allow the Escape key to close the drawer.
+    document.addEventListener("keydown", event => {
+      if (
+        event.key === "Escape" &&
+        !factoryDrawerOverlay.classList.contains("hidden")
+      ) {
+        factoryDrawerOverlay.classList.add("hidden");
+        factoryDrawerOverlay.setAttribute("aria-hidden", "true");
+      }
+    });
+  }
+
+  // Bind the status update handler only once.
+  if (container.dataset.statusHandlerBound !== "true") {
+    container.dataset.statusHandlerBound = "true";
+
+    // Listen at document level so controls work inside the Factory drawer too.
+    document.addEventListener("change", async function(event) {
+      const select = event.target.closest(
+        ".admin-manpower-status-select"
+      );
+
+      if (!select) return;
+
+      const requestId = select.dataset.requestId;
+      const newStatus = select.value;
+      const previousStatus = select.dataset.previousStatus;
+
+      if (!requestId || !newStatus) return;
+
+      try {
+        select.disabled = true;
+
+        // Save the selected status in Supabase.
+        const { data: updatedRequest, error } = await authClient
+          .from("manpower_requests")
+          .update({
+            status: newStatus,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", requestId)
+          .select("id");
+
+        if (error) throw error;
+
+        if (!updatedRequest || updatedRequest.length === 0) {
+          throw new Error("The request status was not updated.");
+        }
+
+        toast("Manpower request status updated successfully.");
+
+        // Refresh the request cards and Admin statistics.
+        await loadAdminManpowerRequests();
+
+      } catch (error) {
+        console.error("Manpower request status update error:", error);
+
+        // Restore the previous selection if the update fails.
+        select.value = previousStatus || "submitted";
+
+        toast(error.message || "Unable to update request status.");
+
+      } finally {
+        select.disabled = false;
+      }
+    });
+  }
+        // Bind the Add Candidate handler only once.
+        if (container.dataset.candidateHandlerBound !== "true") {
+          container.dataset.candidateHandlerBound = "true";
+  
+          // Listen at document level so candidate forms work inside the drawer.
+          document.addEventListener("click", async function(event) {
+            const button = event.target.closest(".admin-add-candidate-btn");
+  
+            if (!button) return;
+  
+            const requestId = button.dataset.requestId;
+            const card = button.closest(".admin-manpower-request-card");
+  
+            if (!requestId || !card) return;
+  
+            const nameInput = card.querySelector(".admin-candidate-name");
+            const photoInput = card.querySelector(".admin-candidate-photo");
+  
+            const candidateName = nameInput.value.trim();
+            const photoFile = photoInput.files[0];
+  
+            // Validate candidate details before uploading.
+            if (!candidateName || !photoFile) {
+              toast("Enter the candidate name and select a photo.");
+              return;
+            }
+  
+            const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+  
+            if (!allowedTypes.includes(photoFile.type)) {
+              toast("Please select a JPG, PNG or WebP photo.");
+              return;
+            }
+  
+            if (photoFile.size > 2 * 1024 * 1024) {
+              toast("Candidate photo must be smaller than 2 MB.");
+              return;
+            }
+  
+            const extension = {
+              "image/jpeg": "jpg",
+              "image/png": "png",
+              "image/webp": "webp"
+            }[photoFile.type];
+  
+            // Track uploaded photo and candidate record separately for safe cleanup.
+            let photoPath = null;
+            let candidateSaved = false;
+            button.disabled = true;
+            button.textContent = "Adding Candidate...";
+  
+            try {
+              // Check the current placed count and manpower limit.
+              const { data: request, error: requestError } = await authClient
+                .from("manpower_requests")
+                .select("headcount, placed_count")
+                .eq("id", requestId)
+                .single();
+  
+              if (requestError) throw requestError;
+  
+              const currentPlaced = Number(request.placed_count || 0);
+              const requiredCount = Number(request.headcount || 0);
+  
+              if (currentPlaced >= requiredCount) {
+                throw new Error("All required manpower positions are already filled.");
+              }
+  
+              // Upload the candidate photo into this request's private folder.
+              photoPath =
+                `${requestId}/${Date.now()}-candidate.${extension}`;
+  
+              const { error: uploadError } = await authClient.storage
+                .from("manpower-candidate-photos")
+                .upload(photoPath, photoFile, {
+                  contentType: photoFile.type,
+                  upsert: false
+                });
+  
+              if (uploadError) throw uploadError;
+  
+              // Save the candidate name and private photo path.
+              const { error: candidateError } = await authClient
+                .from("manpower_candidates")
+                .insert({
+                  manpower_request_id: requestId,
+                  candidate_name: candidateName,
+                  photo_url: photoPath
+                });
+  
+              if (candidateError) throw candidateError;
+              // Confirm the candidate record was successfully saved.
+              candidateSaved = true;
+  
+              // Increase the placed count for this Factory request.
+              const { error: countError } = await authClient
+                .from("manpower_requests")
+                .update({
+                  placed_count: currentPlaced + 1,
+                  updated_at: new Date().toISOString()
+                })
+                .eq("id", requestId);
+  
+              if (countError) throw countError;
+  
+              toast("Candidate added successfully.");
+  
+              // Reload the Admin requests and recruitment analytics.
+              await loadAdminManpowerRequests();
+  
+            } catch (error) {
+              console.error("Add candidate error:", error);
+  
+              // Remove the uploaded photo only if the candidate record was not saved.
+              if (photoPath && !candidateSaved) {
+                await authClient.storage
+                  .from("manpower-candidate-photos")
+                  .remove([photoPath]);
+              }
+  
+              toast(error.message || "Unable to add candidate.");
+  
+            } finally {
+              button.disabled = false;
+              button.textContent = "Add Candidate";
+            }
+          });
+        }
+
+    // Bind recruitment and candidate click handlers only once.
+    if (container.dataset.recruitmentClickHandlerBound !== "true") {
+      container.dataset.recruitmentClickHandlerBound = "true";
+
+      // Listen at document level so drawer buttons work after the content is moved.
+      document.addEventListener("click", async function(event) {
+
+      const button = event.target.closest(
+        ".admin-save-recruitment-btn"
+      );
+
+      if (!button) return;
+
+      const requestId = button.dataset.requestId;
+      const card = button.closest(".admin-manpower-request-card");
+
+      if (!requestId || !card) return;
+
+      // Read recruitment values from this request card only.
+      const shortlistedInput = card.querySelector(".admin-shortlisted-count");
+      const placedInput = card.querySelector(".admin-placed-count");
+      const notesInput = card.querySelector(".admin-recruitment-notes");
+
+      const headcount = Number(shortlistedInput.max);
+      const shortlistedCount = Number(shortlistedInput.value);
+      const placedCount = Number(placedInput.value);
+      const recruitmentNotes = notesInput.value.trim();
+
+      // Validate all recruitment counts before saving.
+      if (
+        shortlistedInput.value === "" ||
+        placedInput.value === "" ||
+        !Number.isInteger(shortlistedCount) ||
+        !Number.isInteger(placedCount) ||
+        shortlistedCount < 0 ||
+        placedCount < 0 ||
+        shortlistedCount > headcount ||
+        placedCount > shortlistedCount
+      ) {
+        toast("Check the recruitment counts. Placed cannot exceed shortlisted or required manpower.");
+        return;
+      }
+
+      try {
+        button.disabled = true;
+        button.textContent = "Saving...";
+
+        // Save recruitment progress to Supabase.
+        const { data: updatedRequest, error } = await authClient
+          .from("manpower_requests")
+          .update({
+            shortlisted_count: shortlistedCount,
+            placed_count: placedCount,
+            recruitment_notes: recruitmentNotes,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", requestId)
+          .select("id");
+
+        if (error) throw error;
+
+        if (!updatedRequest || updatedRequest.length === 0) {
+          throw new Error("Recruitment progress was not updated.");
+        }
+
+        toast("Recruitment progress saved successfully.");
+
+        // Reload the Admin cards with the latest saved values.
+        await loadAdminManpowerRequests();
+
+      } catch (error) {
+        console.error("Recruitment progress save error:", error);
+        toast(error.message || "Unable to save recruitment progress.");
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "Save Recruitment Progress";
+      }
+      });
+    }
+
+  // Show a loading message while Supabase is queried.
+  container.innerHTML =
+    '<div class="empty-state">Loading Factory manpower requests...</div>';
+
+  try {
+    // Fetch all Factory manpower requests from Supabase.
+    const { data: requests, error } = await authClient
+      .from("manpower_requests")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+        // Keep all submitted manpower requests available for grouping.
+    const allRequests = requests || [];
+
+    // Fetch every registered Factory profile, including companies
+    // that have not submitted a manpower request yet.
+    let factoryProfilesByUserId = new Map();
+
+    const {
+      data: factoryProfiles,
+      error: factoryProfilesError
+    } = await authClient
+      .from("factory_profiles")
+      .select("*");
+
+    if (factoryProfilesError) {
+      console.error(
+        "Error loading Factory profiles:",
+        factoryProfilesError
+      );
+
+      throw factoryProfilesError;
+    }
+
+    // Index registered Factory profiles by their account user ID.
+    factoryProfilesByUserId = new Map(
+      (factoryProfiles || []).map(profile => [
+        profile.user_id,
+        profile
+      ])
+    );
+
+    // Read account approval status separately from the Factory business profile.
+    const factoryAccountStatusByUserId = new Map();
+    const registeredFactoryIds = (factoryProfiles || [])
+      .map(profile => profile.user_id)
+      .filter(Boolean);
+
+    if (registeredFactoryIds.length) {
+      const { data: factoryAccounts, error: factoryAccountsError } = await authClient
+        .from("profiles")
+        .select("id, account_status, role")
+        .in("id", registeredFactoryIds);
+
+      if (factoryAccountsError) {
+        // The directory can still load if profile-status visibility is restricted.
+        console.warn("Factory account status could not be loaded:", factoryAccountsError);
+      } else {
+        (factoryAccounts || []).forEach(account => {
+          factoryAccountStatusByUserId.set(account.id, account);
+        });
+      }
+    }
+
+    // Load candidate records centrally and keep each candidate linked to its request.
+    const manpowerRequestIds = allRequests
+      .map(request => request.id)
+      .filter(Boolean);
+    const candidatesByRequestId = new Map();
+
+    if (manpowerRequestIds.length) {
+      const { data: candidateRows, error: candidateRowsError } = await authClient
+        .from("manpower_candidates")
+        .select("id, candidate_name, photo_url, manpower_request_id")
+        .in("manpower_request_id", manpowerRequestIds)
+        .order("created_at", { ascending: false });
+
+      if (candidateRowsError) {
+        // Keep Factory Directory and recruitment tracking usable if candidate access is restricted.
+        console.error("Admin candidate records could not be loaded:", candidateRowsError);
+      }
+
+      // Create temporary signed URLs because candidate photos are stored privately.
+      await Promise.all((candidateRows || []).map(async candidate => {
+        let photoUrl = "";
+
+        if (candidate.photo_url) {
+          const { data: signedPhoto, error: signedPhotoError } = await authClient.storage
+            .from("manpower-candidate-photos")
+            .createSignedUrl(candidate.photo_url, 3600);
+
+          if (signedPhotoError) {
+            console.error("Admin candidate photo loading error:", signedPhotoError);
+          } else {
+            photoUrl = signedPhoto?.signedUrl || "";
+          }
+        }
+
+        const requestCandidates = candidatesByRequestId.get(candidate.manpower_request_id) || [];
+        requestCandidates.push({ ...candidate, photoUrl });
+        candidatesByRequestId.set(candidate.manpower_request_id, requestCandidates);
+      }));
+    }
+        // Calculate overall Factory recruitment statistics.
+    // Cancelled requests are excluded from recruitment totals.
+    const activeRequests = allRequests.filter(
+      request => request.status !== "cancelled"
+    );
+
+    const totalRequired = activeRequests.reduce(
+      (total, request) => total + Number(request.headcount || 0),
+      0
+    );
+
+    const totalShortlisted = activeRequests.reduce(
+      (total, request) => total + Number(request.shortlisted_count || 0),
+      0
+    );
+
+    const totalPlaced = activeRequests.reduce(
+      (total, request) => total + Number(request.placed_count || 0),
+      0
+    );
+
+    const remainingVacancies = Math.max(
+      0,
+      totalRequired - totalPlaced
+    );
+
+    const placementPercentage = totalRequired > 0
+      ? Math.round((totalPlaced / totalRequired) * 100)
+      : 0;
+
+        // Prepare analytics filters while retaining each current selection on refresh.
+    const companyFilter = document.getElementById("adminFactoryAnalyticsCompanyFilter");
+    const unitFilter = document.getElementById("adminFactoryAnalyticsUnitFilter");
+    const requestFilter = document.getElementById("adminFactoryAnalyticsRequestFilter");
+    const fromDateFilter = document.getElementById("adminFactoryAnalyticsFromDate");
+    const toDateFilter = document.getElementById("adminFactoryAnalyticsToDate");
+    const resetFiltersButton = document.getElementById("adminFactoryAnalyticsReset");
+
+    const selectedCompany = companyFilter?.value || "";
+    const selectedUnit = unitFilter?.value || "";
+    const selectedRequest = requestFilter?.value || "";
+
+    if (companyFilter) {
+      const companies = (factoryProfiles || []).map(profile => ({
+        id: profile.user_id,
+        name: profile.organization_name || profile.factory_unit_name || "Unnamed Factory"
+      })).sort((a, b) => a.name.localeCompare(b.name));
+
+      companyFilter.innerHTML = '<option value="">All companies</option>' +
+        companies.map(company => `
+          <option value="${escapeHTML(company.id)}">${escapeHTML(company.name)}</option>
+        `).join("");
+      companyFilter.value = selectedCompany;
+    }
+
+    if (unitFilter) {
+      const units = [...new Set((factoryProfiles || [])
+        .map(profile => profile.factory_unit_name)
+        .filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+      unitFilter.innerHTML = '<option value="">All units</option>' +
+        units.map(unit => `
+          <option value="${escapeHTML(unit)}">${escapeHTML(unit)}</option>
+        `).join("");
+      unitFilter.value = selectedUnit;
+    }
+
+    if (requestFilter) {
+      requestFilter.innerHTML = '<option value="">All requests</option>' +
+        activeRequests.map(request => {
+          const profile = factoryProfilesByUserId.get(request.factory_id);
+          const companyName = profile?.organization_name || "Factory";
+          const requestName = request.facility_name || request.roles_required || "Manpower request";
+          return `
+            <option value="${escapeHTML(request.id)}">
+              ${escapeHTML(companyName)} — ${escapeHTML(requestName)}
+            </option>
+          `;
+        }).join("");
+      requestFilter.value = selectedRequest;
+    }
+
+    // Render the report from the currently selected filters.
+    const factoryReportContainer = document.getElementById(
+      "adminFactoryRecruitmentReport"
+    );
+
+    container._renderAdminFactoryRecruitmentReport = function() {
+      if (!factoryReportContainer) return;
+
+      const companyId = companyFilter?.value || "";
+      const unitName = unitFilter?.value || "";
+      const requestId = requestFilter?.value || "";
+      const fromDate = fromDateFilter?.value || "";
+      const toDate = toDateFilter?.value || "";
+
+      const filteredRequests = activeRequests.filter(request => {
+        const profile = factoryProfilesByUserId.get(request.factory_id);
+        const requestDate = request.created_at
+          ? String(request.created_at).slice(0, 10)
+          : "";
+
+        if (companyId && request.factory_id !== companyId) return false;
+        if (unitName && profile?.factory_unit_name !== unitName) return false;
+        if (requestId && request.id !== requestId) return false;
+        if (fromDate && (!requestDate || requestDate < fromDate)) return false;
+        if (toDate && (!requestDate || requestDate > toDate)) return false;
+        return true;
+      });
+
+      const reportGroups = new Map();
+      filteredRequests.forEach(request => {
+        const factoryId = request.factory_id || request.id;
+        if (!reportGroups.has(factoryId)) {
+          const profile = factoryProfilesByUserId.get(factoryId);
+          reportGroups.set(factoryId, {
+            factoryName: profile?.organization_name || request.facility_name || "Unnamed Factory",
+            required: 0,
+            shortlisted: 0,
+            placed: 0
+          });
+        }
+
+        const group = reportGroups.get(factoryId);
+        group.required += Number(request.headcount || 0);
+        group.shortlisted += Number(request.shortlisted_count || 0);
+        group.placed += Number(request.placed_count || 0);
+      });
+
+      const reports = Array.from(reportGroups.values());
+      factoryReportContainer.innerHTML = reports.length
+        ? reports.map(factory => {
+            const remaining = Math.max(0, factory.required - factory.placed);
+            const percentage = factory.required > 0
+              ? Math.round((factory.placed / factory.required) * 100)
+              : 0;
+
+            return `
+              <article class="project-item admin-factory-report-card">
+                <div>
+                  <h4>${escapeHTML(factory.factoryName)}</h4>
+                  <div class="project-meta">
+                    <span>Required: ${factory.required}</span>
+                    <span>Shortlisted: ${factory.shortlisted}</span>
+                    <span>Placed: ${factory.placed}</span>
+                    <span>Remaining: ${remaining}</span>
+                  </div>
+                  <div class="project-meta">
+                    <strong>Placement Progress: ${percentage}%</strong>
+                  </div>
+                  <div class="admin-factory-card-progress">
+                    <span style="width:${percentage}%"></span>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join("")
+        : '<div class="empty-state">No recruitment records match the selected filters.</div>';
+    };
+
+    // Filter controls always call the latest report renderer after data refreshes.
+    [companyFilter, unitFilter, requestFilter, fromDateFilter, toDateFilter].forEach(control => {
+      if (control && control.dataset.filterHandlerBound !== "true") {
+        control.dataset.filterHandlerBound = "true";
+        control.addEventListener("change", () => {
+          container._renderAdminFactoryRecruitmentReport?.();
+        });
+      }
+    });
+
+    if (resetFiltersButton && resetFiltersButton.dataset.filterHandlerBound !== "true") {
+      resetFiltersButton.dataset.filterHandlerBound = "true";
+      resetFiltersButton.addEventListener("click", () => {
+        if (companyFilter) companyFilter.value = "";
+        if (unitFilter) unitFilter.value = "";
+        if (requestFilter) requestFilter.value = "";
+        if (fromDateFilter) fromDateFilter.value = "";
+        if (toDateFilter) toDateFilter.value = "";
+        container._renderAdminFactoryRecruitmentReport?.();
+      });
+    }
+
+    container._renderAdminFactoryRecruitmentReport();
+
+    // Update Recruitment Analytics in Admin Overview.
+    const analyticsElements = {
+      required: document.getElementById("adminTotalManpowerRequired"),
+      shortlisted: document.getElementById("adminTotalShortlisted"),
+      placed: document.getElementById("adminTotalPlaced"),
+      remaining: document.getElementById("adminRemainingVacancies"),
+      percentage: document.getElementById("adminPlacementPercentage"),
+      progressBar: document.getElementById("adminPlacementProgressBar")
+    };
+
+    if (analyticsElements.required) {
+      analyticsElements.required.textContent = totalRequired;
+    }
+
+    if (analyticsElements.shortlisted) {
+      analyticsElements.shortlisted.textContent = totalShortlisted;
+    }
+
+    if (analyticsElements.placed) {
+      analyticsElements.placed.textContent = totalPlaced;
+    }
+
+    if (analyticsElements.remaining) {
+      analyticsElements.remaining.textContent = remainingVacancies;
+    }
+
+    if (analyticsElements.percentage) {
+      analyticsElements.percentage.textContent =
+        `${placementPercentage}% placed`;
+    }
+
+    if (analyticsElements.progressBar) {
+      analyticsElements.progressBar.style.width =
+        `${placementPercentage}%`;
+    }
+
+    // Update the Admin manpower request statistics.
+    const totalElement = document.getElementById("adminManpowerTotal");
+    const pendingElement = document.getElementById("adminManpowerPending");
+    const progressElement = document.getElementById("adminManpowerInProgress");
+    const completedElement = document.getElementById("adminManpowerCompleted");
+
+    if (totalElement) {
+      totalElement.textContent = String(allRequests.length).padStart(2, "0");
+    }
+
+    if (pendingElement) {
+      pendingElement.textContent = String(
+        allRequests.filter(request =>
+          ["submitted", "pending"].includes(
+            String(request.status || "").toLowerCase()
+          )
+        ).length
+      ).padStart(2, "0");
+    }
+
+        // Count requests currently being processed.
+    if (progressElement) {
+      progressElement.textContent = String(
+        allRequests.filter(request =>
+          ["reviewing", "sourcing", "shortlisted"].includes(
+            String(request.status || "").toLowerCase()
+          )
+        ).length
+      ).padStart(2, "0");
+    }
+
+    // Count fulfilled requests.
+    if (completedElement) {
+      completedElement.textContent = String(
+        allRequests.filter(request =>
+          request.status === "fulfilled"
+        ).length
+      ).padStart(2, "0");
+    }
+
+    // Seed the directory with every registered Factory profile first.
+    // Companies remain visible even before submitting their first manpower request.
+    const allFactoryGroups = new Map();
+
+    (factoryProfiles || []).forEach(profile => {
+      if (!profile.user_id) return;
+
+      allFactoryGroups.set(profile.user_id, {
+        factoryId: profile.user_id,
+        requests: [],
+        required: 0,
+        shortlisted: 0,
+        placed: 0
+      });
+    });
+
+    // Add existing requests to their Factory. Keep legacy requests visible
+    // even if their Factory profile is no longer available.
+    allRequests.forEach(request => {
+      const factoryId = request.factory_id || request.id;
+
+      if (!allFactoryGroups.has(factoryId)) {
+        allFactoryGroups.set(factoryId, {
+          factoryId,
+          requests: [],
+          required: 0,
+          shortlisted: 0,
+          placed: 0
+        });
+      }
+
+      const factory = allFactoryGroups.get(factoryId);
+      factory.requests.push(request);
+      factory.required += Number(request.headcount || 0);
+      factory.shortlisted += Number(request.shortlisted_count || 0);
+      factory.placed += Number(request.placed_count || 0);
+    });
+
+    // Keep the latest data available to the directory and details drawer.
+    container._adminFactoryGroups = allFactoryGroups;
+    container._adminFactoryProfiles = factoryProfilesByUserId;
+
+    // Render one searchable card for every registered Factory company.
+    container._renderAdminFactoryDirectory = function() {
+      const searchInput = document.getElementById("adminFactorySearchInput");
+      const searchTerm = String(searchInput?.value || "").trim().toLowerCase();
+
+      const entries = Array.from(allFactoryGroups.values()).map(factory => {
+        const profile = factoryProfilesByUserId.get(factory.factoryId);
+        const factoryName =
+          profile?.organization_name ||
+          factory.requests[0]?.facility_name ||
+          profile?.factory_unit_name ||
+          "Unnamed Factory";
+
+        const factoryLocation = [
+          profile?.building_number,
+          profile?.factory_area,
+          profile?.factory_city,
+          profile?.factory_state,
+          profile?.factory_country
+        ].filter(Boolean).join(", ") || profile?.factory_address || "";
+
+        const searchableText = [
+          factoryName,
+          profile?.factory_unit_name,
+          factoryLocation,
+          profile?.industry,
+          profile?.official_email,
+          profile?.official_contact,
+          factoryAccountStatusByUserId.get(factory.factoryId)?.account_status,
+          profile?.gstin,
+          profile?.cin_number
+        ].filter(Boolean).join(" ").toLowerCase();
+
+        return { factory, profile, factoryName, factoryLocation, searchableText };
+      }).filter(entry =>
+        !searchTerm || entry.searchableText.includes(searchTerm)
+      );
+
+      if (!entries.length) {
+        container.innerHTML = allFactoryGroups.size
+          ? '<div class="empty-state">No Factories match your search.</div>'
+          : '<div class="empty-state">No registered Factory profiles or manpower requests were found.</div>';
+        return;
+      }
+
+      container.innerHTML = entries.map(entry => {
+        const { factory, profile, factoryName, factoryLocation } = entry;
+        const remaining = Math.max(0, factory.required - factory.placed);
+        const percentage = factory.required > 0
+          ? Math.round((factory.placed / factory.required) * 100)
+          : 0;
+
+        return `
+          <article
+            class="content-card admin-factory-summary-card"
+            data-factory-id="${escapeHTML(factory.factoryId)}"
+            role="button"
+            tabindex="0"
+            aria-label="View ${escapeHTML(factoryName)} details"
+          >
+            <div class="admin-factory-card-top">
+              <div>
+                <h3>${escapeHTML(factoryName)}</h3>
+                <p>${escapeHTML(profile?.factory_unit_name || "Factory unit not specified")}</p>
+                <p>${escapeHTML(factoryLocation || "Factory location not available")}</p>
+              </div>
+              <div class="admin-factory-card-badges">
+                <span class="status admin-factory-account-status">
+                  ${escapeHTML(factoryAccountStatusByUserId.get(factory.factoryId)?.account_status || "Status unavailable")}
+                </span>
+                <span class="status">
+                  ${factory.requests.length}
+                  ${factory.requests.length === 1 ? "Request" : "Requests"}
+                </span>
+              </div>
+            </div>
+
+            <div class="admin-factory-card-metrics">
+              <span><strong>${factory.required}</strong><small>Required</small></span>
+              <span><strong>${factory.shortlisted}</strong><small>Shortlisted</small></span>
+              <span><strong>${factory.placed}</strong><small>Placed</small></span>
+              <span><strong>${remaining}</strong><small>Remaining</small></span>
+            </div>
+
+            <div class="admin-factory-card-progress-heading">
+              <strong>Recruitment Progress</strong>
+              <span>${percentage}%</span>
+            </div>
+            <div class="admin-factory-card-progress">
+              <span style="width:${percentage}%"></span>
+            </div>
+
+            <p class="admin-factory-card-hint">
+              ${factory.requests.length
+                ? "Open company profile and manpower requests"
+                : "Registered company · No manpower requests yet"}
+            </p>
+          </article>
+        `;
+      }).join("");
+    };
+
+    // Bind search once. The handler always uses the newest directory data.
+    const factorySearchInput = document.getElementById("adminFactorySearchInput");
+    if (
+      factorySearchInput &&
+      factorySearchInput.dataset.searchHandlerBound !== "true"
+    ) {
+      factorySearchInput.dataset.searchHandlerBound = "true";
+      factorySearchInput.addEventListener("input", () => {
+        container._renderAdminFactoryDirectory?.();
+      });
+    }
+
+    container._renderAdminFactoryDirectory();
+
+    // Render the selected Factory profile and all of its existing request cards.
+    container._renderAdminFactoryDrawer = function(factoryId) {
+      const factory = container._adminFactoryGroups?.get(factoryId);
+      const profiles = container._adminFactoryProfiles;
+      const profile = profiles?.get(factoryId);
+      const drawerContent = document.getElementById(
+        "adminFactoryDrawerContent"
+      );
+
+      if (!factory || !drawerContent) return;
+
+      // Use the registered company name as the main Factory card title.
+      const factoryName =
+        profile?.organization_name ||
+        factory.requests[0]?.facility_name ||
+        profile?.factory_unit_name ||
+        "Unnamed Factory";
+
+      const profileFields = [
+        ["Organization Name", profile?.organization_name],
+        ["Account Approval Status", factoryAccountStatusByUserId.get(factoryId)?.account_status || "Not available"],
+        ["Factory / Unit Name", profile?.factory_unit_name],
+        ["Company Type", profile?.company_type],
+        ["CIN Number", profile?.cin_number],
+        ["GSTIN", profile?.gstin],
+        ["Company PAN", profile?.pan_number],
+        ["Factory Location", [
+          profile?.building_number,
+          profile?.factory_area,
+          profile?.factory_city,
+          profile?.factory_state,
+          profile?.factory_country
+        ].filter(Boolean).join(", ") || profile?.factory_address],
+        ["Industry Type", profile?.industry],
+        ["Factory Licence Number", profile?.factory_licence_number],
+        ["Authorized Name", profile?.authorized_name],
+        ["Designation", profile?.designation],
+        ["Official Email", profile?.official_email],
+        ["Official Contact", profile?.official_contact],
+        ["Website", profile?.website]
+      ];
+
+      document.getElementById(
+        "adminFactoryDrawerTitle"
+      ).textContent = factoryName;
+
+      document.getElementById(
+        "adminFactoryDrawerSubtitle"
+      ).textContent =
+        `${profile?.factory_unit_name || "Factory unit"} · ${factory.requests.length} manpower request(s)`;
+
+      drawerContent.innerHTML = `
+        <section class="content-card admin-factory-profile-card">
+          <h3>Factory Profile</h3>
+          <div class="project-meta">
+            ${profileFields.map(([label, value]) => `
+              <span>
+                <strong>${escapeHTML(label)}:</strong>
+                ${escapeHTML(value || "Not provided")}
+              </span>
+            `).join("")}
+          </div>
+        </section>
+
+        <section class="admin-factory-requests-section">
+          <h3>Manpower Requests (${factory.requests.length})</h3>
+          ${factory.requests.length ? factory.requests.map(request => `
+            <article class="content-card admin-manpower-request-card">
+              <div class="panel-title">
+                <div>
+                  <h3>${escapeHTML(request.facility_name || factoryName)}</h3>
+                  <p>${escapeHTML(request.roles_required || "Roles not specified")}</p>
+                </div>
+
+                <div class="admin-manpower-status-control">
+                  <span class="status">
+                    ${escapeHTML(request.status || "submitted")}
+                  </span>
+
+                  <label>
+                    Update Status
+                    <select
+                      class="admin-manpower-status-select"
+                      data-request-id="${escapeHTML(request.id)}"
+                      data-previous-status="${escapeHTML(request.status || "submitted")}"
+                    >
+                      <option value="submitted" ${request.status === "submitted" ? "selected" : ""}>Submitted</option>
+                      <option value="reviewing" ${request.status === "reviewing" ? "selected" : ""}>Reviewing</option>
+                      <option value="sourcing" ${request.status === "sourcing" ? "selected" : ""}>Sourcing</option>
+                      <option value="shortlisted" ${request.status === "shortlisted" ? "selected" : ""}>Shortlisted</option>
+                      <option value="fulfilled" ${request.status === "fulfilled" ? "selected" : ""}>Fulfilled</option>
+                      <option value="cancelled" ${request.status === "cancelled" ? "selected" : ""}>Cancelled</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div class="project-meta">
+                <span>Headcount: ${escapeHTML(request.headcount ?? "Not specified")}</span>
+                <span>Location: ${escapeHTML(request.location || "Not specified")}</span>
+                <span>Industry: ${escapeHTML(request.industry || "Not specified")}</span>
+                <span>Employment: ${escapeHTML(request.employment_type || "Not specified")}</span>
+              </div>
+
+              <p><strong>Contact Person:</strong> ${escapeHTML(request.contact_person || "Not specified")}</p>
+              <p><strong>Email:</strong> ${escapeHTML(request.contact_email || "Not specified")}</p>
+              <p><strong>Phone:</strong> ${escapeHTML(request.contact_phone || "Not provided")}</p>
+              <p><strong>Shift:</strong> ${escapeHTML(request.shift_details || "Not specified")}</p>
+              <p><strong>Expected Start:</strong> ${escapeHTML(request.expected_start_date || "Not specified")}</p>
+              <p><strong>Additional Details:</strong> ${escapeHTML(request.notes || "None")}</p>
+
+              <!-- Existing candidate records remain grouped under their manpower request. -->
+              <section class="content-card admin-request-candidates">
+                <h4>Candidate Management (${(candidatesByRequestId.get(request.id) || []).length})</h4>
+                <div class="admin-request-candidate-list">
+                  ${(candidatesByRequestId.get(request.id) || []).map(candidate => `
+                    <article class="admin-request-candidate-card">
+                      <div class="admin-request-candidate-photo">
+                        ${candidate.photoUrl
+                          ? `<img src="${escapeHTML(candidate.photoUrl)}" alt="${escapeHTML(candidate.candidate_name)}">`
+                          : "👤"}
+                      </div>
+                      <strong>${escapeHTML(candidate.candidate_name || "Unnamed candidate")}</strong>
+                    </article>
+                  `).join("") || '<p class="empty-state">No candidate records have been added to this request yet.</p>'}
+                </div>
+              </section>
+
+              <!-- Recruitment progress remains separate from candidate entry. -->
+              <section class="content-card admin-recruitment-tracking">
+                <h4>Recruitment Progress</h4>
+
+                <p>
+                  Required Manpower:
+                  <strong>${escapeHTML(request.headcount ?? 0)}</strong>
+                </p>
+
+                <label>
+                  Shortlisted Candidates
+                  <input
+                    type="number"
+                    class="admin-shortlisted-count"
+                    data-request-id="${escapeHTML(request.id)}"
+                    min="0"
+                    max="${escapeHTML(request.headcount ?? 0)}"
+                    value="${escapeHTML(request.shortlisted_count ?? 0)}"
+                  >
+                </label>
+
+                <label>
+                  Successfully Placed
+                  <input
+                    type="number"
+                    class="admin-placed-count"
+                    data-request-id="${escapeHTML(request.id)}"
+                    min="0"
+                    max="${escapeHTML(request.headcount ?? 0)}"
+                    value="${escapeHTML(request.placed_count ?? 0)}"
+                  >
+                </label>
+
+                <label>
+                  Recruitment Notes
+                  <textarea
+                    class="admin-recruitment-notes"
+                    data-request-id="${escapeHTML(request.id)}"
+                    rows="3"
+                    placeholder="Enter recruitment progress notes..."
+                  >${escapeHTML(request.recruitment_notes || "")}</textarea>
+                </label>
+
+                <button
+                  type="button"
+                  class="mini-btn admin-save-recruitment-btn"
+                  data-request-id="${escapeHTML(request.id)}"
+                >
+                  Save Recruitment Progress
+                </button>
+              </section>
+
+              <!-- Candidate entry is in its own separate card. -->
+              <section class="content-card admin-add-candidate">
+                <h4>Add Currently Working Candidate</h4>
+
+                <label>
+                  Candidate Name
+                  <input
+                    type="text"
+                    class="admin-candidate-name"
+                    placeholder="Enter candidate name"
+                    maxlength="150"
+                    required
+                  >
+                </label>
+
+                <label>
+                  Candidate Photo
+                  <input
+                    type="file"
+                    class="admin-candidate-photo"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                  >
+                  <small>JPG, PNG or WebP. Maximum size: 2 MB.</small>
+                </label>
+
+                <button
+                  type="button"
+                  class="mini-btn admin-add-candidate-btn"
+                  data-request-id="${escapeHTML(request.id)}"
+                >
+                  Add Candidate
+                </button>
+              </section>
+
+              <p>
+                <strong>Submitted:</strong>
+                ${escapeHTML(
+                  request.created_at
+                    ? new Date(request.created_at).toLocaleString()
+                    : "Not available"
+                )}
+              </p>
+            </article>
+          `).join("") : `
+            <div class="empty-state">
+              This registered Factory has not submitted any manpower requests yet.
+            </div>
+          `}
+        </section>
+      `;
+    };
+
+    // Bind Factory summary-card interactions once; handlers read the latest data.
+    if (container.dataset.factoryCardHandlerBound !== "true") {
+      container.dataset.factoryCardHandlerBound = "true";
+
+      const openFactoryCard = event => {
+        const card = event.target.closest(
+          ".admin-factory-summary-card"
+        );
+
+        if (!card || !container.contains(card)) return;
+
+        const factoryId = card.dataset.factoryId;
+
+        if (!container._adminFactoryGroups?.has(factoryId)) return;
+
+        // Remember the selected Factory so its drawer can reopen after saves.
+        container.dataset.activeFactoryId = factoryId;
+
+        container._renderAdminFactoryDrawer(factoryId);
+
+        if (factoryDrawerOverlay) {
+          factoryDrawerOverlay.classList.remove("hidden");
+          factoryDrawerOverlay.setAttribute("aria-hidden", "false");
+        }
+      };
+
+      container.addEventListener("click", openFactoryCard);
+
+      container.addEventListener("keydown", event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+
+        if (event.target.closest(".admin-factory-summary-card")) {
+          event.preventDefault();
+          openFactoryCard(event);
+        }
+      });
+    }
+
+    // Reopen the previously selected Factory after status/count/candidate refreshes.
+    const activeFactoryId = container.dataset.activeFactoryId;
+
+    if (
+      activeFactoryId &&
+      allFactoryGroups.has(activeFactoryId) &&
+      factoryDrawerOverlay
+    ) {
+      container._renderAdminFactoryDrawer(activeFactoryId);
+      factoryDrawerOverlay.classList.remove("hidden");
+      factoryDrawerOverlay.setAttribute("aria-hidden", "false");
+    }
+
+  } catch (error) {
+    console.error("Admin manpower request loading error:", error);
+
+    container.innerHTML =
+      `<div class="empty-state">Could not load Factory manpower requests: ${escapeHTML(error.message)}</div>`;
+  }
+}
 
 
 // ==========================================
@@ -3231,6 +5965,318 @@ async function loadAdminFreelancerProjectFeedback() {
       error.message || "Could not load Freelancer project feedback.";
   }
 }
+// Load company and factory registration and placement totals for Admin Overview.
+// Load the Company-wise Recruitment Report shown separately on Admin Overview.
+// Recruitment figures come from Company projects (jobs) and their applications.
+async function loadAdminCompanyRecruitmentReport() {
+  const container = document.getElementById("adminCompanyRecruitmentReport");
+  if (!container) return;
+
+  const companyFilter = document.getElementById("adminCompanyAnalyticsCompanyFilter");
+  const projectFilter = document.getElementById("adminCompanyAnalyticsProjectFilter");
+  const fromDateFilter = document.getElementById("adminCompanyAnalyticsFromDate");
+  const toDateFilter = document.getElementById("adminCompanyAnalyticsToDate");
+  const resetButton = document.getElementById("adminCompanyAnalyticsReset");
+
+  const selectedCompany = companyFilter?.value || "";
+  const selectedProject = projectFilter?.value || "";
+
+  container.innerHTML = '<div class="empty-state">Loading company recruitment report...</div>';
+
+  try {
+    // Load registered Company accounts and their profile names.
+    const { data: companies, error: companiesError } = await authClient
+      .from("profiles")
+      .select("id, full_name, email, account_status")
+      .eq("role", "company")
+      .order("created_at", { ascending: false });
+
+    if (companiesError) throw companiesError;
+
+    const companyIds = (companies || []).map(company => company.id);
+    let companyProfiles = [];
+
+    if (companyIds.length) {
+      const { data, error } = await authClient
+        .from("company_profiles")
+        .select("id, company_name")
+        .in("id", companyIds);
+
+      if (error) throw error;
+      companyProfiles = data || [];
+    }
+
+    const companyProfileMap = new Map(
+      companyProfiles.map(profile => [profile.id, profile])
+    );
+    const companyMap = new Map(
+      (companies || []).map(company => [
+        company.id,
+        {
+          ...company,
+          displayName:
+            companyProfileMap.get(company.id)?.company_name ||
+            company.full_name ||
+            company.email ||
+            "Unnamed Company"
+        }
+      ])
+    );
+
+    // Load projects posted by registered Companies.
+    let jobs = [];
+
+    if (companyIds.length) {
+      const { data, error } = await authClient
+        .from("jobs")
+        .select("id, factory_id, title, status, created_at")
+        .in("factory_id", companyIds)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      jobs = data || [];
+    }
+
+    const jobIds = jobs.map(job => job.id);
+    let applications = [];
+
+    if (jobIds.length) {
+      const { data, error } = await authClient
+        .from("applications")
+        .select("id, job_id, status, created_at")
+        .in("job_id", jobIds)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      applications = data || [];
+    }
+
+    // Keep report data and filter selections available to the renderer.
+    const jobMap = new Map(jobs.map(job => [job.id, job]));
+    const companySelectValue = companyFilter?.value || selectedCompany;
+    const projectSelectValue = projectFilter?.value || selectedProject;
+
+    if (companyFilter) {
+      companyFilter.innerHTML = '<option value="">All companies</option>' +
+        Array.from(companyMap.values())
+          .sort((a, b) => a.displayName.localeCompare(b.displayName))
+          .map(company => `
+            <option value="${escapeHTML(company.id)}">${escapeHTML(company.displayName)}</option>
+          `).join("");
+      companyFilter.value = companySelectValue;
+    }
+
+    if (projectFilter) {
+      projectFilter.innerHTML = '<option value="">All projects</option>' +
+        jobs.map(job => {
+          const company = companyMap.get(job.factory_id);
+          const projectName = `${company?.displayName || "Company"} — ${job.title || "Untitled project"}`;
+          return `<option value="${escapeHTML(job.id)}">${escapeHTML(projectName)}</option>`;
+        }).join("");
+      projectFilter.value = projectSelectValue;
+    }
+
+    container._renderAdminCompanyRecruitmentReport = function() {
+      if (!container.isConnected) return;
+
+      const companyId = companyFilter?.value || "";
+      const projectId = projectFilter?.value || "";
+      const fromDate = fromDateFilter?.value || "";
+      const toDate = toDateFilter?.value || "";
+
+      // Build a row for every registered Company, including those with no applications.
+      const reportGroups = new Map();
+      companyMap.forEach(company => {
+        reportGroups.set(company.id, {
+          companyName: company.displayName,
+          projectCount: 0,
+          total: 0,
+          submitted: 0,
+          shortlisted: 0,
+          selected: 0,
+          inProgress: 0,
+          completed: 0,
+          applications: []
+        });
+      });
+
+      const filteredJobs = jobs.filter(job =>
+        (!companyId || job.factory_id === companyId) &&
+        (!projectId || job.id === projectId)
+      );
+
+      filteredJobs.forEach(job => {
+        const group = reportGroups.get(job.factory_id);
+        if (group) group.projectCount += 1;
+      });
+
+      const filteredApplications = applications.filter(application => {
+        const job = jobMap.get(application.job_id);
+        if (!job) return false;
+        if (companyId && job.factory_id !== companyId) return false;
+        if (projectId && job.id !== projectId) return false;
+
+        // Date filters apply to the date the application was submitted.
+        const applicationDate = application.created_at
+          ? String(application.created_at).slice(0, 10)
+          : "";
+
+        if (fromDate && (!applicationDate || applicationDate < fromDate)) return false;
+        if (toDate && (!applicationDate || applicationDate > toDate)) return false;
+        return true;
+      });
+
+      filteredApplications.forEach(application => {
+        const job = jobMap.get(application.job_id);
+        const group = reportGroups.get(job?.factory_id);
+        if (!group) return;
+
+        const status = String(application.status || "submitted").toLowerCase();
+        group.total += 1;
+        group.applications.push(application);
+
+        if (["shortlisted", "interview"].includes(status)) group.shortlisted += 1;
+        if (status === "selected") group.selected += 1;
+        if (status === "in_progress") group.inProgress += 1;
+        if (status === "completed") group.completed += 1;
+        if (["submitted", "reviewing", "pending"].includes(status)) group.submitted += 1;
+      });
+
+      const visibleGroups = Array.from(reportGroups.entries())
+        .filter(([id, group]) => {
+          if (companyId && id !== companyId) return false;
+          if (projectId && group.projectCount === 0) return false;
+          // When filtering by dates, show only companies with applications in that range.
+          if ((fromDate || toDate) && group.total === 0) return false;
+          return true;
+        })
+        .map(([, group]) => group)
+        .sort((a, b) => a.companyName.localeCompare(b.companyName));
+
+      container.innerHTML = visibleGroups.length
+        ? visibleGroups.map(company => {
+            const progressCount =
+              company.selected + company.inProgress + company.completed;
+            const progress = company.total > 0
+              ? Math.round((progressCount / company.total) * 100)
+              : 0;
+
+            return `
+              <article class="project-item admin-company-report-card">
+                <div>
+                  <h4>${escapeHTML(company.companyName)}</h4>
+                  <div class="project-meta">
+                    <span>Projects: ${company.projectCount}</span>
+                    <span>Total applications: ${company.total}</span>
+                    <span>Submitted / Reviewing: ${company.submitted}</span>
+                    <span>Shortlisted / Interview: ${company.shortlisted}</span>
+                  </div>
+                  <div class="project-meta">
+                    <span>Selected: ${company.selected}</span>
+                    <span>In progress: ${company.inProgress}</span>
+                    <span>Completed: ${company.completed}</span>
+                  </div>
+                  <div class="project-meta">
+                    <strong>Selection / delivery progress: ${progress}%</strong>
+                  </div>
+                  <div class="admin-company-report-progress">
+                    <span style="width:${progress}%"></span>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join("")
+        : '<div class="empty-state">No Company recruitment records match the selected filters.</div>';
+    };
+
+    // Attach filter handlers only once; they always call the latest renderer.
+    [companyFilter, projectFilter, fromDateFilter, toDateFilter].forEach(control => {
+      if (control && control.dataset.filterHandlerBound !== "true") {
+        control.dataset.filterHandlerBound = "true";
+        control.addEventListener("change", () => {
+          container._renderAdminCompanyRecruitmentReport?.();
+        });
+      }
+    });
+
+    if (resetButton && resetButton.dataset.filterHandlerBound !== "true") {
+      resetButton.dataset.filterHandlerBound = "true";
+      resetButton.addEventListener("click", () => {
+        if (companyFilter) companyFilter.value = "";
+        if (projectFilter) projectFilter.value = "";
+        if (fromDateFilter) fromDateFilter.value = "";
+        if (toDateFilter) toDateFilter.value = "";
+        container._renderAdminCompanyRecruitmentReport?.();
+      });
+    }
+
+    container._renderAdminCompanyRecruitmentReport();
+
+  } catch (error) {
+    console.error("Admin Company recruitment report error:", error);
+    container.innerHTML =
+      `<div class="empty-state">Unable to load the Company recruitment report: ${escapeHTML(error.message || "Unknown error")}</div>`;
+  }
+}
+
+async function loadAdminOverviewStats() {
+  console.log("Admin Overview statistics function started");
+  try {
+    const [
+      companyResult,
+      companyPlacedResult,
+      factoryResult,
+      factoryPlacedResult
+    ] = await Promise.all([
+      // Count registered companies.
+      authClient
+        .from("company_profiles")
+        .select("id", { count: "exact", head: true }),
+
+      // Count engineers assigned to companies by Admin.
+      authClient
+        .from("company_engineer_assignments")
+        .select("id", { count: "exact", head: true }),
+
+      // Count registered factories.
+      authClient
+        .from("factory_profiles")
+        .select("user_id", { count: "exact", head: true }),
+
+      // Count candidate records added for factory placements.
+      authClient
+        .from("manpower_candidates")
+        .select("id", { count: "exact", head: true })
+    ]);
+
+    // Check each query for database or permission errors.
+    if (companyResult.error) throw companyResult.error;
+    if (companyPlacedResult.error) throw companyPlacedResult.error;
+    if (factoryResult.error) throw factoryResult.error;
+    if (factoryPlacedResult.error) throw factoryPlacedResult.error;
+    console.log("Admin Overview query counts:", {
+      companies: companyResult.count,
+      companyPlaced: companyPlacedResult.count,
+      factories: factoryResult.count,
+      factoryCandidates: factoryPlacedResult.count
+    });
+    // Update the four Admin Overview counters.
+    document.getElementById("adminCompanyCount").textContent =
+      String(companyResult.count ?? 0).padStart(2, "0");
+
+    document.getElementById("adminCompanyPlacedCount").textContent =
+      String(companyPlacedResult.count ?? 0).padStart(2, "0");
+
+    document.getElementById("adminFactoryCount").textContent =
+      String(factoryResult.count ?? 0).padStart(2, "0");
+
+    document.getElementById("adminFactoryPlacedCount").textContent =
+      String(factoryPlacedResult.count ?? 0).padStart(2, "0");
+
+  } catch (error) {
+    console.error("Admin Overview statistics error:", error);
+  }
+}
 
 async function loadAdminFreelancers() {
   const container = document.getElementById("adminFreelancerList");
@@ -3459,7 +6505,8 @@ async function loadAdminFreelancers() {
         const { data: freelancerTasks, error: tasksError } =
           await authClient
             .from("engineer_tasks")
-            .select("id, project_id, title, description, status, priority, due_date")
+            // Include assigned_to so the task detail panel can identify its freelancer.
+            .select("id, project_id, assigned_to, title, description, status, priority, due_date")
             .in("project_id", projectIds)
             .in("assigned_to", freelancer.profileIds);
 
@@ -3847,6 +6894,253 @@ async function loadAdminProjects() {
 }
 
 
+/* =========================================
+   ADMIN PENDING PROJECT REVIEWS
+   ========================================= */
+
+// Load projects submitted by freelancers for Admin approval.
+async function loadAdminPendingProjectReviews() {
+  const container = document.getElementById("adminPendingProjectReviews");
+
+  if (!container) return;
+
+  container.textContent = "Loading pending project reviews...";
+
+  try {
+    // Fetch projects waiting for Admin review.
+    const { data: projects, error } = await authClient
+      .from("engineer_projects")
+      .select("id, title, description, status, due_date, assigned_engineer_id")
+      .eq("status", "pending")
+      .order("updated_at", { ascending: false });
+
+    if (error) throw error;
+
+    container.replaceChildren();
+
+    if (!projects?.length) {
+      container.textContent = "No projects are currently waiting for review.";
+      return;
+    }
+
+    // Load tasks belonging to the pending projects.
+    const projectIds = projects.map(project => project.id);
+
+    const { data: tasks, error: taskError } = await authClient
+      .from("engineer_tasks")
+      .select("id, project_id, title, description, status, priority, due_date")
+      .in("project_id", projectIds);
+
+    if (taskError) throw taskError;
+
+    // Load freelancer names for the review cards.
+    const freelancerIds = [
+      ...new Set(projects.map(project => project.assigned_engineer_id).filter(Boolean))
+    ];
+
+    const freelancerMap = {};
+
+    if (freelancerIds.length) {
+      const { data: freelancers, error: freelancerError } = await authClient
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", freelancerIds);
+
+      if (freelancerError) throw freelancerError;
+
+      (freelancers || []).forEach(freelancer => {
+        freelancerMap[freelancer.id] = freelancer.full_name || "Unnamed Freelancer";
+      });
+    }
+
+    // Render each pending project and its tasks.
+    projects.forEach(project => {
+      const card = document.createElement("div");
+      card.className = "content-card admin-freelancer-card";
+
+      const heading = document.createElement("h3");
+      heading.textContent = project.title || "Untitled Project";
+
+      const freelancer = document.createElement("p");
+      freelancer.textContent = "Freelancer: " +
+        (freelancerMap[project.assigned_engineer_id] || "Unknown Freelancer");
+
+      const deadline = document.createElement("p");
+      deadline.textContent = "Deadline: " + (project.due_date || "Not specified");
+
+      const description = document.createElement("p");
+      description.textContent = project.description || "No project description.";
+
+      const taskHeading = document.createElement("h4");
+      taskHeading.textContent = "Submitted Project Tasks";
+
+      const projectTasks = (tasks || []).filter(
+        task => task.project_id === project.id
+      );
+
+      const taskList = document.createElement("div");
+      taskList.className = "admin-task-list";
+
+      projectTasks.forEach(task => {
+        const taskCard = document.createElement("div");
+        taskCard.className = "admin-task-card";
+
+        const taskTitle = document.createElement("strong");
+        taskTitle.textContent = task.title || "Untitled Task";
+
+        const taskStatus = document.createElement("p");
+        taskStatus.textContent = "Status: " + (task.status || "todo");
+
+        const taskPriority = document.createElement("p");
+        taskPriority.textContent = "Priority: " + (task.priority || "medium");
+
+        taskCard.append(taskTitle, taskStatus, taskPriority);
+        taskList.appendChild(taskCard);
+      });
+
+      if (!projectTasks.length) {
+        taskList.textContent = "No tasks found for this project.";
+      }
+
+      // Keep project details and task information together.
+      card.append(heading, freelancer, deadline, description, taskHeading, taskList);
+
+      
+      // Show the current review status.
+      const reviewMessage = document.createElement("p");
+      reviewMessage.textContent = "Awaiting Admin decision.";
+      card.appendChild(reviewMessage);
+
+      // Create the Admin approval button.
+      const approveButton = document.createElement("button");
+      approveButton.type = "button";
+      approveButton.className = "btn btn-primary";
+      approveButton.textContent = "Approve Project";
+
+      approveButton.addEventListener("click", async () => {
+        const confirmed = confirm(
+          `Approve project "${project.title}"?`
+        );
+
+        if (!confirmed) return;
+
+        await processAdminProjectReview(
+          project.id,
+          "approved",
+          null,
+          approveButton,
+          reviewMessage
+        );
+      });
+
+      // Create the Request Changes button.
+      const changesButton = document.createElement("button");
+      changesButton.type = "button";
+      changesButton.className = "btn btn-secondary";
+      changesButton.textContent = "Request Changes";
+
+      changesButton.addEventListener("click", async () => {
+        const feedback = prompt(
+          `Enter the changes required for "${project.title}":`
+        );
+
+        if (feedback === null) return;
+
+        if (!feedback.trim()) {
+          alert("Please enter feedback before requesting changes.");
+          return;
+        }
+
+        await processAdminProjectReview(
+          project.id,
+          "changes_requested",
+          feedback.trim(),
+          changesButton,
+          reviewMessage
+        );
+      });
+
+      // Keep both review actions together.
+      const reviewActions = document.createElement("div");
+      reviewActions.className = "admin-project-review-actions";
+      reviewActions.append(approveButton, changesButton);
+
+      card.appendChild(reviewActions);
+
+
+      container.appendChild(card);
+    });
+
+  } catch (error) {
+    console.error("Pending project review loading error:", error);
+    container.textContent = "Could not load pending reviews: " + error.message;
+  }
+}
+
+
+/* =========================================
+   ADMIN PROJECT REVIEW PROCESSING
+   ========================================= */
+
+// Save an Admin decision and refresh the review queue.
+async function processAdminProjectReview(
+  projectId,
+  action,
+  message,
+  actionButton,
+  messageElement
+) {
+  const originalText = actionButton.textContent;
+
+  actionButton.disabled = true;
+  actionButton.textContent = "Processing...";
+
+  try {
+    const { data, error } = await authClient.rpc(
+      "review_engineer_project",
+      {
+        p_project_id: projectId,
+        p_action: action,
+        p_message: message
+      }
+    );
+
+    if (error) throw error;
+
+    if (!data?.success) {
+      throw new Error("The project review could not be completed.");
+    }
+
+    messageElement.textContent = action === "approved"
+      ? "Project approved successfully."
+      : "Changes requested successfully.";
+
+    if (typeof toast === "function") {
+      toast(action === "approved"
+        ? "Project approved."
+        : "Changes requested from freelancer."
+      );
+    }
+
+    // Refresh both the review queue and the regular project list.
+    await loadAdminPendingProjectReviews();
+    await loadAdminProjects();
+
+  } catch (error) {
+    console.error("Admin project review error:", error);
+
+    messageElement.textContent = error.message;
+
+    if (typeof toast === "function") {
+      toast("Review failed: " + error.message);
+    }
+
+    actionButton.disabled = false;
+    actionButton.textContent = originalText;
+  }
+}
+
+
 // ==========================================
 // ADMIN: LOAD FREELANCERS INTO PROJECT FORM
 // ==========================================
@@ -4121,6 +7415,7 @@ async function loadCompanyProfile() {
     companyPinCode: data.company_pin_code,
     companyNearbyLandmark: data.company_nearby_landmark,
     companyCountry: data.company_country,
+    companyContactPersonName: data.contact_person_name,
     companyProfileContact: data.company_contact,
     companyProfileEmail: data.company_email,
     companyAuthorizedName: data.authorized_person_name,
@@ -4133,6 +7428,9 @@ async function loadCompanyProfile() {
     const field = document.getElementById(id);
     if (field) field.value = value || "";
   });
+  
+  
+
 
   // Keep the saved Storage paths for future profile updates.
   window.savedCompanyDocuments = {
@@ -4285,19 +7583,22 @@ document.getElementById("companyProfileForm")
       gstDocumentPath: ""
     };
 
-    // Validate mandatory uploads, including previously saved files.
+    // The company photo remains mandatory.
     if (!photoFile && !savedDocuments.companyPhotoPath) {
       toast("Please upload your Company Photo.");
       return;
     }
 
-    if (!coiFile && !savedDocuments.coiDocumentPath) {
-      toast("Please upload your COI Certificate.");
-      return;
-    }
+    // At least one registration document (COI or GST) must be available.
+    // A newly selected file or an already saved document both count.
+    const hasCoiDocument =
+      Boolean(coiFile || savedDocuments.coiDocumentPath);
 
-    if (!gstFile && !savedDocuments.gstDocumentPath) {
-      toast("Please upload your GST Certificate.");
+    const hasGstDocument =
+      Boolean(gstFile || savedDocuments.gstDocumentPath);
+
+    if (!hasCoiDocument && !hasGstDocument) {
+      toast("Please upload either the COI Certificate or GST Certificate.");
       return;
     }
 
@@ -4386,8 +7687,11 @@ document.getElementById("companyProfileForm")
         company_pin_code: pinCode,
         company_nearby_landmark: landmark,
         company_country: country,
-
+        // Save the Contact Person Name to Supabase.
+        contact_person_name:
+          document.getElementById("companyContactPersonName").value.trim(),
         company_contact:
+        
           document.getElementById("companyProfileContact").value.trim(),
 
         company_email:
@@ -4579,6 +7883,210 @@ async function loadCompanyFeedbackRequests() {
 }
 
 
+// Load feedback requests sent by the Admin to the logged-in Factory.
+async function loadFactoryFeedbackRequests() {
+  const client = window.deekshaClient;
+  const container = document.getElementById("factoryFeedbackRequests");
+
+  if (!client || !container) return;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading feedback requests...</div>';
+
+  try {
+    // Identify the currently logged-in Factory.
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // Fetch feedback requests belonging to this Factory.
+    const { data, error } = await client
+      .from("factory_feedback_requests")
+      .select(`
+        id,
+        request_type,
+        candidate_name,
+        request_message,
+        factory_reply,
+        factory_rating,
+        feedback_status,
+        created_at
+      `)
+      .eq("factory_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    // Display an empty message when there are no requests.
+    if (!data || data.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No feedback requests received yet.</div>';
+      return;
+    }
+
+    // Render each feedback request.
+    container.innerHTML = data.map(item => {
+      const isConsultancyReview =
+        item.request_type === "consultancy_review";
+
+      const isPending = item.feedback_status === "pending";
+
+      return `
+        <article class="content-card" style="margin-bottom:16px;">
+
+          <h4>
+            ${isConsultancyReview
+              ? "Deeksha Consultancy Review"
+              : "Placed Candidate Feedback"}
+          </h4>
+
+          ${!isConsultancyReview ? `
+            <p>
+              <b>Candidate:</b>
+              ${escapeHTML(item.candidate_name || "Placed Candidate")}
+            </p>
+          ` : ""}
+
+          <p>
+            <b>Request:</b>
+            ${escapeHTML(item.request_message || "Please share your feedback.")}
+          </p>
+
+          <p>
+            <b>Status:</b>
+            ${isPending ? "Awaiting your response" : "Response submitted"}
+          </p>
+
+          ${isPending ? `
+            <label for="factoryReply_${item.id}">Your Feedback</label>
+            <textarea
+              id="factoryReply_${item.id}"
+              rows="4"
+              placeholder="Write your feedback here..."
+            ></textarea>
+
+            <label for="factoryRating_${item.id}">Rating (1–5)</label>
+            <select id="factoryRating_${item.id}">
+              <option value="">Select rating</option>
+              <option value="5">5 - Excellent</option>
+              <option value="4">4 - Very Good</option>
+              <option value="3">3 - Good</option>
+              <option value="2">2 - Fair</option>
+              <option value="1">1 - Poor</option>
+            </select>
+
+            <button
+              type="button"
+              class="btn btn-primary"
+              onclick="submitFactoryFeedbackRequest('${item.id}')"
+            >
+              Submit Feedback
+            </button>
+
+            <p id="factoryReplyStatus_${item.id}"></p>
+          ` : `
+            <p>
+              <b>Your Feedback:</b>
+              ${escapeHTML(item.factory_reply || "No written response")}
+            </p>
+
+            <p>
+              <b>Your Rating:</b>
+              ${item.factory_rating
+                ? item.factory_rating + "/5"
+                : "Not provided"}
+            </p>
+          `}
+
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Factory feedback requests loading error:", error);
+
+    container.innerHTML =
+      '<div class="empty-state">Unable to load feedback requests.</div>';
+  }
+}
+
+
+// Submit a Factory's response to an Admin feedback request.
+async function submitFactoryFeedbackRequest(requestId) {
+  const client = window.deekshaClient;
+
+  const replyElement =
+    document.getElementById(`factoryReply_${requestId}`);
+
+  const ratingElement =
+    document.getElementById(`factoryRating_${requestId}`);
+
+  const statusElement =
+    document.getElementById(`factoryReplyStatus_${requestId}`);
+
+  if (!client || !replyElement || !ratingElement || !statusElement) {
+    return;
+  }
+
+  // Validate the feedback before submitting.
+  const reply = replyElement.value.trim();
+  const ratingValue = ratingElement.value;
+
+  if (!reply) {
+    statusElement.textContent = "Please enter your feedback.";
+    return;
+  }
+
+  if (!ratingValue) {
+    statusElement.textContent = "Please select a rating.";
+    return;
+  }
+
+  statusElement.textContent = "Submitting feedback...";
+
+  try {
+    // Confirm the logged-in Factory account.
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    // Save the response and mark the request as responded.
+    const { error } = await client
+      .from("factory_feedback_requests")
+      .update({
+        factory_reply: reply,
+        factory_rating: Number(ratingValue),
+        feedback_status: "responded",
+        responded_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", requestId)
+      .eq("factory_id", user.id)
+      .eq("feedback_status", "pending");
+
+    if (error) throw error;
+
+    // Reload the panel to display the submitted response.
+    await loadFactoryFeedbackRequests();
+
+    if (typeof toast === "function") {
+      toast("Feedback submitted successfully.");
+    }
+
+  } catch (error) {
+    console.error("Factory feedback submission error:", error);
+
+    statusElement.textContent =
+      error.message || "Unable to submit feedback. Please try again.";
+  }
+}
+
+
+
 // Company submits a response to an Admin-created request
 async function submitCompanyFeedbackRequest(requestId) {
   const client = window.deekshaClient;
@@ -4646,6 +8154,374 @@ async function submitCompanyFeedbackRequest(requestId) {
   }
 }
 
+
+
+// ==========================================
+// ADMIN COMPANY MANAGEMENT RECRUITMENT ANALYTICS
+// ==========================================
+// Load the same Company projects and applications used by Company Management,
+// then calculate live totals and company-wise status breakdowns.
+async function loadAdminCompanyManagementRecruitmentAnalytics() {
+  const resultsContainer = document.getElementById(
+    "adminCompanyManagementAnalyticsResults"
+  );
+
+  if (!resultsContainer) return;
+
+  const companyFilter = document.getElementById(
+    "adminCompanyManagementCompanyFilter"
+  );
+  const projectFilter = document.getElementById(
+    "adminCompanyManagementProjectFilter"
+  );
+  const fromDateFilter = document.getElementById(
+    "adminCompanyManagementFromDate"
+  );
+  const toDateFilter = document.getElementById(
+    "adminCompanyManagementToDate"
+  );
+  const resetButton = document.getElementById(
+    "adminCompanyManagementReset"
+  );
+
+  const client = window.deekshaClient || authClient;
+
+  resultsContainer.innerHTML =
+    '<div class="empty-state">Loading Company recruitment analytics...</div>';
+
+  try {
+    // Get every registered Company account.
+    const { data: companies, error: companiesError } = await client
+      .from("profiles")
+      .select("id,full_name,email")
+      .eq("role", "company")
+      .order("created_at", { ascending: false });
+
+    if (companiesError) throw companiesError;
+
+    const companyIds = (companies || []).map(company => company.id);
+    let companyProfiles = [];
+
+    // Retrieve the display names saved in Company Profile.
+    if (companyIds.length) {
+      const { data, error } = await client
+        .from("company_profiles")
+        .select("id,company_name")
+        .in("id", companyIds);
+
+      if (error) throw error;
+      companyProfiles = data || [];
+    }
+
+    const profileMap = new Map(
+      companyProfiles.map(profile => [profile.id, profile])
+    );
+
+    const companyMap = new Map(
+      (companies || []).map(company => [
+        company.id,
+        {
+          ...company,
+          displayName:
+            profileMap.get(company.id)?.company_name ||
+            company.full_name ||
+            company.email ||
+            "Unnamed Company"
+        }
+      ])
+    );
+
+    // Load projects posted by the registered Company accounts.
+    let jobs = [];
+
+    if (companyIds.length) {
+      const { data, error } = await client
+        .from("jobs")
+        .select("id,factory_id,title,status,created_at")
+        .in("factory_id", companyIds)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      jobs = data || [];
+    }
+
+    // Load applications for those projects.
+    const jobIds = jobs.map(job => job.id);
+    let applications = [];
+
+    if (jobIds.length) {
+      const { data, error } = await client
+        .from("applications")
+        .select("id,job_id,status,created_at")
+        .in("job_id", jobIds)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      applications = data || [];
+    }
+
+    const jobMap = new Map(jobs.map(job => [job.id, job]));
+
+    // Preserve filter selections if analytics are refreshed.
+    const selectedCompany = companyFilter?.value || "";
+    const selectedProject = projectFilter?.value || "";
+
+    if (companyFilter) {
+      companyFilter.innerHTML =
+        '<option value="">All companies</option>' +
+        Array.from(companyMap.values())
+          .sort((a, b) => a.displayName.localeCompare(b.displayName))
+          .map(company => `
+            <option value="${escapeHTML(company.id)}">
+              ${escapeHTML(company.displayName)}
+            </option>
+          `).join("");
+
+      companyFilter.value = selectedCompany;
+    }
+
+    if (projectFilter) {
+      projectFilter.innerHTML =
+        '<option value="">All projects</option>' +
+        jobs.map(job => {
+          const company = companyMap.get(job.factory_id);
+          const label =
+            `${company?.displayName || "Company"} — ${job.title || "Untitled project"}`;
+
+          return `
+            <option value="${escapeHTML(job.id)}">
+              ${escapeHTML(label)}
+            </option>
+          `;
+        }).join("");
+
+      projectFilter.value = selectedProject;
+    }
+
+    // Recalculate the dashboard from the currently selected filters.
+    resultsContainer._renderCompanyManagementAnalytics = function() {
+      if (!resultsContainer.isConnected) return;
+
+      const companyId = companyFilter?.value || "";
+      const projectId = projectFilter?.value || "";
+      const fromDate = fromDateFilter?.value || "";
+      const toDate = toDateFilter?.value || "";
+
+      const filteredJobs = jobs.filter(job =>
+        (!companyId || job.factory_id === companyId) &&
+        (!projectId || job.id === projectId)
+      );
+
+      const filteredJobIds = new Set(filteredJobs.map(job => job.id));
+
+      const filteredApplications = applications.filter(application => {
+        if (!filteredJobIds.has(application.job_id)) return false;
+
+        // Date range is based on the application's submission date.
+        const submittedDate = application.created_at
+          ? String(application.created_at).slice(0, 10)
+          : "";
+
+        if (fromDate && (!submittedDate || submittedDate < fromDate)) {
+          return false;
+        }
+
+        if (toDate && (!submittedDate || submittedDate > toDate)) {
+          return false;
+        }
+
+        return true;
+      });
+
+      const totals = {
+        projects: filteredJobs.length,
+        applications: filteredApplications.length,
+        submitted: 0,
+        reviewing: 0,
+        shortlisted: 0,
+        interview: 0,
+        selected: 0,
+        rejected: 0,
+        inProgress: 0,
+        completed: 0,
+        withdrawn: 0
+      };
+
+      const groups = new Map();
+
+      // Include registered companies with no matching applications.
+      const companiesToShow = companyId
+        ? [companyMap.get(companyId)].filter(Boolean)
+        : Array.from(companyMap.values());
+
+      companiesToShow.forEach(company => {
+        groups.set(company.id, {
+          name: company.displayName,
+          projects: filteredJobs.filter(job =>
+            job.factory_id === company.id
+          ).length,
+          total: 0,
+          submitted: 0,
+          reviewing: 0,
+          shortlisted: 0,
+          interview: 0,
+          selected: 0,
+          rejected: 0,
+          inProgress: 0,
+          completed: 0,
+          withdrawn: 0
+        });
+      });
+
+      filteredApplications.forEach(application => {
+        const job = jobMap.get(application.job_id);
+        const group = groups.get(job?.factory_id);
+        if (!group) return;
+
+        const status = String(application.status || "submitted")
+          .toLowerCase()
+          .replace(/[\s-]+/g, "_");
+
+        group.total += 1;
+        totals.applications += 0; // The total was set from the filtered array.
+
+        if (status === "submitted" || status === "pending") {
+          group.submitted += 1;
+          totals.submitted += 1;
+        } else if (status === "reviewing" || status === "under_review") {
+          group.reviewing += 1;
+          totals.reviewing += 1;
+        } else if (status === "shortlisted") {
+          group.shortlisted += 1;
+          totals.shortlisted += 1;
+        } else if (status === "interview") {
+          group.interview += 1;
+          totals.interview += 1;
+        } else if (status === "selected") {
+          group.selected += 1;
+          totals.selected += 1;
+        } else if (status === "rejected") {
+          group.rejected += 1;
+          totals.rejected += 1;
+        } else if (status === "in_progress") {
+          group.inProgress += 1;
+          totals.inProgress += 1;
+        } else if (status === "completed") {
+          group.completed += 1;
+          totals.completed += 1;
+        } else if (status === "withdrawn") {
+          group.withdrawn += 1;
+          totals.withdrawn += 1;
+        } else {
+          // Treat any unrecognised application status as submitted.
+          group.submitted += 1;
+          totals.submitted += 1;
+        }
+      });
+
+      // Update the summary metric cards.
+      const metricValues = {
+        adminCompanyAnalyticsProjects: totals.projects,
+        adminCompanyAnalyticsApplications: totals.applications,
+        adminCompanyAnalyticsShortlisted:
+          totals.shortlisted + totals.interview,
+        adminCompanyAnalyticsSelected: totals.selected,
+        adminCompanyAnalyticsInProgress: totals.inProgress,
+        adminCompanyAnalyticsCompleted: totals.completed
+      };
+
+      Object.entries(metricValues).forEach(([id, value]) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+      });
+
+      const visibleGroups = Array.from(groups.values())
+        .filter(group => {
+          // With a date filter, hide companies that have no applications in range.
+          if ((fromDate || toDate) && group.total === 0) return false;
+          if (projectId && group.projects === 0) return false;
+          return true;
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      resultsContainer.innerHTML = visibleGroups.length
+        ? visibleGroups.map(group => {
+            const progressCount =
+              group.selected + group.inProgress + group.completed;
+            const progress = group.total
+              ? Math.round((progressCount / group.total) * 100)
+              : 0;
+
+            return `
+              <article class="project-item admin-company-management-report-card">
+                <div class="admin-company-management-report-content">
+                  <h4>${escapeHTML(group.name)}</h4>
+                  <div class="project-meta">
+                    <span>Projects: ${group.projects}</span>
+                    <span>Total applications: ${group.total}</span>
+                    <span>Submitted: ${group.submitted}</span>
+                    <span>Under review: ${group.reviewing}</span>
+                  </div>
+                  <div class="project-meta">
+                    <span>Shortlisted: ${group.shortlisted}</span>
+                    <span>Interview: ${group.interview}</span>
+                    <span>Selected: ${group.selected}</span>
+                    <span>In progress: ${group.inProgress}</span>
+                    <span>Completed: ${group.completed}</span>
+                    <span>Rejected: ${group.rejected}</span>
+                    <span>Withdrawn: ${group.withdrawn}</span>
+                  </div>
+                  <div class="project-meta">
+                    <strong>Selection / delivery progress: ${progress}%</strong>
+                  </div>
+                  <div class="admin-company-management-progress">
+                    <span style="width:${progress}%"></span>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join("")
+        : '<div class="empty-state">No Company recruitment records match the selected filters.</div>';
+    };
+
+    // Attach filter listeners once; each listener uses the latest loaded data.
+    [
+      companyFilter,
+      projectFilter,
+      fromDateFilter,
+      toDateFilter
+    ].forEach(control => {
+      if (control && control.dataset.analyticsHandlerBound !== "true") {
+        control.dataset.analyticsHandlerBound = "true";
+        control.addEventListener("change", () => {
+          resultsContainer._renderCompanyManagementAnalytics?.();
+        });
+      }
+    });
+
+    if (resetButton && resetButton.dataset.analyticsHandlerBound !== "true") {
+      resetButton.dataset.analyticsHandlerBound = "true";
+      resetButton.addEventListener("click", () => {
+        if (companyFilter) companyFilter.value = "";
+        if (projectFilter) projectFilter.value = "";
+        if (fromDateFilter) fromDateFilter.value = "";
+        if (toDateFilter) toDateFilter.value = "";
+        resultsContainer._renderCompanyManagementAnalytics?.();
+      });
+    }
+
+    resultsContainer._renderCompanyManagementAnalytics();
+
+  } catch (error) {
+    console.error("Company Management recruitment analytics error:", error);
+    resultsContainer.innerHTML = `
+      <div class="empty-state">
+        Unable to load Company recruitment analytics:
+        ${escapeHTML(error.message || "Unknown error")}
+      </div>
+    `;
+  }
+}
 
 // ==========================================
 // ADMIN COMPANY MANAGEMENT
@@ -5498,6 +9374,113 @@ function updateAdminFeedbackRequestType() {
 }
 
 
+// Show or hide the Factory candidate selector based on feedback type.
+function updateAdminFactoryFeedbackRequestType() {
+  const typeSelect =
+    document.getElementById("adminFactoryFeedbackType");
+
+  const candidateField =
+    document.getElementById("adminFactoryFeedbackCandidateField");
+
+  const candidateSelect =
+    document.getElementById("adminFactoryFeedbackCandidate");
+
+  if (!typeSelect || !candidateField || !candidateSelect) return;
+
+  // Candidate selection is required only for placed-candidate feedback.
+  const isCandidateRequest =
+    typeSelect.value === "placed_candidate";
+
+  candidateField.classList.toggle("hidden", !isCandidateRequest);
+  candidateSelect.required = isCandidateRequest;
+
+  if (isCandidateRequest) {
+    loadAdminFactoryFeedbackCandidates();
+  } else {
+    candidateSelect.value = "";
+    candidateSelect.innerHTML =
+      '<option value="">Choose placed candidate</option>';
+  }
+}
+
+// Load placed candidates belonging to the selected Factory.
+async function loadAdminFactoryFeedbackCandidates() {
+  const client = window.deekshaClient;
+
+  const factorySelect =
+    document.getElementById("adminFactoryFeedbackSelect");
+
+  const candidateSelect =
+    document.getElementById("adminFactoryFeedbackCandidate");
+
+  if (!client || !factorySelect || !candidateSelect) return;
+
+  const factoryId = factorySelect.value;
+
+  candidateSelect.innerHTML =
+    '<option value="">Loading candidates...</option>';
+
+  if (!factoryId) {
+    candidateSelect.innerHTML =
+      '<option value="">Choose a Factory first</option>';
+    return;
+  }
+
+  try {
+    // Find manpower requests belonging to the selected Factory.
+    const { data: requests, error: requestError } = await client
+      .from("manpower_requests")
+      .select("id")
+      .eq("factory_id", factoryId);
+
+    if (requestError) throw requestError;
+
+    if (!requests || requests.length === 0) {
+      candidateSelect.innerHTML =
+        '<option value="">No manpower requests found</option>';
+      return;
+    }
+
+    const requestIds = requests.map(request => request.id);
+
+    // Retrieve candidates linked to those Factory requests.
+    const { data: candidates, error: candidateError } = await client
+      .from("manpower_candidates")
+      .select("id, candidate_name")
+      .in("manpower_request_id", requestIds)
+      .order("candidate_name");
+
+    if (candidateError) throw candidateError;
+
+    if (!candidates || candidates.length === 0) {
+      candidateSelect.innerHTML =
+        '<option value="">No placed candidates found</option>';
+      return;
+    }
+
+    // Populate the candidate dropdown.
+    candidateSelect.innerHTML =
+      '<option value="">Choose placed candidate</option>';
+
+    candidates.forEach(candidate => {
+      const option = document.createElement("option");
+
+      option.value = candidate.id;
+      option.textContent =
+        candidate.candidate_name || "Unnamed Candidate";
+
+      candidateSelect.appendChild(option);
+    });
+
+  } catch (error) {
+    console.error("Factory feedback candidate loading error:", error);
+
+    candidateSelect.innerHTML =
+      '<option value="">Unable to load candidates</option>';
+  }
+}
+
+
 // Send a new feedback request to the selected company
 async function submitAdminCompanyFeedbackRequest(event) {
   event.preventDefault();
@@ -5621,6 +9604,77 @@ async function loadAdminFeedbackCompanies() {
   }
 }
 
+
+// Load registered Factory accounts into the Admin Factory Feedback dropdown.
+async function loadAdminFeedbackFactories() {
+  const client = window.deekshaClient;
+  const factorySelect =
+    document.getElementById("adminFactoryFeedbackSelect");
+
+  if (!client || !factorySelect) return;
+
+  factorySelect.innerHTML =
+    '<option value="">Loading factories...</option>';
+
+  try {
+    // Factory accounts use the partner role in Supabase.
+    const { data: factories, error } = await client
+      .from("profiles")
+      .select("id, full_name, email")
+      .eq("role", "partner")
+      .order("full_name");
+
+    if (error) throw error;
+
+    if (!factories || factories.length === 0) {
+      factorySelect.innerHTML =
+        '<option value="">No factories found</option>';
+      return;
+    }
+
+    // Retrieve the registered Factory names from Factory Profiles.
+    const factoryIds = factories.map(factory => factory.id);
+
+        // Retrieve the actual company and Factory Unit names.
+    const { data: factoryDetails, error: detailsError } = await client
+      .from("factory_profiles")
+      .select("user_id, organization_name, factory_unit_name")
+      .in("user_id", factoryIds);
+
+    if (detailsError) throw detailsError;
+
+    // Match each Factory profile to its account.
+        // Match each Factory account with its saved profile name.
+    const factoryNames = new Map(
+      (factoryDetails || []).map(item => [
+        item.user_id,
+        item.factory_unit_name || item.organization_name
+      ])
+    );
+
+    factorySelect.innerHTML =
+      '<option value="">Choose Factory</option>' +
+      factories.map(factory => {
+        const name =
+          factoryNames.get(factory.id) ||
+          factory.full_name ||
+          factory.email ||
+          "Factory";
+
+        return `
+          <option value="${factory.id}">
+            ${escapeHTML(name)}${factory.email ? ` (${escapeHTML(factory.email)})` : ""}
+          </option>
+        `;
+      }).join("");
+
+  } catch (error) {
+    console.error("Admin feedback Factory loading error:", error);
+
+    factorySelect.innerHTML =
+      '<option value="">Unable to load factories</option>';
+  }
+}
 
 // Load only engineers currently assigned to the selected company.
 async function loadAdminFeedbackEngineers() {
@@ -5905,6 +9959,304 @@ async function loadAdminCompanyFeedbackRequests() {
 }
 
 
+// Load Factory feedback requests and display Admin-side responses.
+async function loadAdminFactoryFeedbackRequests() {
+  const client = window.deekshaClient;
+
+  const container =
+    document.getElementById("adminFactoryFeedbackRequests");
+
+  if (!client || !container) return;
+
+  container.innerHTML =
+    '<div class="empty-state">Loading Factory feedback requests...</div>';
+
+  try {
+    // Retrieve all feedback requests sent to Factories.
+    const { data: requests, error } = await client
+      .from("factory_feedback_requests")
+      .select(`
+        id,
+        factory_id,
+        request_type,
+        candidate_id,
+        candidate_name,
+        request_message,
+        factory_reply,
+        factory_rating,
+        feedback_status,
+        created_at,
+        responded_at
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    if (!requests || requests.length === 0) {
+      container.innerHTML =
+        '<div class="empty-state">No Factory feedback requests sent yet.</div>';
+      return;
+    }
+
+    // Retrieve the Factory account names and email addresses.
+    const factoryIds = [
+      ...new Set(requests.map(item => item.factory_id).filter(Boolean))
+    ];
+
+    const { data: profiles, error: profilesError } = await client
+      .from("profiles")
+      .select("id, full_name, email")
+      .in("id", factoryIds);
+
+    if (profilesError) throw profilesError;
+
+    const profileMap = new Map(
+      (profiles || []).map(profile => [profile.id, profile])
+    );
+
+    // Retrieve the saved Factory organization and unit names.
+    const { data: factoryDetails, error: detailsError } = await client
+      .from("factory_profiles")
+      .select("user_id, organization_name, factory_unit_name")
+      .in("user_id", factoryIds);
+
+    if (detailsError) throw detailsError;
+
+    const factoryNameMap = new Map(
+      (factoryDetails || []).map(item => [
+        item.user_id,
+        item.factory_unit_name || item.organization_name
+      ])
+    );
+
+    // Render the requests and their responses.
+    container.innerHTML = requests.map(item => {
+      const factory = profileMap.get(item.factory_id);
+
+      const factoryName =
+        factoryNameMap.get(item.factory_id) ||
+        factory?.full_name ||
+        factory?.email ||
+        "Factory";
+
+      const isConsultancyReview =
+        item.request_type === "consultancy_review";
+
+      const requestTitle = isConsultancyReview
+        ? "Deeksha Consultancy Review"
+        : "Placed Candidate Feedback";
+
+      const rating = Number(item.factory_rating);
+      const status = item.feedback_status || "pending";
+
+      return `
+        <article class="content-card" style="margin-bottom:16px;">
+
+          <h4>${requestTitle}</h4>
+
+          <p>
+            <b>Factory:</b>
+            ${escapeHTML(factoryName)}
+          </p>
+
+          <p>
+            <b>Factory Email:</b>
+            ${escapeHTML(factory?.email || "Not available")}
+          </p>
+
+          ${
+            !isConsultancyReview
+              ? `<p><b>Placed Candidate:</b> ${escapeHTML(item.candidate_name || "Candidate")}</p>`
+              : ""
+          }
+
+          <p>
+            <b>Request Message:</b><br>
+            ${escapeHTML(item.request_message || "No additional instructions.")}
+          </p>
+
+          <p>
+            <b>Status:</b>
+            ${escapeHTML(status)}
+          </p>
+
+          <p>
+            <b>Requested:</b>
+            ${item.created_at
+              ? new Date(item.created_at).toLocaleString()
+              : "Not available"}
+          </p>
+
+          <div style="margin-top:12px;">
+            <b>Factory Reply:</b>
+            <p>
+              ${item.factory_reply
+                ? escapeHTML(item.factory_reply)
+                : "Waiting for Factory response."}
+            </p>
+          </div>
+
+          <p>
+            <b>Factory Rating:</b>
+            ${
+              Number.isInteger(rating) && rating >= 1 && rating <= 5
+                ? `${"⭐".repeat(rating)} (${rating}/5)`
+                : "Not provided"
+            }
+          </p>
+
+          ${
+            item.responded_at
+              ? `<p><b>Responded:</b> ${new Date(item.responded_at).toLocaleString()}</p>`
+              : ""
+          }
+
+        </article>
+      `;
+    }).join("");
+
+  } catch (error) {
+    console.error("Admin Factory feedback loading error:", error);
+
+    container.innerHTML =
+      '<div class="empty-state">Unable to load Factory feedback requests. Please check the console.</div>';
+  }
+}
+
+
+// Send a new feedback request from Admin to a selected Factory.
+async function submitAdminFactoryFeedbackRequest(event) {
+  event.preventDefault();
+
+  const client = window.deekshaClient;
+
+  const factorySelect =
+    document.getElementById("adminFactoryFeedbackSelect");
+
+  const typeSelect =
+    document.getElementById("adminFactoryFeedbackType");
+
+  const candidateSelect =
+    document.getElementById("adminFactoryFeedbackCandidate");
+
+  const messageElement =
+    document.getElementById("adminFactoryFeedbackMessage");
+
+  const statusElement =
+    document.getElementById("adminFactoryFeedbackStatus");
+
+  if (!client || !factorySelect || !typeSelect || !statusElement) {
+    return;
+  }
+
+  // Read the selected Factory and feedback request details.
+  const factoryId = factorySelect.value;
+  const requestType = typeSelect.value;
+  const candidateId =
+    requestType === "placed_candidate" && candidateSelect
+      ? candidateSelect.value
+      : null;
+
+  const requestMessage = messageElement
+    ? messageElement.value.trim()
+    : "";
+
+  // Validate the required selections.
+  if (!factoryId) {
+    statusElement.textContent = "Please select a Factory.";
+    return;
+  }
+
+  if (!["consultancy_review", "placed_candidate"].includes(requestType)) {
+    statusElement.textContent = "Please select a feedback request type.";
+    return;
+  }
+
+  if (requestType === "placed_candidate" && !candidateId) {
+    statusElement.textContent = "Please select a placed candidate.";
+    return;
+  }
+
+  statusElement.textContent = "Sending feedback request...";
+
+  try {
+    // Confirm the logged-in Admin account.
+    const { data: { user }, error: authError } =
+      await client.auth.getUser();
+
+    if (authError) throw authError;
+    if (!user) throw new Error("Please log in again.");
+
+    let candidateName = null;
+
+    if (candidateId) {
+      // Retrieve the selected candidate's name.
+      const { data: candidate, error: candidateError } = await client
+        .from("manpower_candidates")
+        .select("id, candidate_name, manpower_request_id")
+        .eq("id", candidateId)
+        .maybeSingle();
+
+      if (candidateError) throw candidateError;
+      if (!candidate) throw new Error("Selected candidate was not found.");
+
+      // Verify that the candidate belongs to the selected Factory.
+      const { data: manpowerRequest, error: requestError } = await client
+        .from("manpower_requests")
+        .select("id, factory_id")
+        .eq("id", candidate.manpower_request_id)
+        .maybeSingle();
+
+      if (requestError) throw requestError;
+
+      if (!manpowerRequest || manpowerRequest.factory_id !== factoryId) {
+        throw new Error("The selected candidate does not belong to this Factory.");
+      }
+
+      candidateName = candidate.candidate_name;
+    }
+
+    // Save the new feedback request in Supabase.
+    const { error: insertError } = await client
+      .from("factory_feedback_requests")
+      .insert({
+        factory_id: factoryId,
+        request_type: requestType,
+        candidate_id: candidateId,
+        candidate_name: candidateName,
+        request_message: requestMessage || null,
+        requested_by: user.id
+      });
+
+    if (insertError) throw insertError;
+
+    // Reset the form after a successful submission.
+    const form =
+      document.getElementById("adminFactoryFeedbackRequestForm");
+
+    if (form) form.reset();
+
+    updateAdminFactoryFeedbackRequestType();
+
+    statusElement.textContent =
+      "Feedback request sent successfully.";
+
+    // Refresh the Admin request list.
+    await loadAdminFactoryFeedbackRequests();
+
+    if (typeof toast === "function") {
+      toast("Factory feedback request sent successfully.");
+    }
+
+  } catch (error) {
+    console.error("Admin Factory feedback submission error:", error);
+
+    statusElement.textContent =
+      error.message || "Unable to send feedback request. Please try again.";
+  }
+}
+
+
 // Initialize the Admin feedback request form and its controls.
 async function initAdminCompanyFeedbackRequests() {
   const form = document.getElementById("adminCompanyFeedbackRequestForm");
@@ -5932,6 +10284,43 @@ async function initAdminCompanyFeedbackRequests() {
   await loadAdminFeedbackCompanies();
   updateAdminFeedbackRequestType();
   await loadAdminCompanyFeedbackRequests();
+}
+
+// Initialize the Admin Factory Feedback form and its controls.
+async function initAdminFactoryFeedbackRequests() {
+  const form =
+    document.getElementById("adminFactoryFeedbackRequestForm");
+
+  const factorySelect =
+    document.getElementById("adminFactoryFeedbackSelect");
+
+  const typeSelect =
+    document.getElementById("adminFactoryFeedbackType");
+
+  if (!form || !factorySelect || !typeSelect) return;
+
+  // Prevent duplicate event listeners when the Admin panel is reopened.
+  if (!form.dataset.factoryFeedbackInitialized) {
+    // Register the submit handler; its function will be added separately.
+    form.addEventListener("submit", event => {
+      submitAdminFactoryFeedbackRequest(event);
+    });
+
+    factorySelect.addEventListener("change", () => {
+      if (typeSelect.value === "placed_candidate") {
+        loadAdminFactoryFeedbackCandidates();
+      }
+    });
+
+    typeSelect.addEventListener("change", updateAdminFactoryFeedbackRequestType);
+
+    form.dataset.factoryFeedbackInitialized = "true";
+  }
+
+  // Load the available Factories and existing feedback requests.
+  await loadAdminFeedbackFactories();
+  updateAdminFactoryFeedbackRequestType();
+  await loadAdminFactoryFeedbackRequests();
 }
 
 // END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS

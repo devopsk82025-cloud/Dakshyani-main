@@ -862,6 +862,133 @@ html,body{background:#071a3d;color:#f7f9ff}
 .dashboard{background:#071a3d;color:#fff}.sidebar{background:#061735;border-right:1px solid #ffffff20}.side-link{color:#c7d3e6}.side-link.active,.side-link:hover{background:#163665;color:#fff}
 .dash-main{background:#071a3d}.dash-top h1,.panel-title h2,.card-heading h3{color:#fff}.dash-top p,.panel-title p,.card-heading p{color:#c7d3e6}
 .welcome-banner,.company-banner,.factory-banner{background:linear-gradient(120deg,#12396f,#0b2854)!important;color:#fff}
+
+/* Factory Overview company profile header. */
+.factory-overview-profile {
+  display: flex;
+  align-items: center;
+  padding: 24px;
+  margin-top: 0;
+}
+
+.factory-overview-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+}
+
+/* Company logo or factory photo container. */
+.factory-overview-photo {
+  width: 100px;
+  height: 100px;
+  min-width: 100px;
+  border-radius: 18px;
+  background: #e9edfa;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 42px;
+  border: 1px solid var(--line);
+}
+
+/* Uploaded company image. */
+.factory-overview-photo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Factory company photo displayed on the right side of the banner. */
+.factory-banner-photo {
+  width: 150px;
+  height: 150px;
+  min-width: 150px;
+  border-radius: 22px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 54px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Uploaded photo fills the banner photo container. */
+.factory-banner-photo .factory-overview-photo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Preview of the selected Factory company photo. */
+.factory-logo-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* Selected company photo thumbnail. */
+.factory-logo-preview img {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+/* Keep the preview hidden until an image is selected. */
+.factory-logo-preview[hidden] {
+  display: none;
+}
+
+/* Factory company and unit names. */
+.factory-overview-company h2 {
+  font: 700 23px "Space Grotesk";
+  color: var(--ink);
+  margin: 0 0 7px;
+}
+
+.factory-overview-company p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 7px;
+}
+
+.factory-overview-company small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* Factory Overview candidate section. */
+.factory-working-candidates {
+  margin-top: 20px;
+}
+
+
+/* Mobile layout for the Factory Workforce Support banner. */
+@media (max-width: 600px) {
+  .factory-banner {
+    gap: 15px;
+    align-items: center;
+  }
+
+  /* Keep the company photo compact on mobile. */
+  .factory-banner-photo {
+    width: 85px;
+    height: 85px;
+    min-width: 85px;
+    border-radius: 14px;
+    font-size: 32px;
+  }
+
+  .factory-banner h2 {
+    font-size: 21px;
+  }
+}
+
+
 .welcome-banner p,.banner-tag{color:#dce7f6}.metric-card span,.project-item h4,.talent-card-small h4{color:#fff}
 .search-input,.project-form input,.project-form textarea,.project-form select,.profile-form input,.profile-form textarea,.auth-form input,.contact-form input,.contact-form textarea,.contact-form select,.founder-support input,.founder-support select,.founder-support textarea{background:#f7f9fc!important;color:#071a3d!important;border:1px solid #aeb8c8!important}
 .search-input::placeholder,.project-form input::placeholder,.project-form textarea::placeholder,.contact-form input::placeholder,.contact-form textarea::placeholder{color:#68758a!important}
@@ -1761,11 +1888,12 @@ body.dark .project-task-card select,
 
 #assignedProjects .assigned-project-card {
   width: 100%;
-  max-width: 100%;
+  max-width: 300px;
   min-width: 0;
   padding: 13px !important;
   margin: 0 !important;
   border-radius: 12px;
+  box-sizing: border-box;
 }
 
 /* Compact project heading */
@@ -1960,6 +2088,27 @@ body.dark-mode .admin-freelancer-card {
   color: #fff;
   border-color: #444;
 }
+
+/* Factory Overview company header in dark mode. */
+body.dark-mode .factory-overview-profile {
+  background: #111;
+  border-color: #444;
+}
+
+body.dark-mode .factory-overview-photo {
+  background: #252538;
+  border-color: #444;
+}
+
+body.dark-mode .factory-overview-company h2 {
+  color: #fff;
+}
+
+body.dark-mode .factory-overview-company p,
+body.dark-mode .factory-overview-company small {
+  color: #b9b9cc;
+}
+
 
 @media (max-width: 600px) {
   .admin-freelancer-card {
@@ -2902,5 +3051,1654 @@ body.dark-mode .admin-freelancer-card {
 @media (max-width: 600px) {
   #companyProjectList {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================
+   FREELANCER JIRA-STYLE PROJECT SLIDE-OUT
+   ========================================== */
+
+/* Full-screen backdrop behind the project panel */
+.project-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(8, 12, 25, 0.65);
+  backdrop-filter: blur(5px);
+}
+
+/* Keep the panel hidden until a project is opened */
+.project-drawer-backdrop.hidden {
+  display: none !important;
+}
+
+/* Main right-side project panel */
+.project-drawer {
+  width: 82%;
+  max-width: 1100px;
+  height: 100%;
+  overflow-y: auto;
+  background: #f7f8fc;
+  color: #202438;
+  box-shadow: -15px 0 50px rgba(0, 0, 0, 0.2);
+  padding: 28px;
+  box-sizing: border-box;
+  animation: projectDrawerIn 0.3s ease both;
+}
+
+/* Slide the panel in from the right */
+@keyframes projectDrawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Panel header */
+.project-drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid #e1e4ed;
+}
+
+.project-drawer-header h2 {
+  margin: 10px 0 6px;
+  font-size: 25px;
+  overflow-wrap: anywhere;
+}
+
+.project-drawer-header p {
+  margin: 0;
+  color: #73798c;
+  font-size: 13px;
+}
+
+/* Close button */
+.project-drawer-close {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: #e9ebf3;
+  color: #34394c;
+  font-size: 25px;
+  cursor: pointer;
+}
+
+.project-drawer-close:hover {
+  background: #dce0eb;
+}
+
+/* Main panel content */
+.project-drawer-content {
+  padding-top: 24px;
+}
+
+.drawer-project-description,
+.drawer-project-progress,
+.drawer-project-info,
+.drawer-task-detail,
+.drawer-task-comments {
+  background: #fff;
+  border: 1px solid #e5e7ef;
+  border-radius: 13px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.drawer-project-description h3,
+.drawer-task-detail h3,
+.drawer-task-comments h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.drawer-project-description p,
+.drawer-task-detail > p {
+  color: #62697c;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* Project progress */
+.drawer-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+/* Project information cards */
+.drawer-project-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.drawer-project-info div,
+.drawer-task-detail-info div {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.drawer-project-info span,
+.drawer-task-detail-info span {
+  color: #858b9b;
+  font-size: 11px;
+}
+
+.drawer-project-info strong,
+.drawer-task-detail-info strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Three-column task board */
+.drawer-task-board {
+  margin-top: 25px;
+}
+
+.drawer-task-board-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.drawer-task-board-heading h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.drawer-task-board-heading span {
+  color: #858b9b;
+  font-size: 11px;
+}
+
+.drawer-task-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  align-items: start;
+}
+
+.drawer-task-column {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #eceef5;
+  border: 1px solid #e0e3ed;
+}
+
+.drawer-task-column-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+  font-size: 12px;
+}
+
+.drawer-task-column-heading span {
+  min-width: 23px;
+  padding: 4px 7px;
+  text-align: center;
+  border-radius: 20px;
+  background: #dce0eb;
+  font-size: 10px;
+}
+
+/* Task cards will be created dynamically by JavaScript */
+.drawer-task-list {
+  display: grid;
+  gap: 10px;
+}
+
+.drawer-task-card {
+  padding: 13px;
+  background: #fff;
+  border: 1px solid #e0e3ed;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.drawer-task-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(20, 30, 60, 0.09);
+}
+
+.drawer-task-card h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.drawer-task-card p {
+  margin: 0;
+  color: #747b8d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.drawer-task-empty {
+  padding: 12px 5px;
+  color: #9298a8;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* Project submission */
+.drawer-project-actions {
+  padding: 20px 0;
+}
+
+.drawer-project-actions p {
+  color: #73798c;
+  font-size: 12px;
+}
+
+/* Task detail view */
+.drawer-back-button {
+  margin-bottom: 18px;
+  padding: 9px 13px;
+  border: 1px solid #dfe2eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #424960;
+  cursor: pointer;
+}
+
+.drawer-task-detail h2 {
+  margin: 12px 0 20px;
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+
+.drawer-task-detail-info {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  padding: 15px 0;
+  margin-bottom: 18px;
+  border-top: 1px solid #e8eaf0;
+  border-bottom: 1px solid #e8eaf0;
+}
+
+.drawer-task-detail label,
+.drawer-task-comments label {
+  display: block;
+  margin: 15px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drawer-task-detail select,
+.drawer-task-comments textarea {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #dfe2eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #202438;
+  box-sizing: border-box;
+}
+
+/* Task discussion */
+.drawer-task-comments > div {
+  margin-bottom: 15px;
+  font-size: 12px;
+  color: #62697c;
+}
+
+.drawer-task-comments textarea {
+  resize: vertical;
+  font: inherit;
+}
+
+/* Dark theme */
+body.dark .project-drawer,
+.dark .project-drawer {
+  background: #171923;
+  color: #f4f4f5;
+}
+
+body.dark .project-drawer-header,
+.dark .project-drawer-header {
+  border-color: #343746;
+}
+
+body.dark .project-drawer-header p,
+.dark .project-drawer-header p,
+body.dark .drawer-project-description p,
+.dark .drawer-project-description p,
+body.dark .drawer-task-detail > p,
+.dark .drawer-task-detail > p {
+  color: #b5b9c8;
+}
+
+body.dark .drawer-project-description,
+.dark .drawer-project-description,
+body.dark .drawer-project-progress,
+.dark .drawer-project-progress,
+body.dark .drawer-project-info,
+.dark .drawer-project-info,
+body.dark .drawer-task-detail,
+.dark .drawer-task-detail,
+body.dark .drawer-task-comments,
+.dark .drawer-task-comments {
+  background: #202331;
+  border-color: #383c4e;
+}
+
+body.dark .drawer-task-column,
+.dark .drawer-task-column {
+  background: #191c29;
+  border-color: #383c4e;
+}
+
+body.dark .drawer-task-card,
+.dark .drawer-task-card {
+  background: #252939;
+  border-color: #3b4053;
+  color: #f4f4f5;
+}
+
+body.dark .drawer-task-card p,
+.dark .drawer-task-card p,
+body.dark .drawer-task-column-heading span,
+.dark .drawer-task-column-heading span {
+  color: #c1c5d2;
+}
+
+body.dark .drawer-task-column-heading span,
+.dark .drawer-task-column-heading span {
+  background: #373d52;
+}
+
+body.dark .drawer-task-detail select,
+.dark .drawer-task-detail select,
+body.dark .drawer-task-comments textarea,
+.dark .drawer-task-comments textarea {
+  background: #191c29;
+  color: #f4f4f5;
+  border-color: #454a5e;
+}
+
+body.dark .drawer-back-button,
+.dark .drawer-back-button,
+body.dark .project-drawer-close,
+.dark .project-drawer-close {
+  background: #303548;
+  color: #f4f4f5;
+  border-color: #454a5e;
+}
+
+/* Tablet layout */
+@media (max-width: 900px) {
+  .project-drawer {
+    width: 90%;
+    padding: 22px;
+  }
+
+  .drawer-task-columns {
+    gap: 8px;
+  }
+
+  .drawer-task-column {
+    padding: 9px;
+  }
+}
+
+/* Mobile layout */
+@media (max-width: 600px) {
+  .project-drawer {
+    width: 100%;
+    max-width: none;
+    padding: 18px 14px;
+  }
+
+  .project-drawer-header h2 {
+    font-size: 21px;
+  }
+
+  .drawer-project-info,
+  .drawer-task-detail-info {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .drawer-task-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer-task-board-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+/* =========================================
+   NESTED FREELANCER TASK DETAIL PANEL
+   ========================================= */
+
+/* Keep the project drawer as the task panel's parent workspace. */
+.project-drawer {
+  position: relative;
+}
+
+/* Desktop: task details slide over the right side of the project workspace. */
+.drawer-task-detail-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(560px, 52vw);
+  height: 100vh;
+  z-index: 20;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 26px;
+  background: #f7f8fc;
+  color: #202438;
+  border-left: 1px solid #dfe2eb;
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+  animation: taskDetailPanelIn 0.25s ease both;
+}
+
+/* Dark theme for the nested task panel. */
+body.dark .drawer-task-detail-panel,
+.dark .drawer-task-detail-panel {
+  background: #171923;
+  color: #f4f4f5;
+  border-left-color: #343746;
+}
+
+/* Task detail header with back and close controls. */
+.drawer-task-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.drawer-task-detail-content {
+  min-width: 0;
+}
+
+.drawer-task-detail-content h2 {
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.drawer-task-detail-content h3 {
+  margin: 22px 0 10px;
+}
+
+.drawer-task-detail-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.drawer-task-detail-info > div {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #dfe2eb;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.025);
+}
+
+body.dark .drawer-task-detail-info > div,
+.dark .drawer-task-detail-info > div {
+  border-color: #343746;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.drawer-task-detail-info span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.drawer-task-detail-info strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.drawer-task-description,
+.drawer-task-status-control,
+.drawer-task-comments {
+  margin-top: 22px;
+}
+
+.drawer-task-status-control label,
+.drawer-task-comments label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.drawer-task-status-control select,
+#drawerTaskCommentInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px;
+  border: 1px solid #cbd0dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #202438;
+}
+
+body.dark .drawer-task-status-control select,
+body.dark #drawerTaskCommentInput,
+.dark .drawer-task-status-control select,
+.dark #drawerTaskCommentInput {
+  background: #222532;
+  color: #f4f4f5;
+  border-color: #454a5b;
+}
+
+#drawerTaskComments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.drawer-task-comments form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawer-task-comments button {
+  align-self: flex-start;
+}
+
+/* Slide-in animation for the nested task panel. */
+@keyframes taskDetailPanelIn {
+  from {
+    transform: translateX(35px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Mobile: task details take over the entire screen. */
+@media (max-width: 600px) {
+  .drawer-task-detail-panel {
+    width: 100%;
+    height: 100vh;
+    padding: 20px 15px;
+    border-left: none;
+  }
+
+  .drawer-task-detail-info {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================
+   FREELANCER TASK CARDS AND COMMENTS
+   ========================================= */
+
+/* Make task cards feel clickable inside the project board. */
+.drawer-clickable-task {
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.drawer-clickable-task:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
+}
+
+.drawer-task-open-hint {
+  display: block;
+  margin-top: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6478d3;
+}
+
+/* Style individual task discussion messages. */
+.drawer-task-comment {
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid #e1e4ed;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.drawer-task-comment-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.drawer-task-comment-heading strong {
+  font-size: 14px;
+}
+
+.drawer-task-comment-heading span {
+  font-size: 11px;
+  text-transform: capitalize;
+  color: #6478d3;
+}
+
+.drawer-task-comment small {
+  display: block;
+  margin-bottom: 9px;
+  color: #858b9b;
+  font-size: 11px;
+}
+
+.drawer-task-comment p {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Dark-theme comment styling. */
+body.dark .drawer-task-comment,
+.dark .drawer-task-comment {
+  background: #202331;
+  border-color: #343746;
+}
+
+body.dark .drawer-task-comment small,
+.dark .drawer-task-comment small {
+  color: #a1a5b3;
+}
+
+/* =========================================================
+   FREELANCER PORTAL — COMPACT PROJECT AND TASK PANELS
+   Final sizing overrides: keep all existing colors and styles.
+   ========================================================= */
+
+/* Keep project cards compact and aligned in a responsive grid. */
+#assignedProjects {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 300px)) !important;
+  gap: 16px;
+  align-items: start;
+  justify-content: start;
+  width: 100%;
+}
+
+/* Set each project card to the agreed compact width. */
+#assignedProjects .assigned-project-card {
+  width: 100%;
+  max-width: 300px;
+  min-width: 0;
+  padding: 13px !important;
+  margin: 0 !important;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+/* Use compact spacing inside each project card. */
+#assignedProjects .assigned-project-card h3 {
+  margin: 8px 0;
+  font-size: 17px;
+}
+
+#assignedProjects .assigned-project-card .assigned-project-description {
+  margin: 5px 0 12px;
+  font-size: 12px;
+}
+
+#assignedProjects .assigned-project-card .assigned-project-progress {
+  margin: 10px 0;
+}
+
+/* Keep the project details drawer wide enough for its task board,
+   without allowing it to occupy almost the entire desktop screen. */
+.project-drawer {
+  width: min(850px, 88vw);
+  max-width: 850px;
+  padding: 26px;
+}
+
+/* Make the nested Task Detail panel compact on desktop. */
+.drawer-task-detail-panel {
+  top: 5vh;
+  right: 3vw;
+  width: min(370px, 36vw);
+  height: 90vh;
+  max-height: 90vh;
+  padding: 20px;
+  border: 1px solid #dfe2eb;
+  border-radius: 16px;
+  box-shadow: -8px 8px 35px rgba(0, 0, 0, 0.2);
+}
+
+/* Preserve the existing dark appearance of the Task Detail panel. */
+body.dark .drawer-task-detail-panel,
+.dark .drawer-task-detail-panel {
+  border-color: #343746;
+}
+
+/* Tablet: give the project drawer more room while keeping it contained. */
+@media (max-width: 900px) {
+  .project-drawer {
+    width: 92%;
+    max-width: none;
+    padding: 22px;
+  }
+
+  .drawer-task-detail-panel {
+    right: 2vw;
+    width: min(380px, 48vw);
+  }
+}
+
+/* Mobile: project and task panels continue to use the full screen. */
+@media (max-width: 600px) {
+  #assignedProjects {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #assignedProjects .assigned-project-card {
+    max-width: 100%;
+  }
+
+  .project-drawer {
+    width: 100%;
+    max-width: none;
+    padding: 18px 14px;
+  }
+
+  .drawer-task-detail-panel {
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    padding: 20px 15px;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* =========================================================
+   FREELANCER PROJECT WORKSPACE — CONSISTENT LIGHT/DARK THEME
+   All project information, review history and task sections
+   follow the theme selected by the website's theme toggle.
+   ========================================================= */
+
+/* LIGHT MODE — project workspace and nested task panel */
+body:not(.dark-ui) .project-drawer,
+body:not(.dark-ui) .drawer-task-detail-panel {
+  background: #f7f8fc !important;
+  color: #202438 !important;
+}
+
+/* Keep project information and task sections consistently light. */
+body:not(.dark-ui) .project-drawer .drawer-project-description,
+body:not(.dark-ui) .project-drawer .drawer-project-progress,
+body:not(.dark-ui) .project-drawer .drawer-project-info,
+body:not(.dark-ui) .project-drawer .drawer-task-detail,
+body:not(.dark-ui) .project-drawer .drawer-task-comments,
+body:not(.dark-ui) .drawer-task-detail-panel .drawer-task-detail-info > div {
+  background: #ffffff !important;
+  color: #202438 !important;
+  border-color: #e5e7ef !important;
+}
+
+/* Light task board columns and cards. */
+body:not(.dark-ui) .project-drawer .drawer-task-column {
+  background: #eceef5 !important;
+  color: #202438 !important;
+  border-color: #e0e3ed !important;
+}
+
+body:not(.dark-ui) .project-drawer .drawer-task-card {
+  background: #ffffff !important;
+  color: #202438 !important;
+  border-color: #e0e3ed !important;
+}
+
+/* Light Admin Review History cards and containers. */
+body:not(.dark-ui) .project-drawer [class*="review"],
+body:not(.dark-ui) .project-drawer [id*="review"] {
+  background-color: #ffffff;
+  color: #202438;
+  border-color: #e5e7ef;
+}
+
+/* DARK MODE — entire project workspace */
+body.dark-ui .project-drawer,
+body.dark-ui .drawer-task-detail-panel {
+  background: #071a3d !important;
+  color: #f7f9ff !important;
+}
+
+/* Dark project information, progress, review and discussion sections. */
+body.dark-ui .project-drawer .drawer-project-description,
+body.dark-ui .project-drawer .drawer-project-progress,
+body.dark-ui .project-drawer .drawer-project-info,
+body.dark-ui .project-drawer .drawer-task-detail,
+body.dark-ui .project-drawer .drawer-task-comments,
+body.dark-ui .drawer-task-detail-panel .drawer-task-detail-info > div {
+  background: #0d2854 !important;
+  color: #f7f9ff !important;
+  border-color: #ffffff24 !important;
+}
+
+/* Dark task board columns and cards. */
+body.dark-ui .project-drawer .drawer-task-column {
+  background: #09234b !important;
+  color: #f7f9ff !important;
+  border-color: #ffffff24 !important;
+}
+
+body.dark-ui .project-drawer .drawer-task-card {
+  background: #123466 !important;
+  color: #f7f9ff !important;
+  border-color: #ffffff30 !important;
+}
+
+/* Dark Admin Review History cards and containers. */
+body.dark-ui .project-drawer [class*="review"],
+body.dark-ui .project-drawer [id*="review"] {
+  background-color: #123466;
+  color: #f7f9ff;
+  border-color: #ffffff30;
+}
+
+/* Make headings and important text readable in dark mode. */
+body.dark-ui .project-drawer h2,
+body.dark-ui .project-drawer h3,
+body.dark-ui .project-drawer h4,
+body.dark-ui .project-drawer strong,
+body.dark-ui .drawer-task-detail-panel h2,
+body.dark-ui .drawer-task-detail-panel h3,
+body.dark-ui .drawer-task-detail-panel strong {
+  color: #ffffff !important;
+}
+
+/* Supporting text in dark mode. */
+body.dark-ui .project-drawer p,
+body.dark-ui .project-drawer span,
+body.dark-ui .project-drawer small,
+body.dark-ui .drawer-task-detail-panel p,
+body.dark-ui .drawer-task-detail-panel span,
+body.dark-ui .drawer-task-detail-panel small {
+  color: #c7d3e6;
+}
+
+/* Dark form controls inside task details and comments. */
+body.dark-ui .drawer-task-detail-panel select,
+body.dark-ui .drawer-task-detail-panel textarea,
+body.dark-ui .project-drawer .drawer-task-detail select,
+body.dark-ui .project-drawer .drawer-task-comments textarea {
+  background: #071a3d !important;
+  color: #f7f9ff !important;
+  border-color: #ffffff40 !important;
+}
+
+/* Keep buttons readable in dark mode. */
+body.dark-ui .project-drawer .drawer-back-button,
+body.dark-ui .project-drawer .project-drawer-close,
+body.dark-ui .drawer-task-detail-panel .drawer-back-button {
+  background: #163665 !important;
+  color: #ffffff !important;
+  border-color: #ffffff35 !important;
+}
+
+/* Compact postcard-style candidate card. */
+.factory-candidate-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 10px;
+  padding: 8px 10px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Compact candidate photo on the left. */
+.factory-candidate-photo {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #eeeafa;
+  color: #7561d8;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+/* Keep the candidate name close to the photo. */
+.factory-candidate-card h4 {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* Keep the candidate photo on the left. */
+.factory-candidate-photo {
+  width: 65px;
+  height: 65px;
+  min-width: 65px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #eeeafa;
+  color: #7561d8;
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+/* Candidate photo container. */
+.factory-candidate-photo {
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #eeeafa;
+  color: #7561d8;
+  font-size: 32px;
+  flex-shrink: 0;
+}
+
+/* Candidate photo fills the circular container. */
+.factory-candidate-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Candidate name. */
+.factory-candidate-card h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+/* Display Factory candidate postcards side by side. */
+#factoryWorkingCandidatesList {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+/* Keep each candidate postcard compact. */
+#factoryWorkingCandidatesList .factory-candidate-card {
+  flex: 0 0 auto;
+  width: fit-content;
+}
+
+
+/* Admin Factory Management: right-side details drawer */
+.admin-factory-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(2, 7, 24, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.admin-factory-drawer {
+  width: min(760px, 92vw);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #0d1838;
+  border-left: 1px solid #344675;
+  box-shadow: -20px 0 65px rgba(0, 0, 0, 0.35);
+  animation: adminFactoryDrawerIn 0.28s ease-out;
+  overflow: hidden;
+}
+
+.admin-factory-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 25px 28px;
+  border-bottom: 1px solid #2b3b67;
+}
+
+.admin-factory-drawer-header h3 {
+  margin: 0 0 7px;
+  color: #f5f6ff;
+  font: 700 21px "Space Grotesk", sans-serif;
+}
+
+.admin-factory-drawer-header p {
+  margin: 0;
+  color: #a8b1d0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-factory-drawer-close {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #394b7c;
+  border-radius: 11px;
+  background: #17264d;
+  color: #fff;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.admin-factory-drawer-close:hover {
+  background: #604fbd;
+  border-color: #8e7af5;
+}
+
+.admin-factory-drawer-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px 35px;
+  color: #f5f6ff;
+}
+
+.admin-factory-drawer-content .content-card {
+  margin-top: 0;
+  margin-bottom: 18px;
+  background: #111f43 !important;
+  border: 1px solid #30416f !important;
+  border-radius: 16px;
+}
+
+.admin-factory-drawer-content .content-card h3,
+.admin-factory-drawer-content .content-card h4 {
+  color: #f5f6ff;
+}
+
+.admin-factory-drawer-content .content-card p,
+.admin-factory-drawer-content .content-card label {
+  color: #b5c1e2;
+}
+
+.admin-factory-drawer-content input,
+.admin-factory-drawer-content textarea,
+.admin-factory-drawer-content select {
+  background: #09142f !important;
+  color: #fff !important;
+  border-color: #394b7c !important;
+}
+
+@keyframes adminFactoryDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateX(35px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Keep the Factory drawer usable on phones and small tablets. */
+@media (max-width: 600px) {
+  .admin-factory-drawer {
+    width: 100%;
+    border-left: 0;
+  }
+
+  .admin-factory-drawer-header {
+    padding: 20px;
+  }
+
+  .admin-factory-drawer-content {
+    padding: 18px 16px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-factory-drawer {
+    animation: none;
+  }
+}
+
+/* Admin Factory Directory: responsive company cards and quick search. */
+.admin-factory-directory .form-group {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 18px;
+  max-width: 520px;
+}
+
+.admin-factory-directory .form-group label,
+.admin-factory-analytics-filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-factory-directory input[type="search"],
+.admin-factory-analytics-filters input,
+.admin-factory-analytics-filters select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 12px;
+  background: var(--white, #fff);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+#adminManpowerRequestList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+
+#adminManpowerRequestList > .empty-state {
+  grid-column: 1 / -1;
+}
+
+.admin-factory-summary-card {
+  min-width: 0;
+  margin: 0 !important;
+  cursor: pointer;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.admin-factory-summary-card:hover,
+.admin-factory-summary-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: #8170e8;
+  box-shadow: 0 12px 28px rgba(70, 60, 150, .15);
+  outline: none;
+}
+
+.admin-factory-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-factory-card-top h3 {
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.admin-factory-card-top p {
+  margin: 3px 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.admin-factory-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 17px 0 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-factory-card-metrics span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-factory-card-metrics strong {
+  font: 700 18px "Space Grotesk", sans-serif;
+  color: var(--ink);
+}
+
+.admin-factory-card-metrics small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.admin-factory-card-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.admin-factory-card-progress {
+  height: 8px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--line);
+}
+
+.admin-factory-card-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #55d8e8, #7657f6, #f16ab8);
+}
+
+.admin-factory-card-hint {
+  margin: 13px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* Recruitment analytics filters adapt to desktop, tablet and mobile widths. */
+.admin-factory-analytics-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(130px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 18px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(120, 110, 200, .045);
+}
+
+.admin-factory-analytics-filters .mini-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.admin-factory-report-card {
+  width: 100%;
+}
+
+.admin-factory-report-card .admin-factory-card-progress {
+  width: min(100%, 480px);
+}
+
+/* Candidate records remain grouped with the manpower request they belong to. */
+.admin-request-candidates {
+  margin: 14px 0 !important;
+  padding: 15px !important;
+}
+
+.admin-request-candidates h4 {
+  margin: 0 0 12px;
+}
+
+.admin-request-candidate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-request-candidate-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(120, 110, 200, .06);
+}
+
+.admin-request-candidate-card strong {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
+.admin-request-candidate-photo {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e9e5ff;
+  color: #7657f6;
+}
+
+.admin-request-candidate-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+/* Ensure Factory management controls remain legible in dark mode. */
+body.dark-ui .admin-factory-directory input[type="search"],
+body.dark-ui .admin-factory-analytics-filters input,
+body.dark-ui .admin-factory-analytics-filters select {
+  background: #09142f;
+  color: #f7f9ff;
+  border-color: #394b7c;
+}
+
+body.dark-ui .admin-factory-analytics-filters,
+body.dark-ui .admin-request-candidate-card {
+  background: #10264a;
+  border-color: #30416f;
+}
+
+body.dark-ui .admin-factory-card-metrics strong,
+body.dark-ui .admin-factory-card-progress-heading,
+body.dark-ui .admin-request-candidate-card strong {
+  color: #f7f9ff;
+}
+
+@media (max-width: 760px) {
+  .admin-factory-analytics-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-factory-analytics-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-factory-card-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-factory-card-top {
+    flex-direction: column;
+  }
+}
+
+/* Keep the Factory approval and request badges aligned without crowding the card. */
+.admin-factory-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.admin-factory-account-status {
+  text-transform: capitalize;
+}
+
+.admin-factory-profile-card .project-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+.admin-factory-profile-card .project-meta span {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.admin-factory-requests-section > h3 {
+  margin: 22px 0 14px;
+  color: inherit;
+}
+
+.admin-manpower-request-card {
+  margin: 0 0 16px !important;
+}
+
+@media (max-width: 600px) {
+  .admin-factory-card-badges {
+    justify-content: flex-start;
+  }
+
+  .admin-factory-profile-card .project-meta {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Company-wise Recruitment Report on the Admin Overview. */
+.admin-company-analytics-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(130px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 18px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(120, 110, 200, .045);
+}
+
+.admin-company-analytics-filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-company-analytics-filters input,
+.admin-company-analytics-filters select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 12px;
+  background: var(--white, #fff);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+.admin-company-analytics-filters .mini-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.admin-company-report-card {
+  width: 100%;
+}
+
+.admin-company-report-card .admin-company-report-progress {
+  width: min(100%, 480px);
+  height: 7px;
+  overflow: hidden;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: rgba(120, 110, 200, .15);
+}
+
+.admin-company-report-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #55d8e8, #7657f6, #f16ab8);
+}
+
+body.dark-ui .admin-company-analytics-filters input,
+body.dark-ui .admin-company-analytics-filters select {
+  background: #09142f;
+  color: #f7f9ff;
+  border-color: #34446e;
+}
+
+@media (max-width: 900px) {
+  .admin-company-analytics-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-company-analytics-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Recruitment Analytics inside Admin > Company Management. */
+.admin-company-management-analytics {
+  margin: 0 0 22px;
+}
+
+.admin-company-management-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(140px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 18px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(120, 110, 200, .045);
+}
+
+.admin-company-management-filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-company-management-filters input,
+.admin-company-management-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: var(--white, #fff);
+  color: var(--ink);
+  font-size: 12px;
+  outline: none;
+}
+
+.admin-company-management-filters .mini-btn {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.admin-company-management-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
+.admin-company-management-metrics .metric-card {
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-company-management-results-heading {
+  margin-top: 4px;
+}
+
+.admin-company-management-report-card {
+  width: 100%;
+  align-items: stretch;
+}
+
+.admin-company-management-report-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-company-management-report-content h4 {
+  margin: 0 0 9px;
+}
+
+.admin-company-management-report-content .project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 7px 0;
+}
+
+.admin-company-management-report-content .project-meta span {
+  overflow-wrap: anywhere;
+}
+
+.admin-company-management-progress {
+  width: min(100%, 520px);
+  height: 8px;
+  overflow: hidden;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: rgba(120, 110, 200, .15);
+}
+
+.admin-company-management-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #55d8e8, #7657f6, #f16ab8);
+}
+
+body.dark-ui .admin-company-management-filters {
+  background: #10264a;
+  border-color: #30416f;
+}
+
+body.dark-ui .admin-company-management-filters input,
+body.dark-ui .admin-company-management-filters select {
+  background: #09142f;
+  color: #f7f9ff;
+  border-color: #34446e;
+}
+
+@media (max-width: 900px) {
+  .admin-company-management-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-company-management-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-company-management-filters,
+  .admin-company-management-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-company-management-report-card {
+    align-items: flex-start;
+  }
+
+  .admin-company-management-report-content .project-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }
