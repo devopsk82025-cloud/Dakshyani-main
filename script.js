@@ -1007,8 +1007,7 @@ async function loadAdminAccountLists() {
 
   const { data: { user }, error: userError } = await client.auth.getUser();
 
-  console.log("Logged-in Auth User ID:", user?.id);
-  console.log("Expected Admin ID:", "6d029b05-66a2-4d83-999c-544cdd9d2770");
+  
 
   if (userError || !user) {
     console.error("Unable to verify logged-in user.", userError);
@@ -1088,6 +1087,55 @@ async function loadAdminAccountLists() {
     }
   }
 }
+
+
+/* ==========================================
+   ADMIN ACCOUNTS API - AUTHENTICATION TEST
+========================================== */
+
+async function testAdminAccountsAPI() {
+  const client = window.deekshaClient;
+
+  try {
+    const { data: { session }, error } = await client.auth.getSession();
+
+    if (error || !session) {
+      throw new Error("Please log in as Admin first.");
+    }
+
+    const response = await fetch("https://dakshyani.vercel.app/api/accounts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({
+        action: "verify-admin"
+      })
+    });
+
+    const result = await response.json();
+
+    console.log("Admin API Test:", result);
+
+    if (!response.ok) {
+      throw new Error(result.message || "Admin API verification failed.");
+    }
+
+    alert("Admin authentication verified successfully.");
+
+  } catch (error) {
+    console.error("Admin API test failed:", error);
+    alert(error.message || "Unable to connect to Admin API.");
+  }
+}
+
+// Connect the temporary Admin API test button.
+document.addEventListener("click", function(event) {
+  if (event.target.closest("#testAdminAccountsAPIButton")) {
+    testAdminAccountsAPI();
+  }
+});
 
 // Open the reusable Admin Create Account form.
 document.addEventListener("click", function(event) {
