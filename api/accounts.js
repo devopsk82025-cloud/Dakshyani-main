@@ -107,7 +107,7 @@ export default async function handler(req, res) {
 // Runs on Vercel, not in the user's browser.
 
 // Allow only POST requests.
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
       success: false,
