@@ -1110,7 +1110,7 @@ async function testAdminAccountsAPI() {
         Authorization: `Bearer ${session.access_token}`
       },
       body: JSON.stringify({
-        action: "verify-admin"
+        action: "test"
       })
     });
 
