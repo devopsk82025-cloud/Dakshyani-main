@@ -91,6 +91,15 @@ module.exports = async function handler(req, res) {
     );
 
     if (!profileResponse.ok) {
+
+      const profileError = await profileResponse.text();
+
+      console.error(
+        "Admin profile verification failed:",
+        profileResponse.status,
+        profileError
+      );
+
       throw new Error("Unable to verify account permissions.");
     }
 
