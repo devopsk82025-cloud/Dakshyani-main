@@ -21,5 +21,19 @@ if (!window.supabase || !window.supabase.createClient) {
     window.DEEKSHA_SUPABASE.anonKey
   );
 
-  console.log("Deeksha Supabase client initialized.");
+    // 4. Create a separate client for Admin-initiated account signup.
+    // This client must not overwrite the Admin's existing login session.
+    window.deekshaSignupClient = window.supabase.createClient(
+      window.DEEKSHA_SUPABASE.url,
+      window.DEEKSHA_SUPABASE.anonKey,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false
+        }
+      }
+    );
+
+    console.log("Deeksha Supabase client initialized.");
 }

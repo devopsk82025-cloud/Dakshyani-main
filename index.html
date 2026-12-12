@@ -1026,6 +1026,11 @@
         🏢 <span>Company Management</span>
       </button>
 
+      <!-- Admin manages Freelancer, Company and Factory accounts. -->
+      <button class="side-link" data-panel="accounts-management">
+        👤 <span>Accounts Management</span>
+      </button>
+
       <!-- Admin manages Factory manpower requirements. -->
       <button class="side-link" data-panel="manpower-management">
         🏭 <span>Manpower Requests</span>
@@ -1284,29 +1289,122 @@
           </div>
         </div>
 
-        <div class="content-card">
-          <h3>Freelancer Project Feedback</h3>
-          <p>Review project feedback requests and Freelancer replies.</p>
-          <div id="adminFreelancerProjectFeedback">
-            <p>Freelancer project feedback will appear here.</p>
-          </div>
-        </div>
+        <!-- ADMIN-INITIATED FREELANCER PROJECT FEEDBACK REQUESTS -->
+        <details class="admin-accordion">
+          <summary>
+            <span>Freelancer Project Feedback</span>
+            <span class="accordion-arrow">＋</span>
+          </summary>
 
-        <div class="content-card">
+          <div class="admin-accordion-content">
+            <p>Send project feedback requests to Freelancers and review their replies.</p>
+
+            <!-- Admin creates a project feedback request for a Freelancer. -->
+            <div class="content-card">
+              <h3>Send New Feedback Request</h3>
+
+              <div id="adminFreelancerProjectFeedback">
+                <p>Freelancer project feedback form will appear here.</p>
+              </div>
+            </div>
+
+            <!-- Admin reviews sent Freelancer feedback requests and replies. -->
+            <div class="content-card">
+              <h3>Sent Feedback Requests & Freelancer Replies</h3>
+
+              <div id="adminFreelancerProjectFeedbackRequests" class="project-list">
+                <div class="empty-state">
+                  Freelancer feedback requests will appear here.
+                </div>
+              </div>
+            </div>
+        </details>
+        <!-- END ADMIN-INITIATED FREELANCER PROJECT FEEDBACK REQUESTS -->
+
+        <!-- <div class="content-card">
           <h3>Company Feedback on Engineers</h3>
           <p>Review feedback submitted by companies about engineers.</p>
           <div id="adminCompanyEngineerFeedback">
             <p>Company feedback will appear here.</p>
           </div>
-        </div>
+        </div> -->
 
-        <div class="content-card">
+                        <!-- ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
+        <details class="admin-accordion">
+          <summary>
+            <span>Company Feedback Requests</span>
+            <span class="accordion-arrow">＋</span>
+          </summary>
+
+          <div class="admin-accordion-content">
+            <p>Send feedback requests to companies and review their replies.</p>
+
+            <!-- Admin creates a feedback request for a company -->
+            <div class="content-card">
+              <h3>Send New Feedback Request</h3>
+
+              <form id="adminCompanyFeedbackRequestForm" class="project-form">
+
+                <label>Select Company
+                  <select id="adminFeedbackCompanySelect" required>
+                    <option value="">Choose company</option>
+                  </select>
+                </label>
+
+                <label>Feedback Request Type
+                  <select id="adminFeedbackRequestType" required>
+                    <option value="">Choose request type</option>
+                    <option value="company_review">Company Review</option>
+                    <option value="assigned_engineer">Assigned Engineer Feedback</option>
+                  </select>
+                </label>
+
+                <!-- Shown only for Assigned Engineer Feedback -->
+                <label id="adminFeedbackEngineerField" class="hidden">
+                  Select Assigned Engineer
+                  <select id="adminFeedbackEngineerSelect">
+                    <option value="">Choose assigned engineer</option>
+                  </select>
+                </label>
+
+                <label>Request Message
+                  <textarea
+                    id="adminFeedbackRequestMessage"
+                    rows="4"
+                    placeholder="Write instructions or questions for the company..."
+                  ></textarea>
+                </label>
+
+                <button type="submit" class="btn btn-primary">
+                  Send Feedback Request
+                </button>
+
+                <p id="adminFeedbackRequestStatus"></p>
+              </form>
+            </div>
+
+            <!-- Admin reviews requests and company replies -->
+            <div class="content-card">
+              <h3>Sent Feedback Requests & Company Replies</h3>
+
+              <div id="adminCompanyFeedbackRequests" class="project-list">
+                <div class="empty-state">
+                  Feedback requests will appear here.
+                </div>
+              </div>
+            </div>
+          </div>
+        
+        </details>
+        <!-- END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
+
+        <!-- <div class="content-card">
           <h3>Factory Feedback on Engineers</h3>
           <p>Review feedback submitted by factories about engineers.</p>
           <div id="adminFactoryEngineerFeedback">
             <p>Factory feedback will appear here.</p>
           </div>
-        </div>
+        </div> -->
         <!-- ADMIN-INITIATED FACTORY FEEDBACK REQUESTS -->
         <details class="admin-accordion">
           <summary>
@@ -1421,6 +1519,14 @@
                 Project Title
                 <input type="text" id="adminProjectTitle"
                   placeholder="Enter project title" required>
+              </label>
+
+              <!-- Select the Company associated with this project. -->
+              <label>
+                Company
+                <select id="adminProjectCompany" required>
+                  <option value="">Loading companies...</option>
+                </select>
               </label>
 
               <label>
@@ -1712,74 +1818,7 @@
           </div>
         </details>
 
-                <!-- ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
-        <details class="admin-accordion">
-          <summary>
-            <span>Company Feedback Requests</span>
-            <span class="accordion-arrow">＋</span>
-          </summary>
 
-          <div class="admin-accordion-content">
-            <p>Send feedback requests to companies and review their replies.</p>
-
-            <!-- Admin creates a feedback request for a company -->
-            <div class="content-card">
-              <h3>Send New Feedback Request</h3>
-
-              <form id="adminCompanyFeedbackRequestForm" class="project-form">
-
-                <label>Select Company
-                  <select id="adminFeedbackCompanySelect" required>
-                    <option value="">Choose company</option>
-                  </select>
-                </label>
-
-                <label>Feedback Request Type
-                  <select id="adminFeedbackRequestType" required>
-                    <option value="">Choose request type</option>
-                    <option value="company_review">Company Review</option>
-                    <option value="assigned_engineer">Assigned Engineer Feedback</option>
-                  </select>
-                </label>
-
-                <!-- Shown only for Assigned Engineer Feedback -->
-                <label id="adminFeedbackEngineerField" class="hidden">
-                  Select Assigned Engineer
-                  <select id="adminFeedbackEngineerSelect">
-                    <option value="">Choose assigned engineer</option>
-                  </select>
-                </label>
-
-                <label>Request Message
-                  <textarea
-                    id="adminFeedbackRequestMessage"
-                    rows="4"
-                    placeholder="Write instructions or questions for the company..."
-                  ></textarea>
-                </label>
-
-                <button type="submit" class="btn btn-primary">
-                  Send Feedback Request
-                </button>
-
-                <p id="adminFeedbackRequestStatus"></p>
-              </form>
-            </div>
-
-            <!-- Admin reviews requests and company replies -->
-            <div class="content-card">
-              <h3>Sent Feedback Requests & Company Replies</h3>
-
-              <div id="adminCompanyFeedbackRequests" class="project-list">
-                <div class="empty-state">
-                  Feedback requests will appear here.
-                </div>
-              </div>
-            </div>
-          </div>
-        
-        </details>
-        <!-- END ADMIN-INITIATED COMPANY FEEDBACK REQUESTS -->
 
         
 
@@ -1963,8 +2002,169 @@
 
 
       </div>
-      <!-- END ADMIN MANPOWER REQUEST MANAGEMENT -->
+            <!-- END ADMIN MANPOWER REQUEST MANAGEMENT -->
       <!-- END COMPANY MANAGEMENT -->
+
+      <!-- Separate Admin Accounts Management panel. -->
+      <div class="dash-panel hidden" id="admin-accounts-management">
+
+        <div class="panel-title">
+          <div>
+            <h2>Accounts Management</h2>
+            <p>Create, manage and permanently delete Freelancer, Company and Factory accounts.</p>
+          </div>
+        </div>
+
+                <!-- Account management sections for all three account types. -->
+
+        <div class="form-row">
+
+          <!-- Freelancer Accounts -->
+          <div class="content-card">
+            <div class="card-heading">
+              <div>
+                <h3>👥 Freelancer Accounts</h3>
+                <p>Create and manage Freelancer login accounts.</p>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" data-account-create="freelancer">
+              + Create Freelancer Account
+            </button>
+
+            <div id="adminFreelancerAccounts" class="project-list">
+              <div class="empty-state">
+                Freelancer accounts will appear here.
+              </div>
+            </div>
+          </div>
+
+          <!-- Company Accounts -->
+          <div class="content-card">
+            <div class="card-heading">
+              <div>
+                <h3>🏢 Company Accounts</h3>
+                <p>Create and manage Company login accounts.</p>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" data-account-create="company">
+              + Create Company Account
+            </button>
+
+            <div id="adminCompanyAccounts" class="project-list">
+              <div class="empty-state">
+                Company accounts will appear here.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Factory Accounts -->
+        <div class="content-card">
+          <div class="card-heading">
+            <div>
+              <h3>🏭 Factory Accounts</h3>
+              <p>Create and manage Factory login accounts.</p>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary" data-account-create="factory">
+            + Create Factory Account
+          </button>
+
+          <div id="adminFactoryAccounts" class="project-list">
+            <div class="empty-state">
+              Factory accounts will appear here.
+            </div>
+          </div>
+        </div>
+
+        <div id="adminAccountsMessage" class="empty-state hidden"></div>
+        <!-- Reusable form for creating Freelancer, Company and Factory accounts. -->
+        <div id="adminAccountCreateModal" class="hidden">
+
+          <div class="content-card">
+
+            <div class="card-heading">
+              <div>
+                <h3 id="adminAccountFormTitle">Create Account</h3>
+                <p>Enter the account details. A temporary password will be generated automatically.</p>
+              </div>
+
+              <button type="button" class="btn btn-secondary" data-account-close>
+                Close
+              </button>
+            </div>
+
+            <form id="adminCreateAccountForm">
+
+              <div class="form-row">
+
+                <div class="form-group">
+                  <label for="newAccountType">Account Type</label>
+                  <input type="text" id="newAccountType" readonly>
+                </div>
+
+                <div class="form-group">
+                  <label for="newAccountUsername">Username</label>
+                  <input
+                    type="text"
+                    id="newAccountUsername"
+                    required
+                    autocomplete="off"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label for="newAccountEmail">Email Address</label>
+                  <input
+                    type="email"
+                    id="newAccountEmail"
+                    required
+                    autocomplete="off"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label for="newAccountFullName">Full Name / Contact Name</label>
+                  <input
+                    type="text"
+                    id="newAccountFullName"
+                    required
+                  >
+                </div>
+
+                <div class="form-group hidden" id="newAccountOrganizationGroup">
+                  <label for="newAccountOrganization">Company / Factory Name</label>
+                  <input
+                    type="text"
+                    id="newAccountOrganization"
+                  >
+                </div>
+
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="adminCreateAccountSubmit">
+                  Create Account
+                </button>
+
+                <button type="button" class="btn btn-secondary" data-account-close>
+                  Cancel
+                </button>
+              </div>
+
+              <div id="adminCreateAccountMessage" class="empty-state hidden"></div>
+
+            </form>
+
+          </div>
+
+        </div>
+      <!-- END ADMIN ACCOUNTS MANAGEMENT -->
+
     </section>
   </main>
   <!-- END ADMIN DASHBOARD -->

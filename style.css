@@ -4702,3 +4702,136 @@ body.dark-ui .admin-company-management-filters select {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Admin Feedback Management - Compact Company Review Layout */
+
+.admin-feedback-company-group {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 8px;
+}
+
+.admin-feedback-group-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.admin-feedback-group-heading small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.admin-feedback-group-heading > span {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.admin-feedback-two-column {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-feedback-column {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 7px;
+}
+
+.admin-feedback-column h5 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-feedback-mini-card {
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 9px;
+  border: 1px solid var(--border-color, #444);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.admin-feedback-mini-card:last-child {
+  margin-bottom: 0;
+}
+
+.admin-feedback-mini-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.admin-feedback-status {
+  font-size: 10px;
+  text-transform: capitalize;
+  opacity: 0.8;
+}
+
+.admin-feedback-small-meta,
+.admin-feedback-dates {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.admin-feedback-message {
+  margin-top: 7px;
+}
+
+.admin-feedback-message strong,
+.admin-feedback-rating strong {
+  font-size: 11px;
+}
+
+.admin-feedback-message p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.admin-feedback-rating {
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+.admin-feedback-stars {
+  color: #e6a23c;
+  letter-spacing: 1px;
+}
+
+.admin-feedback-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.admin-feedback-empty {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+/* Stack the two feedback sections on smaller screens. */
+@media (max-width: 650px) {
+  .admin-feedback-two-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

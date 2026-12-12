@@ -952,6 +952,7 @@ function activatePanel(role, panel) {
   // Admin Freelancer Management.
   if (role === "admin" && panel === "freelancers") {
     loadAdminFreelancers();
+    loadAdminProjectCompanies();
     loadAdminProjectFreelancers();
     initializeAdminProjectManagement();
     loadAdminProjects();
@@ -975,18 +976,22 @@ function activatePanel(role, panel) {
   if (role === "admin" && panel === "companies") {
     loadAdminCompanyManagementRecruitmentAnalytics();
     loadAdminCompanies();
-    initAdminCompanyFeedbackRequests();
   }
 
   // Admin Feedback Management.
   if (role === "admin" && panel === "feedback-management") {
     loadAdminFreelancerProjectFeedback();
+    initAdminCompanyFeedbackRequests();
     initAdminFactoryFeedbackRequests();
   }
 
   // Admin Manpower Request Management.
   if (role === "admin" && panel === "manpower-management") {
     loadAdminManpowerRequests();
+  }
+  // Load accounts when Admin opens Accounts Management.
+  if (role === "admin" && panel === "accounts-management") {
+    loadAdminAccountLists();
   }
 
 }
@@ -996,12 +1001,160 @@ function activatePanel(role, panel) {
 
 $$("[data-panel]").forEach(b=>b.addEventListener("click",()=>activatePanel(currentRole,b.dataset.panel)));
 
+// Load Freelancer, Company and Factory accounts for Admin Account Management.
+async function loadAdminAccountLists() {
+  const client = window.deekshaClient;
+
+  const { data: { user }, error: userError } = await client.auth.getUser();
+
+  console.log("Logged-in Auth User ID:", user?.id);
+  console.log("Expected Admin ID:", "6d029b05-66a2-4d83-999c-544cdd9d2770");
+
+  if (userError || !user) {
+    console.error("Unable to verify logged-in user.", userError);
+    return;
+  }
+
+  const containers = {
+    freelancer: document.getElementById("adminFreelancerAccounts"),
+    company: document.getElementById("adminCompanyAccounts"),
+    factory: document.getElementById("adminFactoryAccounts")
+  };
+
+  const message = document.getElementById("adminAccountsMessage");
+
+  Object.values(containers).forEach(container => {
+    if (container) container.textContent = "Loading accounts...";
+  });
+
+  try {
+    const { data: accounts, error } = await client
+      .from("profiles")
+      .select("id, full_name, email, role, account_status, created_at")
+      .in("role", ["freelancer", "company", "partner"])
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const groups = {
+      freelancer: [],
+      company: [],
+      factory: []
+    };
+
+    (accounts || []).forEach(account => {
+      if (account.role === "freelancer") groups.freelancer.push(account);
+      if (account.role === "company") groups.company.push(account);
+      if (account.role === "partner") groups.factory.push(account);
+    });
+
+    Object.entries(groups).forEach(([role, list]) => {
+      const container = containers[role];
+      if (!container) return;
+
+      container.replaceChildren();
+
+      if (!list.length) {
+        container.textContent = "No accounts found.";
+        return;
+      }
+
+      list.forEach(account => {
+        const card = document.createElement("div");
+        card.className = "project-item";
+
+        const name = document.createElement("h4");
+        name.textContent = account.full_name || "Name not provided";
+
+        const email = document.createElement("p");
+        email.textContent = account.email || "Email not available";
+
+        const status = document.createElement("p");
+        status.textContent = account.account_status || "Unknown";
+
+        card.append(name, email, status);
+        container.appendChild(card);
+      });
+    });
+
+    if (message) message.classList.add("hidden");
+
+  } catch (error) {
+    console.error("Admin account loading error:", error);
+
+    if (message) {
+      message.textContent = error.message || "Could not load accounts.";
+      message.classList.remove("hidden");
+    }
+  }
+}
+
+// Open the reusable Admin Create Account form.
+document.addEventListener("click", function(event) {
+
+  const createButton = event.target.closest("[data-account-create]");
+  const closeButton = event.target.closest("[data-account-close]");
+
+  const modal = document.getElementById("adminAccountCreateModal");
+
+  if (!modal) return;
+
+  // Open the form for the selected account type.
+  if (createButton) {
+
+    const accountType = createButton.dataset.accountCreate;
+
+    const typeInput = document.getElementById("newAccountType");
+    const formTitle = document.getElementById("adminAccountFormTitle");
+    const organizationGroup = document.getElementById("newAccountOrganizationGroup");
+    const message = document.getElementById("adminCreateAccountMessage");
+
+    const accountNames = {
+      freelancer: "Freelancer",
+      company: "Company",
+      factory: "Factory"
+    };
+
+    if (!accountNames[accountType]) return;
+
+    document.getElementById("adminCreateAccountForm").reset();
+
+    typeInput.value = accountNames[accountType];
+    formTitle.textContent = "Create " + accountNames[accountType] + " Account";
+
+    organizationGroup.classList.toggle("hidden", accountType === "freelancer");
+
+    message.textContent = "";
+    message.classList.add("hidden");
+
+    modal.classList.remove("hidden");
+  }
+
+  // Close the form.
+  if (closeButton) {
+    modal.classList.add("hidden");
+  }
+
+});
+
+// Prevent submission until secure account creation is connected.
+document.getElementById("adminCreateAccountForm")?.addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const message = document.getElementById("adminCreateAccountMessage");
+
+  message.textContent = "Account creation will be connected in the next step.";
+  message.classList.remove("hidden");
+});
+
+
 function projectCard(p,showApply=true){
  const applied = applications.some(
   a => String(a.id) === String(p.id)
   );
  return `<article class="project-item"><div><h4>${escapeHTML(p.title)}</h4><p>${escapeHTML(p.company||"Your company")} · ${escapeHTML(p.skill)}</p><div class="project-meta"><span>◷ ${escapeHTML(p.time||"Flexible")}</span><b>${escapeHTML(p.budget||"Budget negotiable")}</b></div></div><div class="project-actions">${showApply?`<button class="mini-btn ${applied?"applied":""}" data-apply="${p.id}" ${applied?"disabled":""}>${applied?"Applied ✓":"Apply now ↗"}</button>`:`<span class="status">Published</span>`}</div></article>`;
 }
+
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function allProjectData() {
   return window.supabaseJobProjects || [];
@@ -5680,8 +5833,14 @@ async function loadAdminFreelancerProjectFeedback() {
     const projectSelect = document.createElement("select");
     projectSelect.className = "form-control";
 
-    const feedbackList = document.createElement("div");
-    feedbackList.className = "admin-freelancer-feedback-list";
+    // Use the separate HTML container for sent feedback requests and replies.
+    const feedbackList = document.getElementById(
+      "adminFreelancerProjectFeedbackRequests"
+    );
+
+    if (!feedbackList) {
+      throw new Error("Freelancer feedback history container not found.");
+    }
 
     // Admin feedback request comments.
     const commentsLabel = document.createElement("label");
@@ -5698,16 +5857,26 @@ async function loadAdminFreelancerProjectFeedback() {
     sendFeedbackButton.className = "btn btn-primary";
     sendFeedbackButton.textContent = "Send Feedback Request";
 
-    container.replaceChildren(
+    // Match the project-form layout used by Company and Factory feedback.
+    const feedbackForm = document.createElement("form");
+    feedbackForm.className = "project-form";
+
+    // Keep the feedback request form separate from the feedback history.
+    feedbackForm.addEventListener("submit", event => {
+      event.preventDefault();
+    });
+
+    feedbackForm.replaceChildren(
       freelancerLabel,
       freelancerSelect,
       projectLabel,
       projectSelect,
       commentsLabel,
       commentsInput,
-      sendFeedbackButton,
-      feedbackList
+      sendFeedbackButton
     );
+
+    container.replaceChildren(feedbackForm);
     // Send project feedback request from Admin Feedback Management.
     sendFeedbackButton.addEventListener("click", async () => {
       const selectedFreelancer = freelancerSelect.value;
@@ -7142,49 +7311,78 @@ async function processAdminProjectReview(
 
 
 // ==========================================
-// ADMIN: LOAD FREELANCERS INTO PROJECT FORM
+// ADMIN: LOAD COMPANIES INTO PROJECT FORM
 // ==========================================
 
-async function loadAdminProjectFreelancers() {
-  const select = document.getElementById("adminProjectFreelancer");
+async function loadAdminProjectCompanies() {
+  const select = document.getElementById("adminProjectCompany");
   const message = document.getElementById("adminProjectMessage");
 
   if (!select) return;
 
-  select.innerHTML = '<option value="">Loading freelancers...</option>';
+  select.innerHTML = '<option value="">Loading companies...</option>';
 
   try {
-    const { data: freelancers, error } = await authClient
+    // Load registered Company accounts.
+    const { data: companies, error: companyError } = await authClient
       .from("profiles")
-      .select("id, full_name")
-      .eq("role", "freelancer")
-      .eq("account_status", "approved")
-      .order("full_name");
+      .select("id, full_name, email")
+      .eq("role", "company")
+      .order("created_at", { ascending: false });
 
-    if (error) throw error;
+    if (companyError) throw companyError;
 
-    select.innerHTML = '<option value="">Select freelancer</option>';
+    if (!companies || companies.length === 0) {
+      select.innerHTML = '<option value="">No companies found</option>';
+      return;
+    }
 
-    (freelancers || []).forEach(freelancer => {
+    // Load the registered Company Profile details.
+    const companyIds = companies.map(company => company.id);
+
+    const { data: companyProfiles, error: profileError } = await authClient
+      .from("company_profiles")
+      .select("id, company_name")
+      .in("id", companyIds);
+
+    if (profileError) throw profileError;
+
+    const profileMap = new Map(
+      (companyProfiles || []).map(profile => [profile.id, profile])
+    );
+
+    select.innerHTML = '<option value="">Select a company</option>';
+
+    companies.forEach(company => {
+      const profile = profileMap.get(company.id) || {};
+
+      const companyName =
+        profile.company_name || company.full_name || company.email;
+
       const option = document.createElement("option");
-      option.value = freelancer.id;
-      option.textContent = freelancer.full_name || "Unnamed Freelancer";
+      option.value = company.id;
+      option.textContent = companyName;
+
       select.appendChild(option);
     });
 
-    if (!freelancers?.length && message) {
-      message.textContent = "No approved freelancers found.";
-    }
-
   } catch (error) {
-    console.error("Freelancer selection error:", error);
-    select.innerHTML = '<option value="">Could not load freelancers</option>';
+    console.error("Project Company loading error:", error);
+
+    select.innerHTML =
+      '<option value="">Could not load companies</option>';
 
     if (message) {
-      message.textContent = "Unable to load freelancers: " + error.message;
+      message.textContent =
+        "Unable to load companies: " + error.message;
     }
   }
 }
+
+
+// ==========================================
+// ADMIN: LOAD FREELANCERS INTO PROJECT FORM
+// ==========================================
 
 
 // ==========================================
@@ -7209,14 +7407,16 @@ function initializeAdminProjectManagement() {
 
     const title = document.getElementById("adminProjectTitle").value.trim();
     const description = document.getElementById("adminProjectDescription").value.trim();
+    const companyId = document.getElementById("adminProjectCompany").value;
     const freelancerId = document.getElementById("adminProjectFreelancer").value;
     const status = document.getElementById("adminProjectStatus").value;
     const startDate = document.getElementById("adminProjectStartDate").value;
     const dueDate = document.getElementById("adminProjectDueDate").value;
     const budgetValue = document.getElementById("adminProjectBudget").value;
 
-    if (!title || !freelancerId) {
-      message.textContent = "Please enter a project title and select a freelancer.";
+    if (!title || !companyId || !freelancerId) {
+      message.textContent =
+        "Please enter a project title, select a company, and select a freelancer.";
       return;
     }
 
@@ -7243,6 +7443,7 @@ function initializeAdminProjectManagement() {
         start_date: startDate || null,
         due_date: dueDate || null,
         budget_hours: budgetValue === "" ? null : Number(budgetValue),
+        company_id: companyId,
         assigned_engineer_id: freelancerId,
         created_by: user.id
       };
@@ -9885,70 +10086,150 @@ async function loadAdminCompanyFeedbackRequests() {
       (companyDetails || []).map(item => [item.id, item.company_name])
     );
 
-    container.innerHTML = requests.map(item => {
-      const company = profileMap.get(item.company_id);
+    
+    // Group feedback requests by Company.
+    const groupedCompanies = new Map();
+
+    requests.forEach(item => {
+      if (!groupedCompanies.has(item.company_id)) {
+        groupedCompanies.set(item.company_id, []);
+      }
+
+      groupedCompanies.get(item.company_id).push(item);
+    });
+
+    const ratingLabels = {
+      1: "Poor",
+      2: "Fair",
+      3: "Good",
+      4: "Very Good",
+      5: "Excellent"
+    };
+
+    // Render compact feedback cards.
+    function renderCompanyFeedbackCard(item, isCompanyReview) {
       const engineer = item.engineer_id
         ? profileMap.get(item.engineer_id)
         : null;
 
-      const companyName =
-        companyNameMap.get(item.company_id) ||
-        company?.full_name ||
-        company?.email ||
-        "Company";
-
-      const requestTitle =
-        item.request_type === "company_review"
-          ? "Company Review"
-          : "Assigned Engineer Feedback";
-
-      const status = item.feedback_status || "pending";
       const rating = Number(item.company_rating);
+      const status = item.feedback_status || "pending";
 
       return `
-        <article class="content-card" style="margin-bottom:16px;">
-          <h4>${requestTitle}</h4>
-
-          <p><b>Company:</b> ${escapeHTML(companyName)}</p>
-          <p><b>Company Email:</b> ${escapeHTML(company?.email || "Not available")}</p>
-
-          ${
-            item.request_type === "assigned_engineer"
-              ? `<p><b>Assigned Engineer:</b> ${escapeHTML(engineer?.full_name || engineer?.email || "Engineer")}</p>`
-              : ""
-          }
-
-          <p><b>Request Message:</b><br>
-            ${escapeHTML(item.request_message || "No additional instructions.")}
-          </p>
-
-          <p><b>Status:</b> ${escapeHTML(status)}</p>
-          <p><b>Requested:</b> ${new Date(item.created_at).toLocaleString()}</p>
-
-          <div style="margin-top:12px;">
-            <b>Company Reply:</b>
-            <p>${item.company_reply
-              ? escapeHTML(item.company_reply)
-              : "Waiting for company response."}
-            </p>
+        <article class="admin-feedback-mini-card">
+          <div class="admin-feedback-mini-header">
+            <strong>
+              ${isCompanyReview ? "Company Review" : "Candidate Review"}
+            </strong>
+            <span class="admin-feedback-status">
+              ${escapeHTML(status)}
+            </span>
           </div>
 
-          <p><b>Company Rating:</b>
-            ${
-              Number.isInteger(rating) && rating >= 1 && rating <= 5
-                ? `${"⭐".repeat(rating)} (${rating}/5)`
-                : "Not provided"
-            }
-          </p>
-
           ${
-            item.responded_at
-              ? `<p><b>Responded:</b> ${new Date(item.responded_at).toLocaleString()}</p>`
+            !isCompanyReview
+              ? `<div class="admin-feedback-small-meta">
+                  Engineer: ${escapeHTML(
+                    engineer?.full_name || engineer?.email || "Engineer"
+                  )}
+                </div>`
               : ""
           }
+
+          <div class="admin-feedback-message">
+            <strong>Admin Request</strong>
+            <p>${escapeHTML(item.request_message || "No additional instructions.")}</p>
+          </div>
+
+          <div class="admin-feedback-message">
+            <strong>Company Reply</strong>
+            <p>${escapeHTML(item.company_reply || "Waiting for company response.")}</p>
+          </div>
+
+          <div class="admin-feedback-rating">
+            <strong>Rating:</strong>
+            ${
+              Number.isInteger(rating) && rating >= 1 && rating <= 5
+                ? `<span class="admin-feedback-stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</span>
+                  ${rating}/5 · ${ratingLabels[rating]}`
+                : "Not provided"
+            }
+          </div>
+
+          <div class="admin-feedback-dates">
+            <span>Requested: ${
+              item.created_at
+                ? new Date(item.created_at).toLocaleDateString()
+                : "—"
+            }</span>
+            ${
+              item.responded_at
+                ? `<span>Responded: ${new Date(item.responded_at).toLocaleDateString()}</span>`
+                : ""
+            }
+          </div>
         </article>
       `;
-    }).join("");
+    }
+
+    container.innerHTML = [...groupedCompanies.entries()].map(
+      ([companyId, companyRequests]) => {
+        const company = profileMap.get(companyId);
+
+        const companyName =
+          companyNameMap.get(companyId) ||
+          company?.full_name ||
+          company?.email ||
+          "Company";
+
+        const companyReview = companyRequests.filter(
+          item => item.request_type === "company_review"
+        );
+
+        const candidateReviews = companyRequests.filter(
+          item => item.request_type === "assigned_engineer"
+        );
+
+        return `
+          <section class="admin-feedback-company-group">
+            <div class="admin-feedback-group-heading">
+              <div>
+                <strong>${escapeHTML(companyName)}</strong>
+                <small>${escapeHTML(company?.email || "Email not available")}</small>
+              </div>
+              <span>${companyRequests.length} Feedback Request(s)</span>
+            </div>
+
+            <div class="admin-feedback-two-column">
+
+              <div class="admin-feedback-column">
+                <h5>Company Review</h5>
+                ${
+                  companyReview.length
+                    ? companyReview.map(item =>
+                        renderCompanyFeedbackCard(item, true)
+                      ).join("")
+                    : '<p class="admin-feedback-empty">No company review requests.</p>'
+                }
+              </div>
+
+              <div class="admin-feedback-column">
+                <h5>Candidate Reviews</h5>
+                ${
+                  candidateReviews.length
+                    ? candidateReviews.map(item =>
+                        renderCompanyFeedbackCard(item, false)
+                      ).join("")
+                    : '<p class="admin-feedback-empty">No candidate review requests.</p>'
+                }
+              </div>
+
+            </div>
+          </section>
+        `;
+      }
+    ).join("");
+
 
   } catch (error) {
     console.error("Admin feedback requests loading error:", error);
@@ -10030,90 +10311,136 @@ async function loadAdminFactoryFeedbackRequests() {
     );
 
     // Render the requests and their responses.
-    container.innerHTML = requests.map(item => {
-      const factory = profileMap.get(item.factory_id);
+    
+    // Group feedback requests by Factory.
+    const groupedFactories = new Map();
 
-      const factoryName =
-        factoryNameMap.get(item.factory_id) ||
-        factory?.full_name ||
-        factory?.email ||
-        "Factory";
+    requests.forEach(item => {
+      if (!groupedFactories.has(item.factory_id)) {
+        groupedFactories.set(item.factory_id, []);
+      }
 
-      const isConsultancyReview =
-        item.request_type === "consultancy_review";
+      groupedFactories.get(item.factory_id).push(item);
+    });
 
-      const requestTitle = isConsultancyReview
-        ? "Deeksha Consultancy Review"
-        : "Placed Candidate Feedback";
-
+    // Render compact Factory feedback cards.
+    function renderFactoryFeedbackCard(item, isFactoryReview) {
       const rating = Number(item.factory_rating);
       const status = item.feedback_status || "pending";
 
       return `
-        <article class="content-card" style="margin-bottom:16px;">
-
-          <h4>${requestTitle}</h4>
-
-          <p>
-            <b>Factory:</b>
-            ${escapeHTML(factoryName)}
-          </p>
-
-          <p>
-            <b>Factory Email:</b>
-            ${escapeHTML(factory?.email || "Not available")}
-          </p>
-
-          ${
-            !isConsultancyReview
-              ? `<p><b>Placed Candidate:</b> ${escapeHTML(item.candidate_name || "Candidate")}</p>`
-              : ""
-          }
-
-          <p>
-            <b>Request Message:</b><br>
-            ${escapeHTML(item.request_message || "No additional instructions.")}
-          </p>
-
-          <p>
-            <b>Status:</b>
-            ${escapeHTML(status)}
-          </p>
-
-          <p>
-            <b>Requested:</b>
-            ${item.created_at
-              ? new Date(item.created_at).toLocaleString()
-              : "Not available"}
-          </p>
-
-          <div style="margin-top:12px;">
-            <b>Factory Reply:</b>
-            <p>
-              ${item.factory_reply
-                ? escapeHTML(item.factory_reply)
-                : "Waiting for Factory response."}
-            </p>
+        <article class="admin-feedback-mini-card">
+          <div class="admin-feedback-mini-header">
+            <strong>
+              ${isFactoryReview ? "Factory Review" : "Placed Candidate Review"}
+            </strong>
+            <span class="admin-feedback-status">
+              ${escapeHTML(status)}
+            </span>
           </div>
 
-          <p>
-            <b>Factory Rating:</b>
-            ${
-              Number.isInteger(rating) && rating >= 1 && rating <= 5
-                ? `${"⭐".repeat(rating)} (${rating}/5)`
-                : "Not provided"
-            }
-          </p>
-
           ${
-            item.responded_at
-              ? `<p><b>Responded:</b> ${new Date(item.responded_at).toLocaleString()}</p>`
+            !isFactoryReview
+              ? `<div class="admin-feedback-small-meta">
+                  Candidate: ${escapeHTML(item.candidate_name || "Candidate")}
+                </div>`
               : ""
           }
 
+          <div class="admin-feedback-message">
+            <strong>Admin Request</strong>
+            <p>${escapeHTML(item.request_message || "No additional instructions.")}</p>
+          </div>
+
+          <div class="admin-feedback-message">
+            <strong>Factory Reply</strong>
+            <p>${escapeHTML(item.factory_reply || "Waiting for Factory response.")}</p>
+          </div>
+
+          <div class="admin-feedback-rating">
+            <strong>Rating:</strong>
+            ${
+              Number.isInteger(rating) && rating >= 1 && rating <= 5
+                ? `<span class="admin-feedback-stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</span>
+                  ${rating}/5`
+                : "Not provided"
+            }
+          </div>
+
+          <div class="admin-feedback-dates">
+            <span>Requested: ${
+              item.created_at
+                ? new Date(item.created_at).toLocaleDateString()
+                : "—"
+            }</span>
+            ${
+              item.responded_at
+                ? `<span>Responded: ${new Date(item.responded_at).toLocaleDateString()}</span>`
+                : ""
+            }
+          </div>
         </article>
       `;
-    }).join("");
+    }
+
+    container.innerHTML = [...groupedFactories.entries()].map(
+      ([factoryId, factoryRequests]) => {
+        const factory = profileMap.get(factoryId);
+
+        const factoryName =
+          factoryNameMap.get(factoryId) ||
+          factory?.full_name ||
+          factory?.email ||
+          "Factory";
+
+        const factoryReview = factoryRequests.filter(
+          item => item.request_type === "consultancy_review"
+        );
+
+        const candidateReviews = factoryRequests.filter(
+          item => item.request_type === "placed_candidate"
+        );
+
+        return `
+          <section class="admin-feedback-company-group">
+            <div class="admin-feedback-group-heading">
+              <div>
+                <strong>${escapeHTML(factoryName)}</strong>
+                <small>${escapeHTML(factory?.email || "Email not available")}</small>
+              </div>
+              <span>${factoryRequests.length} Feedback Request(s)</span>
+            </div>
+
+            <div class="admin-feedback-two-column">
+
+              <div class="admin-feedback-column">
+                <h5>Factory Review</h5>
+                ${
+                  factoryReview.length
+                    ? factoryReview.map(item =>
+                        renderFactoryFeedbackCard(item, true)
+                      ).join("")
+                    : '<p class="admin-feedback-empty">No Factory review requests.</p>'
+                }
+              </div>
+
+              <div class="admin-feedback-column">
+                <h5>Placed Candidate Reviews</h5>
+                ${
+                  candidateReviews.length
+                    ? candidateReviews.map(item =>
+                        renderFactoryFeedbackCard(item, false)
+                      ).join("")
+                    : '<p class="admin-feedback-empty">No candidate review requests.</p>'
+                }
+              </div>
+
+            </div>
+          </section>
+        `;
+      }
+    ).join("");
+
 
   } catch (error) {
     console.error("Admin Factory feedback loading error:", error);
