@@ -11,6 +11,8 @@ module.exports = async function handler(req, res) {
 
   // Allow requests from local development and production websites.
   const allowedOrigins = [
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
     "http://127.0.0.1:5501",
     "http://localhost:5501",
     "https://dakshyani.vercel.app"
@@ -178,10 +180,11 @@ module.exports = async function handler(req, res) {
 
     const profiles = profileResponse.data;
 
-    if (!Array.isArray(profiles) ||
-        !profiles.length ||
-        profiles[0].role !== "admin") {
-
+    if (
+      !Array.isArray(profiles) ||
+      !profiles.length ||
+      profiles[0].role !== "admin"
+    ) {
       return res.status(403).json({
         success: false,
         message: "Admin permission required."
@@ -191,6 +194,245 @@ module.exports = async function handler(req, res) {
     // Preserve the existing authentication test.
     const action = req.body?.action || "test";
 
+    // Permanently delete a Freelancer account and its owned Storage files.
+    if (action === "delete-freelancer") {
+
+      const targetUserId = String(req.body?.targetUserId || "").trim();
+
+      // Validate the target UUID before making any changes.
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Freelancer account ID."
+        });
+      }
+
+      // An Admin cannot delete their own account through this action.
+      if (targetUserId === authUser.id) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot delete your own Admin account."
+        });
+      }
+
+      // Confirm that the target account exists and is exactly a Freelancer.
+      const targetResponse = await supabaseRequest(
+        `/rest/v1/profiles?select=id,role&id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      if (!targetResponse.ok) {
+        throw new Error("Unable to verify the selected account.");
+      }
+
+      if (
+        !Array.isArray(targetResponse.data) ||
+        !targetResponse.data.length
+      ) {
+        return res.status(404).json({
+          success: false,
+          message: "The selected account was not found."
+        });
+      }
+
+      if (targetResponse.data[0].role !== "freelancer") {
+        return res.status(403).json({
+          success: false,
+          message: "Only Freelancer accounts can be deleted here."
+        });
+      }
+
+      // Find every Storage object owned by this Freelancer.
+      const storageResponse = await supabaseRequest(
+        "/rest/v1/rpc/get_freelancer_storage_files",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            target_user_id: targetUserId
+          })
+        }
+      );
+
+      if (!storageResponse.ok || !Array.isArray(storageResponse.data)) {
+        console.error(
+          "Freelancer Storage lookup failed:",
+          storageResponse.text
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "Could not safely identify all files. No account deletion was performed."
+        });
+      }
+
+      // Validate every Storage record before deleting any files.
+      const filesByBucket = {};
+
+      for (const file of storageResponse.data) {
+
+        if (
+          !file ||
+          typeof file.bucket_id !== "string" ||
+          !file.bucket_id.trim() ||
+          typeof file.object_name !== "string" ||
+          !file.object_name.trim()
+        ) {
+          console.error("Invalid Freelancer Storage record:", file);
+
+          return res.status(500).json({
+            success: false,
+            message: "Storage records could not be safely validated. No deletion was performed."
+          });
+        }
+
+        if (!filesByBucket[file.bucket_id]) {
+          filesByBucket[file.bucket_id] = [];
+        }
+
+        filesByBucket[file.bucket_id].push(file.object_name);
+      }
+
+      // Delete Storage objects in batches before deleting the Auth account.
+      for (const [bucketId, objectNames] of Object.entries(filesByBucket)) {
+
+        for (let i = 0; i < objectNames.length; i += 100) {
+
+          const batch = objectNames.slice(i, i + 100);
+
+          const removeResponse = await supabaseRequest(
+            `/storage/v1/object/${encodeURIComponent(bucketId)}`,
+            {
+              method: "DELETE",
+              body: JSON.stringify({
+                prefixes: batch
+              })
+            }
+          );
+
+          if (!removeResponse.ok) {
+            console.error(
+              "Freelancer Storage deletion failed:",
+              bucketId,
+              removeResponse.text
+            );
+
+            return res.status(500).json({
+              success: false,
+              message: "Storage cleanup failed. The Freelancer Auth account was not deleted. Please investigate before retrying."
+            });
+          }
+        }
+      }
+
+      // Verify that every owned Storage object was removed before deleting the Auth user.
+      const storageCleanupVerifyResponse = await supabaseRequest(
+        "/rest/v1/rpc/get_freelancer_storage_files",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            target_user_id: targetUserId
+          })
+        }
+      );
+
+      if (
+        !storageCleanupVerifyResponse.ok ||
+        !Array.isArray(storageCleanupVerifyResponse.data) ||
+        storageCleanupVerifyResponse.data.length !== 0
+      ) {
+        console.error(
+          "Freelancer Storage cleanup verification failed:",
+          storageCleanupVerifyResponse.text
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "Storage cleanup could not be verified. The Freelancer Auth account was not deleted. Please investigate."
+        });
+      }
+
+      // Delete the Auth user. Related profiles are removed by database cascades.
+      const authDeleteResponse = await fetch(
+        `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
+        {
+          method: "DELETE",
+          headers: {
+            apikey: secretKey,
+            Authorization: `Bearer ${secretKey}`
+          }
+        }
+      );
+
+      if (!authDeleteResponse.ok) {
+        console.error(
+          "Freelancer Auth deletion failed:",
+          authDeleteResponse.status,
+          await authDeleteResponse.text()
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "Storage files were removed, but the Auth account could not be deleted. The account may still exist and requires investigation."
+        });
+      }
+
+      // Verify that the Auth user and related database records are gone.
+      const authVerifyResponse = await fetch(
+        `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
+        {
+          headers: {
+            apikey: secretKey,
+            Authorization: `Bearer ${secretKey}`
+          }
+        }
+      );
+
+      const profileVerifyResponse = await supabaseRequest(
+        `/rest/v1/profiles?select=id&id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      const freelancerVerifyResponse = await supabaseRequest(
+        `/rest/v1/freelancer_profiles?select=user_id&user_id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      const storageVerifyResponse = await supabaseRequest(
+        "/rest/v1/rpc/get_freelancer_storage_files",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            target_user_id: targetUserId
+          })
+        }
+      );
+
+      if (
+        authVerifyResponse.status !== 404 ||
+        !profileVerifyResponse.ok ||
+        !freelancerVerifyResponse.ok ||
+        !storageVerifyResponse.ok ||
+        !Array.isArray(profileVerifyResponse.data) ||
+        profileVerifyResponse.data.length !== 0 ||
+        !Array.isArray(freelancerVerifyResponse.data) ||
+        freelancerVerifyResponse.data.length !== 0 ||
+        !Array.isArray(storageVerifyResponse.data) ||
+        storageVerifyResponse.data.length !== 0
+      ) {
+        console.error(
+          "Freelancer deletion verification requires investigation."
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "The deletion request ran, but final verification was incomplete. Please investigate before retrying."
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Freelancer account and all owned Storage files were permanently deleted."
+      });
+    }
+
+    // Preserve the existing authentication test.
     if (action === "test") {
       return res.status(200).json({
         success: true,
@@ -365,7 +607,8 @@ module.exports = async function handler(req, res) {
         },
         body: JSON.stringify({
           username: cleanUsername,
-          account_status: "approved"
+          account_status: "approved",
+          must_change_password: true
         })
       }
     );

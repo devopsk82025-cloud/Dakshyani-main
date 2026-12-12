@@ -91,16 +91,36 @@ const observer = new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIn
 $$(".reveal").forEach(el=>observer.observe(el));
 
 function toast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove("show"),2600)}
+
+let passwordChangeRequired = false;
+
 function openAuth(mode="signup",role=""){
- $("#authModal").classList.remove("hidden");$("#authForm").classList.add("hidden");$("#changeRole").classList.add("hidden");$(".role-options").classList.remove("hidden");
+ if(passwordChangeRequired) return;
+
+ $("#authModal").classList.remove("hidden");
+ $("#authForm").classList.add("hidden");
+ $("#forcedPasswordForm").classList.add("hidden");
+ $("#changeRole").classList.add("hidden");
+ $(".role-options").classList.remove("hidden");
+
  $("#authTitle").textContent=mode==="login"?"Welcome back.":"Choose your space.";
  $("#authSubtitle").textContent="Tell us how you want to use the platform.";
+
  if(role) chooseRole(role);
 }
-function closeAuth(){$("#authModal").classList.add("hidden")}
+
+function closeAuth(){
+ if(passwordChangeRequired) return;
+ $("#authModal").classList.add("hidden");
+}
+
 $$("[data-open-auth]").forEach(b=>b.addEventListener("click",()=>openAuth(b.dataset.openAuth,b.dataset.role||"")));
+
 $("#closeModal").addEventListener("click",closeAuth);
-$("#authModal").addEventListener("click",e=>{if(e.target.id==="authModal")closeAuth()});
+
+$("#authModal").addEventListener("click",e=>{
+ if(e.target.id==="authModal") closeAuth();
+});
 
 function chooseRole(role) {
   console.log("SELECTED LOGIN TYPE:", role);
@@ -667,20 +687,18 @@ $("#authForm").addEventListener("submit", async (e) => {
 });
 
 
+
 // ==========================================
 // LOAD AUTHENTICATED USER PROFILE
 // Checks role and approval status before
 // opening the existing dashboard.
 // ==========================================
 
-
-// Load the authenticated user's profile and open the correct dashboard.
-
 async function loadAuthenticatedProfile(user, isRestoring = false) {
 
   const { data: profile, error } = await authClient
     .from("profiles")
-    .select("id, full_name, email, role, account_status")
+    .select("id, full_name, email, role, account_status, must_change_password")
     .eq("id", user.id)
     .single();
 
@@ -709,7 +727,9 @@ async function loadAuthenticatedProfile(user, isRestoring = false) {
       isRestoring,
       email: profile.email
     });
+
     await authClient.auth.signOut();
+
     throw new Error(
       "This account belongs to a different account type. Please select the correct login."
     );
@@ -718,10 +738,38 @@ async function loadAuthenticatedProfile(user, isRestoring = false) {
   // Only approved accounts may access dashboards.
   if (profile.account_status !== "approved") {
     await authClient.auth.signOut();
+
     throw new Error(
       "Your account is awaiting administrator approval. Please contact the administrator."
     );
   }
+
+  // Admin-created accounts must change their temporary password first.
+  if (profile.must_change_password === true) {
+
+    // Activate protection before displaying the password-change screen.
+    passwordChangeRequired = true;
+
+    // Ensure the password-change screen is visible, including after refresh.
+    $("#authModal").classList.remove("hidden");
+
+    // Show only the password-change form.
+    document.querySelector(".role-options")?.classList.add("hidden");
+    $("#authForm").classList.add("hidden");
+    $("#changeRole").classList.add("hidden");
+
+    $("#forcedPasswordForm").classList.remove("hidden");
+    $("#forcedPasswordMessage").textContent = "";
+
+    // Clear any previous password values.
+    $("#forcedNewPassword").value = "";
+    $("#forcedConfirmPassword").value = "";
+
+    return;
+  }
+
+  // Normal dashboard access for accounts that do not require password changes.
+  passwordChangeRequired = false;
 
   const displayName = profile.full_name || user.email || "User";
 
@@ -735,9 +783,112 @@ async function loadAuthenticatedProfile(user, isRestoring = false) {
   );
 
   closeAuth();
+
   console.log("OPENING DASHBOARD:", dashboardRole);
+
   await showDashboard(dashboardRole, displayName);
 }
+
+
+
+
+$("#forcedPasswordForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const newPassword = $("#forcedNewPassword").value;
+  const confirmPassword = $("#forcedConfirmPassword").value;
+  const message = $("#forcedPasswordMessage");
+  const submitButton = $("#forcedPasswordForm").querySelector(
+    'button[type="submit"]'
+  );
+
+  try {
+    if (newPassword.length < 8) {
+      throw new Error("Password must contain at least 8 characters.");
+    }
+
+    if (newPassword !== confirmPassword) {
+      throw new Error("The passwords do not match.");
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Updating Password...";
+    message.textContent = "";
+
+    // Confirm that the user still has an active session.
+    const { data: sessionData, error: sessionError } =
+      await authClient.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const session = sessionData.session;
+
+    if (!session) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    // Update the user's Supabase password.
+    const { error: passwordError } =
+      await authClient.auth.updateUser({
+        password: newPassword
+      });
+
+    if (passwordError) throw passwordError;
+
+    // Securely clear the password-change requirement for this user.
+    const { error: profileUpdateError } = await authClient.rpc(
+      "complete_first_login_password_change"
+    );
+
+    if (profileUpdateError) {
+      throw new Error(
+        "Password updated, but account setup could not be completed. Please contact the administrator."
+      );
+    }
+
+    // Confirm the authenticated user.
+    const { data: userData, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError) throw userError;
+
+    if (!userData.user) {
+      throw new Error("Unable to verify your account. Please sign in again.");
+    }
+
+    // Reload the profile and verify the password-change flag is cleared.
+    const { data: updatedProfile, error: updatedProfileError } =
+      await authClient
+        .from("profiles")
+        .select("must_change_password")
+        .eq("id", userData.user.id)
+        .single();
+
+    if (updatedProfileError) throw updatedProfileError;
+
+    if (updatedProfile.must_change_password !== false) {
+      throw new Error(
+        "Your password was updated, but account verification is incomplete. Please contact the administrator."
+      );
+    }
+
+    // Release the modal lock only after verification succeeds.
+    passwordChangeRequired = false;
+
+    message.textContent =
+      "Password updated successfully. Opening your dashboard...";
+
+    await loadAuthenticatedProfile(userData.user);
+
+  } catch (error) {
+    console.error("First-login password change error:", error);
+    message.textContent = error.message || "Unable to update password.";
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = "Update Password";
+  }
+});
+
 
 
 async function showDashboard(role, name) {
@@ -1072,7 +1223,82 @@ async function loadAdminAccountLists() {
         status.textContent = account.account_status || "Unknown";
 
         card.append(name, email, status);
+
+        // Show permanent deletion only for Freelancer accounts.
+        if (role === "freelancer") {
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "btn btn-danger";
+          deleteButton.textContent = "Delete Account";
+
+          deleteButton.addEventListener("click", async () => {
+            const accountName = account.full_name || "Name not provided";
+            const accountEmail = account.email || "Email not available";
+
+            const confirmation = prompt(
+              `PERMANENTLY DELETE FREELANCER ACCOUNT?\n\n` +
+              `Name: ${accountName}\n` +
+              `Email: ${accountEmail}\n\n` +
+              `This will permanently delete the account and its owned files.\n` +
+              `This action cannot be undone.\n\n` +
+              `Type DELETE to confirm:`
+            );
+
+            if (confirmation !== "DELETE") {
+              alert("Account deletion cancelled.");
+              return;
+            }
+
+            deleteButton.disabled = true;
+            deleteButton.textContent = "Deleting...";
+
+            try {
+              const { data: { session }, error: sessionError } =
+                await client.auth.getSession();
+
+              if (sessionError) throw sessionError;
+              if (!session?.access_token) {
+                throw new Error("Your Admin session has expired. Please sign in again.");
+              }
+
+              const apiResponse = await fetch(
+                "https://dakshyani.vercel.app/api/accounts",
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${session.access_token}`
+                  },
+                  body: JSON.stringify({
+                    action: "delete-freelancer",
+                    targetUserId: account.id
+                  })
+                }
+              );
+
+              const result = await apiResponse.json();
+
+              if (!apiResponse.ok || !result.success) {
+                throw new Error(result.message || "Freelancer deletion failed.");
+              }
+
+              alert("Freelancer account and owned files were permanently deleted.");
+
+              await loadAdminAccountLists();
+
+            } catch (error) {
+              console.error("Freelancer account deletion error:", error);
+              alert(error.message || "Unable to delete the Freelancer account.");
+              deleteButton.disabled = false;
+              deleteButton.textContent = "Delete Account";
+            }
+          });
+
+          card.appendChild(deleteButton);
+        }
+
         container.appendChild(card);
+        
       });
     });
 
@@ -1185,15 +1411,104 @@ document.addEventListener("click", function(event) {
 
 });
 
-// Prevent submission until secure account creation is connected.
-document.getElementById("adminCreateAccountForm")?.addEventListener("submit", function(event) {
+
+// Handle Admin-created account submissions.
+document.getElementById("adminCreateAccountForm")?.addEventListener("submit", async function(event) {
+
   event.preventDefault();
 
+  const form = this;
   const message = document.getElementById("adminCreateAccountMessage");
+  const submitButton = document.getElementById("adminCreateAccountSubmit");
 
-  message.textContent = "Account creation will be connected in the next step.";
-  message.classList.remove("hidden");
+  const client = window.deekshaClient;
+
+  try {
+
+    message.textContent = "";
+    message.classList.remove("hidden");
+
+    // Get the current Admin session.
+    const { data: { session }, error } = await client.auth.getSession();
+
+    if (error || !session) {
+      throw new Error("Please log in as Admin again.");
+    }
+
+    // Convert the displayed account type into the API value.
+    const accountTypeNames = {
+      "Freelancer": "freelancer",
+      "Company": "company",
+      "Factory": "factory"
+    };
+
+    const displayedType = document.getElementById("newAccountType").value;
+    const accountType = accountTypeNames[displayedType];
+
+    if (!accountType) {
+      throw new Error("Invalid account type selected.");
+    }
+
+    // Collect the account information.
+    const accountData = {
+      action: "create",
+      accountType,
+      username: document.getElementById("newAccountUsername").value.trim(),
+      email: document.getElementById("newAccountEmail").value.trim(),
+      fullName: document.getElementById("newAccountFullName").value.trim(),
+      organizationName: document.getElementById("newAccountOrganization").value.trim()
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Creating Account...";
+
+    // Use the deployed API for local testing and the relative path in production.
+    const apiUrl =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1"
+        ? "https://dakshyani.vercel.app/api/accounts"
+        : "/api/accounts";
+
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify(accountData)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Account creation failed.");
+    }
+
+    // Display the generated temporary password to Admin.
+    message.textContent =
+      "Account created successfully!\n\n" +
+      "Username: " + result.account.username + "\n" +
+      "Email: " + result.account.email + "\n" +
+      "Temporary Password: " + result.temporaryPassword +
+      "\n\nPlease securely save this temporary password.";
+
+    console.log("Admin account created:", result.account);
+
+  } catch (error) {
+
+    console.error("Admin account creation failed:", error);
+
+    message.textContent = error.message || "Unable to create account.";
+
+  } finally {
+
+    submitButton.disabled = false;
+    submitButton.textContent = "Create Account";
+
+  }
+
 });
+
 
 
 function projectCard(p,showApply=true){
@@ -3350,6 +3665,11 @@ async function restoreSupabaseSession() {
 
   } catch (error) {
     console.error("Session restoration error:", error);
+
+    // Do not leave an old dashboard visible after a restoration failure.
+    localStorage.removeItem("dakshyaniTechnologiesUser");
+
+    // Keep the landing page visible without changing password protection.
   }
 }
 

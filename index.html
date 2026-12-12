@@ -2567,6 +2567,44 @@
         <button type="submit" id="authSubmit" class="btn btn-primary">Sign In ↗</button>
         <small id="authMessage" class="demo-note">Sign in using your existing account credentials.</small>
       </form>
+      <!-- First-login password change for Admin-created accounts -->
+      <form id="forcedPasswordForm" class="auth-form hidden">
+        <p>
+          Your account is ready. Please create a new password before
+          continuing to your dashboard.
+        </p>
+
+        <label>
+          New Password
+          <input
+            id="forcedNewPassword"
+            type="password"
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Enter a new password"
+            required
+          >
+        </label>
+
+        <label>
+          Confirm New Password
+          <input
+            id="forcedConfirmPassword"
+            type="password"
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Confirm your new password"
+            required
+          >
+        </label>
+
+        <button type="submit" class="btn btn-primary">
+          Update Password
+        </button>
+
+        <small id="forcedPasswordMessage" class="demo-note"></small>
+      </form>
+
       <button class="modal-back-link hidden" id="changeRole">← Change account type</button>
     </div>
   </div>
