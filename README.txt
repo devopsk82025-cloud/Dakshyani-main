@@ -3,7 +3,7 @@ Dakshyani Technologies - Admin Account Management Fix
 Included files:
 - index.html (current uploaded HTML; retained without unrelated edits)
 - style.css (current uploaded CSS plus Admin delete-button and Factory badge spacing styles)
-- script.js (Factory Directory rendering fix and Delete Account controls for Freelancer, Company and Factory)
+- script.js (Factory Directory rendering fix, Delete Account controls for all three account types, and the new shared confirmation modal)
 - api/accounts.js (existing secure Vercel API extended with Company/Factory deletion)
 
 Installation:
@@ -16,7 +16,7 @@ Installation:
 4. Deploy to Vercel, then test in Admin > Account Management.
 
 Deletion safety:
-- Every delete action requires typing DELETE.
+- Every delete action for Freelancer, Company and Factory uses the same compact in-page confirmation modal and requires typing DELETE.
 - Freelancer deletion continues to use the existing Freelancer-specific cleanup and verification workflow.
 - Company deletion is blocked if company engineer assignments or company feedback requests exist.
 - Factory deletion is blocked if manpower requests, Factory jobs, or Factory feedback requests exist.
@@ -31,6 +31,7 @@ Factory Directory fix:
 
 Validation performed:
 - Node syntax check passed for script.js and api/accounts.js.
+- Confirmed the old native prompt was removed from the Admin account deletion handler.
 
 Important:
 - Do not put the Supabase secret/service-role key in frontend files.

@@ -1203,6 +1203,77 @@ function activatePanel(role, panel) {
 $$("[data-panel]").forEach(b=>b.addEventListener("click",()=>activatePanel(currentRole,b.dataset.panel)));
 
 // Load Freelancer, Company and Factory accounts for Admin Account Management.
+/* ==========================================
+   ADMIN ACCOUNT DELETION CONFIRMATION MODAL
+========================================== */
+
+// Use one clean, consistent confirmation dialog for Freelancer, Company and Factory accounts.
+function showAdminAccountDeleteModal({ accountLabel, accountName, accountEmail }) {
+  return new Promise(resolve => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "admin-delete-modal-backdrop";
+
+    const modal = document.createElement("section");
+    modal.className = "admin-delete-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.setAttribute("aria-labelledby", "adminDeleteModalTitle");
+    modal.innerHTML = `
+      <div class="admin-delete-modal-heading">
+        <span class="admin-delete-modal-icon" aria-hidden="true">!</span>
+        <div><h3 id="adminDeleteModalTitle">Delete ${accountLabel} Account</h3>
+        <p>You are about to permanently delete this account.</p></div>
+      </div>
+      <div class="admin-delete-account-details">
+        <strong class="admin-delete-account-name"></strong>
+        <span class="admin-delete-account-email"></span>
+      </div>
+      <div class="admin-delete-modal-section"><strong>This action will:</strong>
+        <ul><li>Permanently remove the login account.</li>
+        <li>Delete its owned Storage files.</li><li>Cannot be undone.</li></ul>
+      </div>
+      <p class="admin-delete-modal-note">Accounts with recruitment, project, assignment, or feedback history are protected and cannot be deleted from this screen.</p>
+      <label class="admin-delete-confirm-label" for="adminDeleteConfirmInput">Type <strong>DELETE</strong> to confirm</label>
+      <input id="adminDeleteConfirmInput" class="admin-delete-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="Enter DELETE">
+      <div class="admin-delete-modal-actions">
+        <button type="button" class="btn btn-secondary admin-delete-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger admin-delete-confirm" disabled>Delete Account</button>
+      </div>`;
+
+    modal.querySelector(".admin-delete-account-name").textContent = accountName;
+    modal.querySelector(".admin-delete-account-email").textContent = accountEmail;
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+
+    const input = modal.querySelector("#adminDeleteConfirmInput");
+    const confirmButton = modal.querySelector(".admin-delete-confirm");
+    let settled = false;
+    const finish = confirmed => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", handleKeydown);
+      backdrop.remove();
+      resolve(confirmed);
+    };
+    const handleKeydown = event => {
+      if (event.key === "Escape") finish(false);
+      if (event.key === "Enter" && !confirmButton.disabled) finish(true);
+    };
+
+    input.addEventListener("input", () => {
+      confirmButton.disabled = input.value !== "DELETE";
+    });
+    confirmButton.addEventListener("click", () => finish(true));
+    modal.querySelector(".admin-delete-cancel").addEventListener("click", () => finish(false));
+    backdrop.addEventListener("click", event => {
+      if (event.target === backdrop) finish(false);
+    });
+    document.addEventListener("keydown", handleKeydown);
+    input.focus();
+  });
+}
+
+
 async function loadAdminAccountLists() {
   const client = window.deekshaClient;
 
@@ -1289,20 +1360,13 @@ async function loadAdminAccountLists() {
             factory: "Factory"
           };
           const accountLabel = accountLabels[role] || "Account";
-          const confirmation = prompt(
-            `PERMANENTLY DELETE ${accountLabel.toUpperCase()} ACCOUNT?\\n\\n` +
-            `Name: ${accountName}\\n` +
-            `Email: ${accountEmail}\\n\\n` +
-            `This permanently deletes the login account and owned Storage files.\\n` +
-            `Accounts with recruitment, project, assignment, or feedback history are protected and cannot be deleted from this screen.\\n` +
-            `This action cannot be undone.\\n\\n` +
-            `Type DELETE to confirm:`
-          );
+          const confirmed = await showAdminAccountDeleteModal({
+            accountLabel,
+            accountName,
+            accountEmail
+          });
 
-          if (confirmation !== "DELETE") {
-            alert("Account deletion cancelled.");
-            return;
-          }
+          if (!confirmed) return;
 
           deleteButton.disabled = true;
           deleteButton.textContent = "Deleting...";
