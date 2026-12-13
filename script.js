@@ -3,6 +3,12 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 
 // Resize uploaded profile photos to reduce download time.
 // Original documents such as COI and GST are never passed through this function.
+// Shared Accounts API URL for local testing and production.
+const apiUrl =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1"
+    ? "https://dakshyani.vercel.app/api/accounts"
+    : "/api/accounts";
 async function resizeProfilePhoto(file, maxSize = 800, quality = 0.78) {
   if (!file || !file.type.startsWith("image/")) {
     return file;
@@ -1262,7 +1268,7 @@ async function loadAdminAccountLists() {
               }
 
               const apiResponse = await fetch(
-                "https://dakshyani.vercel.app/api/accounts",
+                apiUrl,
                 {
                   method: "POST",
                   headers: {
@@ -1329,7 +1335,7 @@ async function testAdminAccountsAPI() {
       throw new Error("Please log in as Admin first.");
     }
 
-    const response = await fetch("https://dakshyani.vercel.app/api/accounts", {
+    const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -1462,12 +1468,8 @@ document.getElementById("adminCreateAccountForm")?.addEventListener("submit", as
     submitButton.disabled = true;
     submitButton.textContent = "Creating Account...";
 
-    // Use the deployed API for local testing and the relative path in production.
-    const apiUrl =
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1"
-        ? "https://dakshyani.vercel.app/api/accounts"
-        : "/api/accounts";
+    
+    
 
     const response = await fetch(apiUrl, {
       method: "POST",

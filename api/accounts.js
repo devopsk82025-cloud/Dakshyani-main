@@ -42,7 +42,6 @@ module.exports = async function handler(req, res) {
   let supabaseUrl;
   let secretKey;
   let createdUserId = null;
-  let accountType = null;
 
   // Make authenticated Supabase REST requests.
   async function supabaseRequest(path, options = {}) {
@@ -75,42 +74,171 @@ module.exports = async function handler(req, res) {
     };
   }
 
-  // Remove a partially created account if a later step fails.
+  // Read an Auth Admin API response without exposing credentials.
+  async function authAdminRequest(path, options = {}) {
+
+    const response = await fetch(`${supabaseUrl}${path}`, {
+      ...options,
+      headers: {
+        apikey: secretKey,
+        Authorization: `Bearer ${secretKey}`,
+        ...options.headers
+      }
+    });
+
+    const responseText = await response.text();
+
+    let data = null;
+
+    try {
+      data = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      data = responseText;
+    }
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      data,
+      text: responseText
+    };
+  }
+
+  // Check whether all records belonging to a deleted Freelancer are gone.
+  async function verifyDeletedAccount(targetUserId) {
+
+    const [
+      authResponse,
+      profileResponse,
+      freelancerResponse,
+      storageResponse
+    ] = await Promise.all([
+
+      authAdminRequest(
+        `/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`
+      ),
+
+      supabaseRequest(
+        `/rest/v1/profiles?select=id&id=eq.${encodeURIComponent(targetUserId)}`
+      ),
+
+      supabaseRequest(
+        `/rest/v1/freelancer_profiles?select=user_id&user_id=eq.${encodeURIComponent(targetUserId)}`
+      ),
+
+      supabaseRequest(
+        "/rest/v1/rpc/get_freelancer_storage_files",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            target_user_id: targetUserId
+          })
+        }
+      )
+    ]);
+
+    const authGone = authResponse.status === 404;
+
+    const profilesGone =
+      profileResponse.ok &&
+      Array.isArray(profileResponse.data) &&
+      profileResponse.data.length === 0;
+
+    const freelancerProfileGone =
+      freelancerResponse.ok &&
+      Array.isArray(freelancerResponse.data) &&
+      freelancerResponse.data.length === 0;
+
+    const storageGone =
+      storageResponse.ok &&
+      Array.isArray(storageResponse.data) &&
+      storageResponse.data.length === 0;
+
+    return {
+      complete:
+        authGone &&
+        profilesGone &&
+        freelancerProfileGone &&
+        storageGone,
+
+      checks: {
+        authUserDeleted: {
+          passed: authGone,
+          status: authResponse.status
+        },
+
+        profileDeleted: {
+          passed: profilesGone,
+          status: profileResponse.status,
+          remaining: Array.isArray(profileResponse.data)
+            ? profileResponse.data.length
+            : null
+        },
+
+        freelancerProfileDeleted: {
+          passed: freelancerProfileGone,
+          status: freelancerResponse.status,
+          remaining: Array.isArray(freelancerResponse.data)
+            ? freelancerResponse.data.length
+            : null
+        },
+
+        storageFilesDeleted: {
+          passed: storageGone,
+          status: storageResponse.status,
+          remaining: Array.isArray(storageResponse.data)
+            ? storageResponse.data.length
+            : null
+        }
+      },
+
+      diagnostics: {
+        auth: authGone || authResponse.ok
+          ? null
+          : authResponse.text,
+
+        profiles: profileResponse.ok
+          ? null
+          : profileResponse.text,
+
+        freelancerProfiles: freelancerResponse.ok
+          ? null
+          : freelancerResponse.text,
+
+        storage: storageResponse.ok
+          ? null
+          : storageResponse.text
+      }
+    };
+  }
+
+  // Remove a partially created account if a later creation step fails.
   async function rollbackCreatedAccount() {
 
     if (!createdUserId) return;
 
     try {
 
-      // Remove any Factory profile created for this user.
       await supabaseRequest(
         `/rest/v1/factory_profiles?user_id=eq.${encodeURIComponent(createdUserId)}`,
         { method: "DELETE" }
       );
 
-      // Remove any Company profile created for this user.
       await supabaseRequest(
         `/rest/v1/company_profiles?id=eq.${encodeURIComponent(createdUserId)}`,
         { method: "DELETE" }
       );
 
-      // Delete the Auth user.
-      const response = await fetch(
-        `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(createdUserId)}`,
-        {
-          method: "DELETE",
-          headers: {
-            apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`
-          }
-        }
+      const response = await authAdminRequest(
+        `/auth/v1/admin/users/${encodeURIComponent(createdUserId)}`,
+        { method: "DELETE" }
       );
 
-      if (!response.ok) {
+      if (!response.ok && response.status !== 404) {
         console.error(
           "Account rollback failed:",
           response.status,
-          await response.text()
+          response.text
         );
       }
 
@@ -191,13 +319,54 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Preserve the existing authentication test.
     const action = req.body?.action || "test";
+
+    // Verify a previously deleted Freelancer without changing anything.
+    if (action === "verify-freelancer-deletion") {
+
+      const targetUserId = String(
+        req.body?.targetUserId || ""
+      ).trim();
+
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Freelancer account ID."
+        });
+      }
+
+      if (targetUserId === authUser.id) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot verify deletion of your own Admin account."
+        });
+      }
+
+      const verification = await verifyDeletedAccount(targetUserId);
+
+      if (!verification.complete) {
+        console.error(
+          "Freelancer deletion verification details:",
+          JSON.stringify(verification.checks),
+          JSON.stringify(verification.diagnostics)
+        );
+      }
+
+      return res.status(200).json({
+        success: verification.complete,
+        message: verification.complete
+          ? "All Freelancer account records and owned Storage files are confirmed deleted."
+          : "Deletion verification is incomplete. Review the individual checks before taking further action.",
+        checks: verification.checks
+      });
+    }
 
     // Permanently delete a Freelancer account and its owned Storage files.
     if (action === "delete-freelancer") {
 
-      const targetUserId = String(req.body?.targetUserId || "").trim();
+      const targetUserId = String(
+        req.body?.targetUserId || ""
+      ).trim();
 
       // Validate the target UUID before making any changes.
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
@@ -207,7 +376,6 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // An Admin cannot delete their own account through this action.
       if (targetUserId === authUser.id) {
         return res.status(403).json({
           success: false,
@@ -217,7 +385,7 @@ module.exports = async function handler(req, res) {
 
       // Confirm that the target account exists and is exactly a Freelancer.
       const targetResponse = await supabaseRequest(
-        `/rest/v1/profiles?select=id,role&id=eq.${encodeURIComponent(targetUserId)}`
+        `/rest/v1/profiles?select=id,role,account_status&id=eq.${encodeURIComponent(targetUserId)}`
       );
 
       if (!targetResponse.ok) {
@@ -230,7 +398,7 @@ module.exports = async function handler(req, res) {
       ) {
         return res.status(404).json({
           success: false,
-          message: "The selected account was not found."
+          message: "The selected account was not found. Use the verification action to inspect a possibly completed deletion."
         });
       }
 
@@ -238,6 +406,85 @@ module.exports = async function handler(req, res) {
         return res.status(403).json({
           success: false,
           message: "Only Freelancer accounts can be deleted here."
+        });
+      }
+
+      const currentAccountStatus =
+        targetResponse.data[0].account_status;
+
+      if (
+        currentAccountStatus !== "approved" &&
+        currentAccountStatus !== "deleting"
+      ) {
+        return res.status(409).json({
+          success: false,
+          message: "This Freelancer account cannot be deleted in its current status."
+        });
+      }
+
+      // Claim an approved account for deletion.
+      if (currentAccountStatus === "approved") {
+
+        const markDeletingResponse = await supabaseRequest(
+          `/rest/v1/profiles?id=eq.${encodeURIComponent(targetUserId)}&role=eq.freelancer&account_status=eq.approved`,
+          {
+            method: "PATCH",
+            headers: {
+              Prefer: "return=representation"
+            },
+            body: JSON.stringify({
+              account_status: "deleting"
+            })
+          }
+        );
+
+        if (!markDeletingResponse.ok) {
+          console.error(
+            "Unable to mark Freelancer as deleting:",
+            markDeletingResponse.status,
+            markDeletingResponse.text
+          );
+
+          return res.status(500).json({
+            success: false,
+            message: "Could not update the Freelancer deletion status. No Storage files were removed."
+          });
+        }
+
+        if (
+          !Array.isArray(markDeletingResponse.data) ||
+          markDeletingResponse.data.length !== 1 ||
+          markDeletingResponse.data[0].id !== targetUserId ||
+          markDeletingResponse.data[0].role !== "freelancer" ||
+          markDeletingResponse.data[0].account_status !== "deleting"
+        ) {
+          return res.status(409).json({
+            success: false,
+            message: "The account could not be claimed for deletion. It may already be undergoing deletion. No Storage files were removed."
+          });
+        }
+      }
+
+      // Verify the account is marked as deleting before file cleanup.
+      const deletingVerifyResponse = await supabaseRequest(
+        `/rest/v1/profiles?select=id,role,account_status&id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      if (
+        !deletingVerifyResponse.ok ||
+        !Array.isArray(deletingVerifyResponse.data) ||
+        deletingVerifyResponse.data.length !== 1 ||
+        deletingVerifyResponse.data[0].role !== "freelancer" ||
+        deletingVerifyResponse.data[0].account_status !== "deleting"
+      ) {
+        console.error(
+          "Freelancer deletion status verification failed:",
+          deletingVerifyResponse.text
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "The Freelancer deletion status could not be verified. No Storage files were removed."
         });
       }
 
@@ -255,12 +502,13 @@ module.exports = async function handler(req, res) {
       if (!storageResponse.ok || !Array.isArray(storageResponse.data)) {
         console.error(
           "Freelancer Storage lookup failed:",
+          storageResponse.status,
           storageResponse.text
         );
 
         return res.status(500).json({
           success: false,
-          message: "Could not safely identify all files. No account deletion was performed."
+          message: "Could not safely identify all files. The Auth account was not deleted."
         });
       }
 
@@ -276,7 +524,10 @@ module.exports = async function handler(req, res) {
           typeof file.object_name !== "string" ||
           !file.object_name.trim()
         ) {
-          console.error("Invalid Freelancer Storage record:", file);
+          console.error(
+            "Invalid Freelancer Storage record:",
+            file
+          );
 
           return res.status(500).json({
             success: false,
@@ -312,6 +563,7 @@ module.exports = async function handler(req, res) {
             console.error(
               "Freelancer Storage deletion failed:",
               bucketId,
+              removeResponse.status,
               removeResponse.text
             );
 
@@ -323,7 +575,7 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // Verify that every owned Storage object was removed before deleting the Auth user.
+      // Verify that all owned Storage objects were removed.
       const storageCleanupVerifyResponse = await supabaseRequest(
         "/rest/v1/rpc/get_freelancer_storage_files",
         {
@@ -341,94 +593,60 @@ module.exports = async function handler(req, res) {
       ) {
         console.error(
           "Freelancer Storage cleanup verification failed:",
+          storageCleanupVerifyResponse.status,
           storageCleanupVerifyResponse.text
         );
 
         return res.status(500).json({
           success: false,
-          message: "Storage cleanup could not be verified. The Freelancer Auth account was not deleted. Please investigate."
+          message: "Storage cleanup could not be verified. The Freelancer Auth account was not deleted."
         });
       }
 
-      // Delete the Auth user. Related profiles are removed by database cascades.
-      const authDeleteResponse = await fetch(
-        `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
-        {
-          method: "DELETE",
-          headers: {
-            apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`
-          }
-        }
-      );
-
-      if (!authDeleteResponse.ok) {
-        console.error(
-          "Freelancer Auth deletion failed:",
-          authDeleteResponse.status,
-          await authDeleteResponse.text()
-        );
-
-        return res.status(500).json({
-          success: false,
-          message: "Storage files were removed, but the Auth account could not be deleted. The account may still exist and requires investigation."
-        });
-      }
-
-      // Verify that the Auth user and related database records are gone.
-      const authVerifyResponse = await fetch(
-        `${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
-        {
-          headers: {
-            apikey: secretKey,
-            Authorization: `Bearer ${secretKey}`
-          }
-        }
-      );
-
-      const profileVerifyResponse = await supabaseRequest(
-        `/rest/v1/profiles?select=id&id=eq.${encodeURIComponent(targetUserId)}`
-      );
-
-      const freelancerVerifyResponse = await supabaseRequest(
-        `/rest/v1/freelancer_profiles?select=user_id&user_id=eq.${encodeURIComponent(targetUserId)}`
-      );
-
-      const storageVerifyResponse = await supabaseRequest(
-        "/rest/v1/rpc/get_freelancer_storage_files",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            target_user_id: targetUserId
-          })
-        }
+      // Delete the Auth user. Related profiles should be removed by database cascades.
+      const authDeleteResponse = await authAdminRequest(
+        `/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
+        { method: "DELETE" }
       );
 
       if (
-        authVerifyResponse.status !== 404 ||
-        !profileVerifyResponse.ok ||
-        !freelancerVerifyResponse.ok ||
-        !storageVerifyResponse.ok ||
-        !Array.isArray(profileVerifyResponse.data) ||
-        profileVerifyResponse.data.length !== 0 ||
-        !Array.isArray(freelancerVerifyResponse.data) ||
-        freelancerVerifyResponse.data.length !== 0 ||
-        !Array.isArray(storageVerifyResponse.data) ||
-        storageVerifyResponse.data.length !== 0
+        !authDeleteResponse.ok &&
+        authDeleteResponse.status !== 404
       ) {
         console.error(
-          "Freelancer deletion verification requires investigation."
+          "Freelancer Auth deletion failed:",
+          authDeleteResponse.status,
+          authDeleteResponse.text
         );
 
         return res.status(500).json({
           success: false,
-          message: "The deletion request ran, but final verification was incomplete. Please investigate before retrying."
+          message: "Storage files were removed, but the Auth account could not be deleted. Investigate the account before retrying."
+        });
+      }
+
+      // Verify all records independently after Auth deletion.
+      const verification = await verifyDeletedAccount(targetUserId);
+
+      if (!verification.complete) {
+
+        console.error(
+          "Freelancer final deletion verification failed:",
+          JSON.stringify(verification.checks),
+          JSON.stringify(verification.diagnostics)
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "The deletion process ran, but one or more final checks could not confirm complete removal. Review the verification details before retrying.",
+          checks: verification.checks
         });
       }
 
       return res.status(200).json({
         success: true,
-        message: "Freelancer account and all owned Storage files were permanently deleted."
+        message: "Freelancer account and all owned Storage files were permanently deleted.",
+        checks: verification.checks
       });
     }
 
@@ -440,12 +658,17 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (action !== "create") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid account operation."
-      });
-    }
+    if (
+        action !== "create" &&
+        action !== "delete-freelancer" &&
+        action !== "verify-freelancer-deletion" &&
+        action !== "test"
+        ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid account operation."
+        });
+        }
 
     // Read and validate account details.
     const {
@@ -462,7 +685,9 @@ module.exports = async function handler(req, res) {
       factory: "partner"
     };
 
-    accountType = String(requestedType || "").trim().toLowerCase();
+    const accountType = String(
+      requestedType || ""
+    ).trim().toLowerCase();
 
     if (!accountTypes[accountType]) {
       return res.status(400).json({
@@ -513,7 +738,6 @@ module.exports = async function handler(req, res) {
     }
 
     // Check for an existing exact username.
-    // The database unique index also prevents case-insensitive duplicates.
     const usernameCheck = await supabaseRequest(
       `/rest/v1/profiles?select=id&username=eq.${encodeURIComponent(cleanUsername)}&limit=1`
     );
@@ -522,7 +746,10 @@ module.exports = async function handler(req, res) {
       throw new Error("Unable to check username availability.");
     }
 
-    if (Array.isArray(usernameCheck.data) && usernameCheck.data.length) {
+    if (
+      Array.isArray(usernameCheck.data) &&
+      usernameCheck.data.length
+    ) {
       return res.status(409).json({
         success: false,
         message: "This username is already taken."
@@ -533,14 +760,11 @@ module.exports = async function handler(req, res) {
     const temporaryPassword = crypto.randomBytes(24).toString("base64url");
 
     // Create the Auth account.
-    // The existing database trigger creates the profiles row.
-    const createAuthResponse = await fetch(
-      `${supabaseUrl}/auth/v1/admin/users`,
+    const createAuthResponse = await authAdminRequest(
+      "/auth/v1/admin/users",
       {
         method: "POST",
         headers: {
-          apikey: secretKey,
-          Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
@@ -557,15 +781,7 @@ module.exports = async function handler(req, res) {
       }
     );
 
-    const authResultText = await createAuthResponse.text();
-
-    let authResult = {};
-
-    try {
-      authResult = authResultText ? JSON.parse(authResultText) : {};
-    } catch {
-      authResult = {};
-    }
+    const authResult = createAuthResponse.data || {};
 
     if (!createAuthResponse.ok) {
 
@@ -585,7 +801,7 @@ module.exports = async function handler(req, res) {
       console.error(
         "Supabase Auth account creation failed:",
         createAuthResponse.status,
-        authResult
+        createAuthResponse.text
       );
 
       throw new Error("Unable to create the authentication account.");
@@ -705,11 +921,15 @@ module.exports = async function handler(req, res) {
 
     // Account creation completed successfully.
     // Return the temporary password to the Admin only once.
+    const responseAccountId = createdUserId;
+
+    createdUserId = null;
+
     return res.status(201).json({
       success: true,
       message: "Account created successfully.",
       account: {
-        id: createdUserId,
+        id: responseAccountId,
         accountType,
         username: cleanUsername,
         email: cleanEmail,
@@ -740,7 +960,5 @@ module.exports = async function handler(req, res) {
       success: false,
       message: "An internal server error occurred."
     });
-
   }
-
 };
