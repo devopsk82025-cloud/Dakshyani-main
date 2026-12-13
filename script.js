@@ -932,9 +932,34 @@ async function showDashboard(role, name) {
   // Continue loading the existing company projects.
   renderCompanyProjects();
 
+  // Update the existing Active Projects count.
+  const client = window.deekshaClient;
+  const { data: { user }, error: authError } =
+    await client.auth.getUser();
+
+  if (!authError && user) {
+    const { count: total, error: countError } = await client
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("factory_id", user.id)
+      .eq("status", "published");
+
+    if (!countError) {
+      const count = document.getElementById("activeProjectCount");
+      if (count) {
+        count.textContent = String(total || 0).padStart(2, "0");
+      }
+    }
+  }
   
 // Open the Factory dashboard.
   } else if (role === "factory") {
+    // Update the Factory avatar with the first letter of the account name.
+    const factoryAvatar = $("#factoryAvatar");
+    if (factoryAvatar) {
+      factoryAvatar.textContent = name.charAt(0).toUpperCase();
+    }
+    
 
     // Update the greeting only when the HTML element exists.
     const factoryGreeting = $("#factoryGreeting");
@@ -1019,8 +1044,14 @@ function activatePanel(role, panel) {
       section.classList.add("hidden");
     });
 
-  // Show selected panel.
-  const target = $(`#${prefix}-${panel}`);
+    // Show selected panel.
+  // Admin Job Review already includes the admin prefix in its panel ID.
+  const targetId =
+    role === "admin" && panel === "admin-job-review"
+      ? "admin-job-review"
+      : `${prefix}-${panel}`;
+
+  const target = $(`#${targetId}`);
 
   if (target) {
     target.classList.remove("hidden");
@@ -1132,8 +1163,7 @@ function activatePanel(role, panel) {
     loadAdminPendingProjectReviews();
   }
 
-    // Admin Job Review & Assignment.
-  if (role === "admin" && panel === "job-review") {
+  if (role === "admin" && panel === "admin-job-review") {
     loadAdminJobReviews();
   }
 
@@ -1244,78 +1274,82 @@ async function loadAdminAccountLists() {
 
         card.append(name, email, status);
 
-        // Show permanent deletion only for Freelancer accounts.
-        if (role === "freelancer") {
-          const deleteButton = document.createElement("button");
-          deleteButton.type = "button";
-          deleteButton.className = "btn btn-danger";
-          deleteButton.textContent = "Delete Account";
+        // Allow Admin to permanently delete each account type through the secure API.
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn btn-danger admin-account-delete";
+        deleteButton.textContent = "Delete Account";
 
-          deleteButton.addEventListener("click", async () => {
-            const accountName = account.full_name || "Name not provided";
-            const accountEmail = account.email || "Email not available";
+        deleteButton.addEventListener("click", async () => {
+          const accountName = account.full_name || "Name not provided";
+          const accountEmail = account.email || "Email not available";
+          const accountLabels = {
+            freelancer: "Freelancer",
+            company: "Company",
+            factory: "Factory"
+          };
+          const accountLabel = accountLabels[role] || "Account";
+          const confirmation = prompt(
+            `PERMANENTLY DELETE ${accountLabel.toUpperCase()} ACCOUNT?\\n\\n` +
+            `Name: ${accountName}\\n` +
+            `Email: ${accountEmail}\\n\\n` +
+            `This permanently deletes the login account and owned Storage files.\\n` +
+            `Accounts with recruitment, project, assignment, or feedback history are protected and cannot be deleted from this screen.\\n` +
+            `This action cannot be undone.\\n\\n` +
+            `Type DELETE to confirm:`
+          );
 
-            const confirmation = prompt(
-              `PERMANENTLY DELETE FREELANCER ACCOUNT?\n\n` +
-              `Name: ${accountName}\n` +
-              `Email: ${accountEmail}\n\n` +
-              `This will permanently delete the account and its owned files.\n` +
-              `This action cannot be undone.\n\n` +
-              `Type DELETE to confirm:`
-            );
+          if (confirmation !== "DELETE") {
+            alert("Account deletion cancelled.");
+            return;
+          }
 
-            if (confirmation !== "DELETE") {
-              alert("Account deletion cancelled.");
-              return;
+          deleteButton.disabled = true;
+          deleteButton.textContent = "Deleting...";
+
+          try {
+            const { data: { session }, error: sessionError } =
+              await client.auth.getSession();
+
+            if (sessionError) throw sessionError;
+            if (!session?.access_token) {
+              throw new Error("Your Admin session has expired. Please sign in again.");
             }
 
-            deleteButton.disabled = true;
-            deleteButton.textContent = "Deleting...";
+            const apiResponse = await fetch(apiUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${session.access_token}`
+              },
+              body: JSON.stringify({
+                action: role === "freelancer"
+                  ? "delete-freelancer"
+                  : role === "company"
+                    ? "delete-company"
+                    : "delete-factory",
+                targetUserId: account.id
+              })
+            });
 
-            try {
-              const { data: { session }, error: sessionError } =
-                await client.auth.getSession();
+            const result = await apiResponse.json();
 
-              if (sessionError) throw sessionError;
-              if (!session?.access_token) {
-                throw new Error("Your Admin session has expired. Please sign in again.");
-              }
-
-              const apiResponse = await fetch(
-                apiUrl,
-                {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${session.access_token}`
-                  },
-                  body: JSON.stringify({
-                    action: "delete-freelancer",
-                    targetUserId: account.id
-                  })
-                }
-              );
-
-              const result = await apiResponse.json();
-
-              if (!apiResponse.ok || !result.success) {
-                throw new Error(result.message || "Freelancer deletion failed.");
-              }
-
-              alert("Freelancer account and owned files were permanently deleted.");
-
-              await loadAdminAccountLists();
-
-            } catch (error) {
-              console.error("Freelancer account deletion error:", error);
-              alert(error.message || "Unable to delete the Freelancer account.");
-              deleteButton.disabled = false;
-              deleteButton.textContent = "Delete Account";
+            if (!apiResponse.ok || !result.success) {
+              throw new Error(result.message || `${accountLabel} deletion failed.`);
             }
-          });
 
-          card.appendChild(deleteButton);
-        }
+            alert(`${accountLabel} account was permanently deleted.`);
+            await loadAdminAccountLists();
+
+          } catch (error) {
+            console.error(`${accountLabel} account deletion error:`, error);
+            alert(error.message || `Unable to delete the ${accountLabel} account.`);
+            deleteButton.disabled = false;
+            deleteButton.textContent = "Delete Account";
+          }
+        });
+
+        card.appendChild(deleteButton);
 
         container.appendChild(card);
         
@@ -4806,6 +4840,8 @@ async function loadAdminJobReviews() {
         </article>
       `;
     }).join("");
+    console.log("Admin review - rendered HTML:", container.innerHTML);
+    console.log("Admin review - container visible:", container.getBoundingClientRect());
 
       
 
@@ -5550,13 +5586,46 @@ async function loadAdminManpowerRequests() {
           profile?.factory_unit_name ||
           "Unnamed Factory";
 
-        const factoryLocation = [
+        // Avoid displaying the organization name again as the Factory unit.
+        const factoryUnitName =
+          profile?.factory_unit_name &&
+          String(profile.factory_unit_name).trim().toLowerCase() !==
+            String(factoryName).trim().toLowerCase()
+            ? profile.factory_unit_name
+            : "";
+
+        // Build a clean location without repeating identical profile values.
+        const factoryLocationParts = [
           profile?.building_number,
           profile?.factory_area,
           profile?.factory_city,
           profile?.factory_state,
           profile?.factory_country
-        ].filter(Boolean).join(", ") || profile?.factory_address || "";
+        ]
+          .filter(Boolean)
+          .map(value => String(value).trim())
+          .filter((value, index, values) =>
+            value &&
+            value.toLowerCase() !== String(factoryName || "").trim().toLowerCase() &&
+            value.toLowerCase() !== String(profile?.factory_unit_name || "").trim().toLowerCase() &&
+            values.findIndex(
+              item => item.toLowerCase() === value.toLowerCase()
+            ) === index
+          );
+
+        // Avoid displaying the organization or unit name as an address.
+        const factoryAddress = String(profile?.factory_address || "").trim();
+
+        const factoryLocation =
+          factoryLocationParts.join(", ") ||
+          (
+            factoryAddress &&
+            factoryAddress.toLowerCase() !== factoryName.trim().toLowerCase() &&
+            factoryAddress.toLowerCase() !==
+              String(profile?.factory_unit_name || "").trim().toLowerCase()
+              ? factoryAddress
+              : ""
+          );
 
         const searchableText = [
           factoryName,
@@ -5570,7 +5639,14 @@ async function loadAdminManpowerRequests() {
           profile?.cin_number
         ].filter(Boolean).join(" ").toLowerCase();
 
-        return { factory, profile, factoryName, factoryLocation, searchableText };
+        return {
+          factory,
+          profile,
+          factoryName,
+          factoryUnitName,
+          factoryLocation,
+          searchableText
+        };
       }).filter(entry =>
         !searchTerm || entry.searchableText.includes(searchTerm)
       );
@@ -5583,7 +5659,13 @@ async function loadAdminManpowerRequests() {
       }
 
       container.innerHTML = entries.map(entry => {
-        const { factory, profile, factoryName, factoryLocation } = entry;
+        const {
+          factory,
+          profile,
+          factoryName,
+          factoryUnitName,
+          factoryLocation
+        } = entry;
         const remaining = Math.max(0, factory.required - factory.placed);
         const percentage = factory.required > 0
           ? Math.round((factory.placed / factory.required) * 100)
@@ -5600,7 +5682,7 @@ async function loadAdminManpowerRequests() {
             <div class="admin-factory-card-top">
               <div>
                 <h3>${escapeHTML(factoryName)}</h3>
-                <p>${escapeHTML(profile?.factory_unit_name || "Factory unit not specified")}</p>
+                <p>${escapeHTML(factoryUnitName || "Factory unit not specified")}</p>
                 <p>${escapeHTML(factoryLocation || "Factory location not available")}</p>
               </div>
               <div class="admin-factory-card-badges">
@@ -5670,6 +5752,14 @@ async function loadAdminManpowerRequests() {
         factory.requests[0]?.facility_name ||
         profile?.factory_unit_name ||
         "Unnamed Factory";
+
+      // Avoid displaying the organization name again as the Factory unit.
+      const factoryUnitName =
+        profile?.factory_unit_name &&
+        String(profile.factory_unit_name).trim().toLowerCase() !==
+          String(factoryName).trim().toLowerCase()
+          ? profile.factory_unit_name
+          : "";
 
       const profileFields = [
         ["Organization Name", profile?.organization_name],

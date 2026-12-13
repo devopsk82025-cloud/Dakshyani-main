@@ -4442,12 +4442,27 @@ body.dark-ui .admin-request-candidate-card strong {
   }
 }
 
-/* Keep the Factory approval and request badges aligned without crowding the card. */
+
+/* Keep Factory approval and manpower request badges visually separate. */
 .admin-factory-card-badges {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-factory-card-badges .status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: 26px;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .admin-factory-account-status {
@@ -4834,4 +4849,44 @@ body.dark-ui .admin-company-management-filters select {
   .admin-feedback-two-column {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+
+/* Admin account deletion controls: clear, compact and visually distinct. */
+.admin-account-delete {
+  margin-left: auto;
+  flex: 0 0 auto;
+  background: #fff0f0;
+  color: #b42318;
+  border: 1px solid #f3b5b1;
+  padding: 9px 13px;
+  font-size: 11px;
+}
+.admin-account-delete:hover:not(:disabled) {
+  background: #ffe1df;
+  box-shadow: 0 6px 16px rgba(180, 35, 24, .12);
+}
+.admin-account-delete:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.admin-factory-card-badges {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px !important;
+  flex-shrink: 0;
+}
+.admin-factory-card-badges .status {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: 26px;
+  margin: 0 !important;
+  padding: 5px 10px;
+}
+.admin-factory-card-badges .admin-factory-account-status {
+  margin-right: 2px !important;
 }

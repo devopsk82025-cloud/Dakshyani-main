@@ -724,11 +724,10 @@
         <!-- Dashboard metrics -->
         <div class="metric-grid">
 
-          <!-- Existing Active Projects metric - unchanged -->
-          <div class="metric-card">
+         <div class="metric-card">
             <span>Active projects</span>
-            <strong id="activeProjectCount">02</strong>
-            <small>Projects in progress</small>
+            <strong id="activeProjectCount">0</strong>
+            <small>Projects currently in progress</small>
           </div>
 
           <!-- Replaces Freelancers Available with Admin Assigned Engineers -->
@@ -1024,6 +1023,10 @@
 
       <button class="side-link" data-panel="companies">
         🏢 <span>Company Management</span>
+      </button>
+      <!-- Admin reviews Company project submissions. -->
+      <button class="side-link" data-panel="admin-job-review">
+        📋 <span>Job Review & Assignment</span>
       </button>
 
       <!-- Admin manages Freelancer, Company and Factory accounts. -->
@@ -2203,6 +2206,25 @@
       
     </aside>
     <section class="dash-main">
+      
+      <!-- Factory dashboard welcome header. -->
+      <div class="dash-top">
+        <div>
+          <span class="eyebrow">FACTORY WORKSPACE</span>
+          <h1 id="factoryGreeting">Welcome back, Factory 👋</h1>
+          <p>Your manpower activity at a glance.</p>
+        </div>
+
+        <div class="user-pill">
+          <span class="user-avatar company-avatar" id="factoryAvatar">F</span>
+          <span>
+            <b id="factoryName">Factory</b>
+            <small>Factory</small>
+          </span>
+        </div>
+      </div>
+      <!-- END FACTORY DASHBOARD WELCOME HEADER -->
+
       <!-- Factory Profile: all 14 factory details are mandatory -->
       <div class="dash-panel hidden" id="factory-profile">
         <div class="panel-title">
@@ -2345,9 +2367,9 @@
       <div class="dash-panel" id="factory-overview">
 
         <!-- Factory company profile header. -->
-        <div class="content-card factory-overview-profile">
+        <!-- <div class="content-card factory-overview-profile">
           
-        </div>
+        </div> -->
 
         <!-- Existing Factory welcome banner. -->
         

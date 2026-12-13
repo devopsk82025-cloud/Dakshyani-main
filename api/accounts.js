@@ -251,8 +251,12 @@ module.exports = async function handler(req, res) {
 
     // Read secure environment variables from Vercel.
     supabaseUrl = process.env.SUPABASE_URL;
-    const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-    secretKey = process.env.SUPABASE_SECRET_KEY;
+    const publishableKey =
+      process.env.SUPABASE_PUBLISHABLE_KEY ||
+      process.env.SUPABASE_ANON_KEY;
+    secretKey =
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !publishableKey || !secretKey) {
       throw new Error("Server configuration is incomplete.");
@@ -358,6 +362,201 @@ module.exports = async function handler(req, res) {
           ? "All Freelancer account records and owned Storage files are confirmed deleted."
           : "Deletion verification is incomplete. Review the individual checks before taking further action.",
         checks: verification.checks
+      });
+    }
+
+    // Permanently delete Company or Factory accounts only when no business history exists.
+    // This fail-closed check protects recruitment, assignments, candidates and feedback history.
+    if (action === "delete-company" || action === "delete-factory") {
+
+      const targetUserId = String(req.body?.targetUserId || "").trim();
+      const targetRole = action === "delete-company" ? "company" : "partner";
+      const accountLabel = action === "delete-company" ? "Company" : "Factory";
+
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid ${accountLabel} account ID.`
+        });
+      }
+
+      if (targetUserId === authUser.id) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot delete your own Admin account."
+        });
+      }
+
+      const targetResponse = await supabaseRequest(
+        `/rest/v1/profiles?select=id,role,account_status&id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      if (!targetResponse.ok) {
+        throw new Error(`Unable to verify the selected ${accountLabel} account.`);
+      }
+
+      if (!Array.isArray(targetResponse.data) || targetResponse.data.length !== 1) {
+        return res.status(404).json({
+          success: false,
+          message: `The selected ${accountLabel} account was not found.`
+        });
+      }
+
+      if (targetResponse.data[0].role !== targetRole) {
+        return res.status(403).json({
+          success: false,
+          message: `The selected account is not a ${accountLabel} account.`
+        });
+      }
+
+      // Check all known history tables before removing the login account.
+      const historyChecks = action === "delete-company"
+        ? [
+            {
+              label: "engineer assignments",
+              path: `/rest/v1/company_engineer_assignments?select=id&company_id=eq.${encodeURIComponent(targetUserId)}&limit=1`
+            },
+            {
+              label: "company feedback requests",
+              path: `/rest/v1/company_feedback_requests?select=id&company_id=eq.${encodeURIComponent(targetUserId)}&limit=1`
+            }
+          ]
+        : [
+            {
+              label: "manpower requests",
+              path: `/rest/v1/manpower_requests?select=id&factory_id=eq.${encodeURIComponent(targetUserId)}&limit=1`
+            },
+            {
+              label: "Factory jobs",
+              path: `/rest/v1/jobs?select=id&factory_id=eq.${encodeURIComponent(targetUserId)}&limit=1`
+            },
+            {
+              label: "Factory feedback requests",
+              path: `/rest/v1/factory_feedback_requests?select=id&factory_id=eq.${encodeURIComponent(targetUserId)}&limit=1`
+            }
+          ];
+
+      for (const check of historyChecks) {
+        const historyResponse = await supabaseRequest(check.path);
+
+        if (!historyResponse.ok) {
+          console.error(`${accountLabel} history preflight failed:`, check.label, historyResponse.status, historyResponse.text);
+          return res.status(500).json({
+            success: false,
+            message: `Could not safely check ${check.label}. No account or Storage data was deleted.`
+          });
+        }
+
+        if (Array.isArray(historyResponse.data) && historyResponse.data.length > 0) {
+          return res.status(409).json({
+            success: false,
+            message: `${accountLabel} cannot be permanently deleted because it has existing ${check.label}. This history is protected. Remove or reassign the related records through the appropriate Admin workflow first.`
+          });
+        }
+      }
+
+      // List files in the known account-owned buckets using the Storage API.
+      // Company documents and Factory logos are stored under a user-ID folder.
+      const ownedBuckets = action === "delete-company"
+        ? ["company-documents"]
+        : ["factory-company-logos"];
+      const objectsByBucket = {};
+
+      for (const bucketId of ownedBuckets) {
+        const fileNames = [];
+        let offset = 0;
+
+        while (true) {
+          const storageListResponse = await supabaseRequest(
+            `/storage/v1/object/list/${encodeURIComponent(bucketId)}`,
+            {
+              method: "POST",
+              body: JSON.stringify({
+                prefix: `${targetUserId}/`,
+                limit: 1000,
+                offset,
+                sortBy: { column: "name", order: "asc" }
+              })
+            }
+          );
+
+          if (!storageListResponse.ok || !Array.isArray(storageListResponse.data)) {
+            console.error(`${accountLabel} Storage listing failed:`, bucketId, storageListResponse.status, storageListResponse.text);
+            return res.status(500).json({
+              success: false,
+              message: `Could not safely identify all ${accountLabel} files in Storage bucket ${bucketId}. No deletion was performed.`
+            });
+          }
+
+          // Storage list returns names relative to the requested user folder.
+          const pageFiles = storageListResponse.data
+            .filter(item => item && item.id && typeof item.name === "string" && item.name.trim())
+            .map(item => `${targetUserId}/${item.name}`);
+
+          fileNames.push(...pageFiles);
+          if (storageListResponse.data.length < 1000) break;
+          offset += 1000;
+        }
+
+        if (fileNames.length) {
+          objectsByBucket[bucketId] = fileNames;
+        }
+      }
+
+      // Remove owned files in batches before deleting the Auth user.
+      for (const [bucketId, names] of Object.entries(objectsByBucket)) {
+        for (let index = 0; index < names.length; index += 100) {
+          const removeResponse = await supabaseRequest(
+            `/storage/v1/object/${encodeURIComponent(bucketId)}`,
+            {
+              method: "DELETE",
+              body: JSON.stringify({ prefixes: names.slice(index, index + 100) })
+            }
+          );
+
+          if (!removeResponse.ok) {
+            console.error(`${accountLabel} Storage cleanup failed:`, bucketId, removeResponse.status, removeResponse.text);
+            return res.status(500).json({
+              success: false,
+              message: `Storage cleanup failed. The ${accountLabel} Auth account was not deleted. Investigate before retrying.`
+            });
+          }
+        }
+      }
+
+      // Delete the Auth user; database FK rules remain authoritative for profile cleanup.
+      const authDeleteResponse = await authAdminRequest(
+        `/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`,
+        { method: "DELETE" }
+      );
+
+      if (!authDeleteResponse.ok && authDeleteResponse.status !== 404) {
+        console.error(`${accountLabel} Auth deletion failed:`, authDeleteResponse.status, authDeleteResponse.text);
+        return res.status(500).json({
+          success: false,
+          message: `Owned Storage files were removed, but the ${accountLabel} Auth account could not be deleted. Investigate before retrying.`
+        });
+      }
+
+      const finalProfileCheck = await supabaseRequest(
+        `/rest/v1/profiles?select=id&id=eq.${encodeURIComponent(targetUserId)}`
+      );
+
+      if (
+        !finalProfileCheck.ok ||
+        !Array.isArray(finalProfileCheck.data) ||
+        finalProfileCheck.data.length !== 0
+      ) {
+        console.error(`${accountLabel} final profile verification failed:`, finalProfileCheck.status, finalProfileCheck.text);
+        return res.status(500).json({
+          success: false,
+          message: `The Auth deletion ran, but the ${accountLabel} profile removal could not be verified. Review the account before retrying.`
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: `${accountLabel} account and owned Storage files were permanently deleted.`
       });
     }
 
