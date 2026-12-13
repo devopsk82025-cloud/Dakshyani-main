@@ -658,17 +658,12 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (
-        action !== "create" &&
-        action !== "delete-freelancer" &&
-        action !== "verify-freelancer-deletion" &&
-        action !== "test"
-        ) {
-        return res.status(400).json({
-            success: false,
-            message: "Invalid account operation."
-        });
-        }
+    if (action !== "create") {
+    return res.status(400).json({
+        success: false,
+        message: "Invalid account operation."
+    });
+    }
 
     // Read and validate account details.
     const {
