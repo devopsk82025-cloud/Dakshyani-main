@@ -900,6 +900,8 @@ $("#forcedPasswordForm").addEventListener("submit", async (e) => {
 async function showDashboard(role, name) {
   currentRole = role;
 
+  // Hide the public website header and landing page while inside a dashboard.
+  $("#siteHeader").classList.add("hidden");
   $("#landing").classList.add("hidden");
 
   $("#freelancerDashboard").classList.toggle("hidden", role !== "freelancer");
@@ -968,7 +970,19 @@ async function showDashboard(role, name) {
 }
 
 
-function goHome(){ $("#landing").classList.remove("hidden");$("#freelancerDashboard").classList.add("hidden");$("#companyDashboard").classList.add("hidden");$("#factoryDashboard").classList.add("hidden");window.scrollTo(0,0); }
+// Return to the public homepage and hide all dashboards.
+function goHome() {
+  $("#landing").classList.remove("hidden");
+  // Restore the public website header.
+  $("#siteHeader").classList.remove("hidden");
+
+  $("#freelancerDashboard").classList.add("hidden");
+  $("#companyDashboard").classList.add("hidden");
+  $("#factoryDashboard").classList.add("hidden");
+  $("#adminDashboard").classList.add("hidden");
+
+  window.scrollTo(0, 0);
+}
 $$("[data-home]").forEach(b=>b.addEventListener("click",e=>{e.preventDefault();goHome()}));
 $$("[data-logout]").forEach(b=>b.addEventListener("click",()=>{localStorage.removeItem("dakshyaniTechnologiesUser");goHome();toast("You have logged out.")}));
 
@@ -4083,12 +4097,96 @@ if (factoryManpowerForm) {
 // Display the existing browser request history.
 renderFactoryRequests();
 
-// Contact enquiry prototype. Replace with a secure backend/email integration before going live.
-const contactForm=document.querySelector('#contactForm');
-if(contactForm){contactForm.addEventListener('submit',e=>{
- e.preventDefault();const data=Object.fromEntries(new FormData(contactForm).entries());
- const saved=JSON.parse(localStorage.getItem('deekshaContactEnquiries')||'[]');saved.unshift({...data,created:new Date().toISOString()});localStorage.setItem('deekshaContactEnquiries',JSON.stringify(saved));contactForm.reset();toast('Enquiry saved in this browser demo.');
-});}
+
+// =====================================================
+// GOOGLE FORMS - HOMEPAGE CONTACT ENQUIRY
+// =====================================================
+
+// Dakshyani Technologies - Google Forms Contact Enquiry Integration
+const contactForm = document.querySelector("#contactForm");
+
+if (contactForm && !contactForm.dataset.googleFormConnected) {
+  contactForm.dataset.googleFormConnected = "true";
+
+  contactForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    const submitButton = contactForm.querySelector("button");
+    const formNote = contactForm.querySelector(".form-note");
+
+    if (!submitButton) return;
+
+    const data = new FormData(contactForm);
+
+    const googleFields = {
+      "entry.2005620554": data.get("name")?.trim() || "",
+      "entry.1045781291": data.get("email")?.trim() || "",
+      "entry.1747930030": data.get("company")?.trim() || "",
+      "entry.1281332037": data.get("type") || "",
+      "entry.1065046570": data.get("message")?.trim() || ""
+    };
+
+    const originalButtonText = submitButton.textContent;
+    const iframeName = "googleContactResponse";
+    const responseFrame = document.createElement("iframe");
+
+    responseFrame.name = iframeName;
+    responseFrame.title = "Google Forms submission";
+    responseFrame.hidden = true;
+
+    const googleSubmission = document.createElement("form");
+    googleSubmission.method = "POST";
+    googleSubmission.action =
+      "https://docs.google.com/forms/d/e/1FAIpQLSczxS00vLMRdzBjzKhUq0Hq8i8AIRVYhNZKgKj2KTm0Bg7oKg/formResponse";
+    googleSubmission.target = iframeName;
+    googleSubmission.hidden = true;
+
+    Object.entries(googleFields).forEach(([name, value]) => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      googleSubmission.appendChild(input);
+    });
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Sending enquiry...";
+
+    if (formNote) {
+      formNote.textContent = "Submitting your enquiry...";
+    }
+
+    let initialLoadComplete = false;
+    let responseReceived = false;
+
+    responseFrame.addEventListener("load", () => {
+      if (!initialLoadComplete) {
+        initialLoadComplete = true;
+        googleSubmission.submit();
+        return;
+      }
+
+      if (responseReceived) return;
+      responseReceived = true;
+
+      contactForm.reset();
+      submitButton.disabled = false;
+      submitButton.textContent = originalButtonText;
+
+      if (formNote) {
+        formNote.textContent =
+          "Your submission was sent to Google Forms. Thank you for contacting Dakshyani Technologies.";
+      }
+
+      responseFrame.remove();
+      googleSubmission.remove();
+    });
+
+    document.body.appendChild(googleSubmission);
+    document.body.appendChild(responseFrame);
+  });
+}
+
 const founderSupportForm=document.querySelector('#founderSupportForm');
 if(founderSupportForm){founderSupportForm.addEventListener('submit',e=>{e.preventDefault();const data=Object.fromEntries(new FormData(founderSupportForm).entries());const all=JSON.parse(localStorage.getItem('deekshaFounderSupport')||'[]');all.unshift({...data,created:new Date().toISOString()});localStorage.setItem('deekshaFounderSupport',JSON.stringify(all));founderSupportForm.reset();toast('Support message saved in this browser demo.');});}
 
@@ -11173,3 +11271,119 @@ async function scheduleAdminInterview(applicationId) {
       error.message || "Unable to save interview details.";
   }
 }
+
+
+// =====================================================
+// DAKSHYANI TECHNOLOGIES - GOOGLE CONTACT FORM INTEGRATION
+// =====================================================
+
+const googleContactForm = document.getElementById("contactForm");
+
+if (googleContactForm && !googleContactForm.dataset.googleFormConnected) {
+
+  googleContactForm.dataset.googleFormConnected = "true";
+
+  const companyField = googleContactForm.querySelector('[name="company"]');
+  const enquiryTypeField = googleContactForm.querySelector('[name="type"]');
+
+  if (companyField) companyField.required = true;
+  if (enquiryTypeField) enquiryTypeField.required = true;
+
+  googleContactForm.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    const submitButton = googleContactForm.querySelector('[type="submit"]');
+    const formNote = googleContactForm.querySelector(".form-note");
+
+    const originalButtonText = submitButton.textContent;
+
+    const fields = {
+      "entry.2005620554": googleContactForm.elements.namedItem("name").value.trim(),
+      "entry.1045781291": googleContactForm.elements.namedItem("email").value.trim(),
+      "entry.1747930030": googleContactForm.elements.namedItem("company").value.trim(),
+      "entry.1281332037": googleContactForm.elements.namedItem("type").value,
+      "entry.1065046570": googleContactForm.elements.namedItem("message").value.trim()
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Sending enquiry...";
+
+    if (formNote) formNote.textContent = "Submitting your enquiry...";
+
+    const iframeName = "googleContactResponse_" + Date.now();
+
+    const responseFrame = document.createElement("iframe");
+    responseFrame.name = iframeName;
+    responseFrame.hidden = true;
+
+    const googleSubmission = document.createElement("form");
+
+    googleSubmission.method = "POST";
+    googleSubmission.action =
+      "https://docs.google.com/forms/d/e/1FAIpQLSczxS00vLMRdzBjzKhUq0Hq8i8AIRVYhNZKgKj2KTm0Bg7oKg/formResponse";
+
+    googleSubmission.target = iframeName;
+    googleSubmission.hidden = true;
+
+    Object.entries(fields).forEach(([name, value]) => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      googleSubmission.appendChild(input);
+    });
+
+    try {
+
+      // Wait for the hidden response frame to initialize.
+      const frameReady = new Promise(resolve => {
+        responseFrame.addEventListener("load", resolve, { once: true });
+      });
+
+      document.body.appendChild(responseFrame);
+      document.body.appendChild(googleSubmission);
+
+      await frameReady;
+
+      // Listen for Google's response without leaving the website.
+      responseFrame.addEventListener("load", () => {
+
+        if (formNote) {
+          formNote.textContent =
+            "Thank you! Your enquiry has been submitted.";
+        }
+
+        googleContactForm.reset();
+
+        submitButton.disabled = false;
+        submitButton.textContent = originalButtonText;
+
+        googleSubmission.remove();
+        responseFrame.remove();
+
+      }, { once: true });
+
+      googleSubmission.submit();
+
+    } catch (error) {
+
+      console.error("Google Contact Form Error:", error);
+
+      if (formNote) {
+        formNote.textContent =
+          "Unable to submit your enquiry. Please try again.";
+      }
+
+      submitButton.disabled = false;
+      submitButton.textContent = originalButtonText;
+
+      googleSubmission.remove();
+      responseFrame.remove();
+    }
+
+  });
+
+}
+
+// END GOOGLE CONTACT FORM INTEGRATION
