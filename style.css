@@ -4835,3 +4835,861 @@ body.dark-ui .admin-company-management-filters select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+
+/* ==========================================================
+   DEEKSHА CONSULTANCY — PITCH BLACK + PLATINUM SILVER THEME
+   Add-on override: preserves the existing layout and behavior.
+   Palette inspired by the supplied black/silver dashboard.
+   ========================================================== */
+
+:root {
+  color-scheme: dark;
+  --paper: #000000;
+  --ink: #f2f2f2;
+  --muted: #a0a0a0;
+  --white: #101010;
+  --purple: #c0c0c0;
+  --pink: #d8d8d8;
+  --cyan: #aeb7bf;
+  --line: #292929;
+  --navy: #050505;
+  --shadow: 0 18px 55px rgba(0,0,0,.58);
+
+  --theme-black: #000000;
+  --theme-panel: #090909;
+  --theme-card: #101010;
+  --theme-hover: #181818;
+  --theme-border: #292929;
+  --theme-silver: #c0c0c0;
+  --theme-silver-light: #e7e7e7;
+  --theme-muted: #a0a0a0;
+}
+
+/* Base */
+html,
+body {
+  background: var(--theme-black) !important;
+  color: var(--ink);
+}
+
+body {
+  background-image: none !important;
+}
+
+body,
+button,
+input,
+textarea,
+select {
+  scrollbar-color: #555 #050505;
+}
+
+h1, h2, h3, h4, h5, h6,
+.section-heading h2,
+.match-copy h2,
+.path-card h3,
+.founder-copy h3,
+.staffing-band h2,
+.why-card h3,
+.service-detail h3,
+.workforce-estimator h3 {
+  color: #f5f5f5;
+}
+
+p,
+.section-heading p,
+.match-copy p,
+.founder-copy p,
+.hero-lede,
+.trust-row,
+.project-item p,
+.metric-card small {
+  color: #a8a8a8;
+}
+
+a {
+  color: #c7c7c7;
+}
+
+a:hover {
+  color: #ffffff;
+}
+
+/* Header and navigation */
+.site-header {
+  background: rgba(0,0,0,.88) !important;
+  border-bottom: 1px solid #292929 !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.main-nav,
+.main-nav a,
+.header-actions {
+  color: #c3c3c3;
+}
+
+.main-nav a:hover,
+.brand,
+.footer .brand {
+  color: #ffffff;
+}
+
+.brand-accent,
+.eyebrow,
+.hero .eyebrow,
+.founder-kicker,
+.banner-tag,
+.why-card small,
+.service-detail small {
+  color: #c0c0c0 !important;
+}
+
+.brand-mark {
+  color: #050505 !important;
+  background: linear-gradient(145deg, #f0f0f0, #8c8c8c) !important;
+  box-shadow: 0 5px 22px #c0c0c025 !important;
+}
+
+/* Hero / landing page */
+.hero {
+  background:
+    radial-gradient(ellipse at 76% 42%, #252525 0%, #101010 38%, #000000 78%) !important;
+  color: #ffffff;
+}
+
+.hero:after {
+  background: linear-gradient(transparent, #000000) !important;
+}
+
+.hero:before {
+  opacity: .18;
+}
+
+.hero h1,
+.hero-lede,
+.hero-bottom,
+.visual-caption {
+  color: #f0f0f0;
+}
+
+.gradient-text {
+  background: linear-gradient(100deg, #ffffff 0%, #c0c0c0 52%, #858585 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.eyebrow-dot {
+  background: #d0d0d0;
+  box-shadow: 0 0 0 5px #c0c0c018;
+}
+
+.hero-glow,
+.glow-one,
+.glow-two {
+  background: radial-gradient(circle, #c0c0c01c, transparent 70%) !important;
+}
+
+.orbit,
+.match-ring {
+  border-color: #c0c0c033 !important;
+}
+
+.spark,
+.visual-caption span,
+.loader-core {
+  color: #d7d7d7 !important;
+  text-shadow: 0 0 14px #c0c0c044;
+}
+
+.robot-head {
+  background: linear-gradient(145deg, #f5f5f5, #a7a7a7);
+  box-shadow: inset -9px -10px 0 #777, 0 15px 35px #000a;
+}
+
+.robot-face {
+  background: linear-gradient(145deg, #303030, #090909);
+}
+
+.robot-eyes i {
+  background: #e4e4e4;
+  box-shadow: 0 0 12px #e4e4e4;
+}
+
+.robot-body {
+  background: linear-gradient(135deg, #d0d0d0, #777 65%, #444);
+  box-shadow: inset -8px -8px 0 #555, 0 18px 35px #000a;
+}
+
+.body-panel {
+  background: #171717;
+  color: #dedede;
+}
+
+.antenna {
+  background: #a0a0a0;
+}
+
+.antenna i {
+  background: #eeeeee;
+  box-shadow: 0 0 15px #ffffff88;
+}
+
+/* Buttons */
+.btn-primary,
+.btn-primary:hover,
+.brand-mark,
+.modal-mark,
+.why-icon,
+.match-center {
+  background: linear-gradient(135deg, #eeeeee, #929292) !important;
+  color: #080808 !important;
+  box-shadow: 0 8px 25px #c0c0c020 !important;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #ffffff, #c0c0c0) !important;
+}
+
+.btn-ghost,
+.btn-outline,
+.theme-toggle,
+.mobile-menu {
+  background: #111111 !important;
+  color: #eeeeee !important;
+  border: 1px solid #444444 !important;
+}
+
+.btn-light {
+  background: #e5e5e5 !important;
+  color: #080808 !important;
+}
+
+.btn {
+  border-radius: 10px;
+}
+
+.text-link,
+.modal-back-link {
+  color: #d0d0d0 !important;
+}
+
+.text-link:hover,
+.modal-back-link:hover {
+  color: #ffffff !important;
+}
+
+/* Light sections and service cards become dark */
+.stats-strip,
+.path-card,
+.about-feature,
+.metric-card,
+.content-card,
+.project-item,
+.talent-card-small,
+.user-pill,
+.service-detail,
+.founder-facts div,
+.contact-form,
+.founder-support,
+.dashboard-choice {
+  background: linear-gradient(145deg, #121212, #080808) !important;
+  color: #eeeeee !important;
+  border: 1px solid #292929 !important;
+  box-shadow: 0 12px 35px rgba(0,0,0,.38);
+}
+
+.stats-strip {
+  border-bottom: 1px solid #292929 !important;
+}
+
+.stats-strip strong,
+.stats-note,
+.stats-note em,
+.metric-card strong,
+.card-heading h3,
+.panel-title h2,
+.project-item h4,
+.talent-card-small h4,
+.path-card h3,
+.about-feature h3,
+.founder-facts b,
+.service-detail h3 {
+  color: #f1f1f1 !important;
+}
+
+.stats-strip span,
+.path-card p,
+.path-card ul,
+.metric-card small,
+.project-item p,
+.about-feature p,
+.talent-card-small p,
+.card-heading p,
+.project-meta,
+.founder-facts small,
+.service-detail p {
+  color: #a5a5a5 !important;
+}
+
+.talent-card,
+.company-card,
+.manpower-card {
+  background: linear-gradient(145deg, #151515, #090909) !important;
+  border-color: #363636 !important;
+}
+
+.path-icon,
+.company-card .path-icon,
+.about-feature > span,
+.founder-placeholder,
+.talent-avatar {
+  background: linear-gradient(145deg, #dedede, #777777) !important;
+  color: #090909 !important;
+  box-shadow: 0 8px 24px #0008;
+}
+
+.path-number,
+.path-card ul,
+.path-card li:before {
+  color: #c8c8c8 !important;
+}
+
+.card-decoration,
+.decoration-b {
+  color: #777777 !important;
+}
+
+/* Section backgrounds */
+.section,
+.about-company-section,
+.founder-section,
+.contact-section,
+.why-section {
+  background:
+    radial-gradient(ellipse at 50% 0%, #171717 0%, #080808 52%, #000000 100%) !important;
+  color: #eeeeee !important;
+}
+
+.match-section,
+.staffing-band,
+.founder-support,
+.workforce-estimator {
+  background: linear-gradient(125deg, #101010, #1b1b1b 60%, #080808) !important;
+  color: #eeeeee !important;
+  border: 1px solid #353535 !important;
+  box-shadow: 0 20px 65px #0008;
+}
+
+.match-copy .eyebrow,
+.staffing-band p,
+.founder-support p,
+.workforce-estimator p {
+  color: #b8b8b8 !important;
+}
+
+.match-center {
+  background: linear-gradient(135deg, #e7e7e7, #858585) !important;
+  color: #080808 !important;
+  box-shadow: 0 0 55px #c0c0c033 !important;
+}
+
+.match-node,
+.floating-chip {
+  background: #171717 !important;
+  color: #eeeeee !important;
+  border: 1px solid #393939;
+  box-shadow: 0 14px 35px #0009;
+}
+
+.match-node small,
+.floating-chip small {
+  color: #a8a8a8 !important;
+}
+
+.chip-icon,
+.chip-icon.purple {
+  background: #303030 !important;
+  color: #e0e0e0 !important;
+}
+
+/* Footer */
+.footer {
+  background: #050505 !important;
+  color: #c0c0c0 !important;
+  border-top: 1px solid #292929;
+}
+
+.footer p,
+.footer span {
+  color: #999999 !important;
+}
+
+/* Dashboard / sidebar */
+.dashboard {
+  background: #000000 !important;
+  color: #eeeeee;
+}
+
+.sidebar {
+  background: #050505 !important;
+  color: #eeeeee !important;
+  border-right: 1px solid #292929;
+}
+
+.side-label {
+  color: #858585 !important;
+}
+
+.side-link {
+  color: #a9a9a9 !important;
+  background: transparent !important;
+}
+
+.side-link:hover,
+.side-link.active {
+  background: #1b1b1b !important;
+  color: #ffffff !important;
+  border: 1px solid #393939;
+  box-shadow: inset 2px 0 #c0c0c0;
+}
+
+.dash-main {
+  background: #000000 !important;
+  color: #eeeeee !important;
+}
+
+.dash-top p,
+.panel-title p {
+  color: #a0a0a0 !important;
+}
+
+.user-pill {
+  background: #101010 !important;
+  color: #ffffff !important;
+  border-color: #303030 !important;
+}
+
+.user-avatar,
+.company-avatar {
+  background: linear-gradient(145deg, #dedede, #777777) !important;
+  color: #080808 !important;
+}
+
+.welcome-banner,
+.company-banner {
+  background:
+    radial-gradient(circle at 85% 20%, #55555566, transparent 32%),
+    linear-gradient(110deg, #111111, #242424 65%, #090909) !important;
+  border: 1px solid #393939;
+  color: #ffffff !important;
+}
+
+.banner-tag {
+  color: #d0d0d0 !important;
+}
+
+.welcome-banner p {
+  color: #bdbdbd !important;
+}
+
+.banner-orb {
+  color: #eeeeee !important;
+  border-color: #c0c0c055 !important;
+  box-shadow: 0 0 65px #c0c0c022 !important;
+}
+
+/* Dashboard cards and data rows */
+.metric-card,
+.content-card,
+.project-item,
+.talent-card-small {
+  background: #101010 !important;
+  border-color: #292929 !important;
+}
+
+.metric-card > span,
+.metric-card small,
+.project-meta,
+.project-item p {
+  color: #a0a0a0 !important;
+}
+
+.metric-card strong,
+.project-item h4,
+.talent-card-small h4,
+.card-heading h3,
+.panel-title h2 {
+  color: #f2f2f2 !important;
+}
+
+.progress-track {
+  background: #303030 !important;
+}
+
+.progress-track i,
+.admin-factory-card-progress span,
+.admin-company-report-progress span,
+.admin-company-management-progress span {
+  background: linear-gradient(90deg, #777777, #eeeeee) !important;
+}
+
+.mini-btn {
+  background: #1a1a1a !important;
+  color: #e0e0e0 !important;
+  border-color: #484848 !important;
+}
+
+.mini-btn:hover {
+  background: #303030 !important;
+  border-color: #c0c0c0 !important;
+}
+
+.mini-btn.applied,
+.status {
+  background: #202020 !important;
+  color: #dedede !important;
+  border-color: #4a4a4a !important;
+}
+
+/* Login / registration / authentication modal */
+.modal-backdrop {
+  background: rgba(0,0,0,.86) !important;
+  backdrop-filter: blur(12px);
+}
+
+.auth-modal {
+  background: linear-gradient(145deg, #151515, #080808) !important;
+  color: #f0f0f0 !important;
+  border: 1px solid #393939;
+  box-shadow: 0 30px 100px #000d !important;
+}
+
+.auth-modal h2,
+.auth-modal label,
+.role-option b {
+  color: #f2f2f2 !important;
+}
+
+.auth-modal > p,
+.role-option small,
+.demo-note {
+  color: #a0a0a0 !important;
+}
+
+.modal-mark {
+  background: linear-gradient(135deg, #eeeeee, #858585) !important;
+  color: #080808 !important;
+}
+
+.modal-close {
+  background: #242424 !important;
+  color: #eeeeee !important;
+}
+
+.role-option {
+  background: #101010 !important;
+  color: #f2f2f2 !important;
+  border-color: #333333 !important;
+}
+
+.role-option:hover {
+  background: #1b1b1b !important;
+  border-color: #aaaaaa !important;
+}
+
+.role-option > span {
+  background: #292929 !important;
+  color: #eeeeee !important;
+}
+
+.role-option i {
+  color: #d0d0d0 !important;
+}
+
+/* Inputs, forms, search fields */
+input,
+textarea,
+select,
+.search-input,
+.project-form input,
+.project-form textarea,
+.project-form select,
+.profile-form input,
+.profile-form textarea,
+.auth-form input,
+.contact-form input,
+.contact-form textarea,
+.contact-form select,
+.support-contact-form input,
+.support-contact-form select,
+.support-contact-form textarea,
+.founder-support input,
+.founder-support select,
+.founder-support textarea {
+  background: #0d0d0d !important;
+  color: #f0f0f0 !important;
+  border: 1px solid #353535 !important;
+}
+
+input::placeholder,
+textarea::placeholder,
+.search-input::placeholder {
+  color: #777777 !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus,
+.search-input:focus {
+  border-color: #bdbdbd !important;
+  box-shadow: 0 0 0 3px #c0c0c018 !important;
+  outline: none;
+}
+
+.project-form label,
+.profile-form label,
+.auth-form label,
+.contact-form label,
+.founder-support label {
+  color: #c7c7c7 !important;
+}
+
+select option {
+  background: #101010;
+  color: #eeeeee;
+}
+
+.form-note,
+.empty-state {
+  color: #999999 !important;
+}
+
+/* Service / feature / founder / contact panels */
+.about-feature,
+.founder-facts div,
+.contact-form,
+.founder-photo-wrap,
+.founder-support {
+  background: #101010 !important;
+  border-color: #363636 !important;
+}
+
+.about-feature:hover,
+.founder-facts div:hover {
+  border-color: #a0a0a0 !important;
+  box-shadow: 0 18px 45px #0009 !important;
+}
+
+.founder-photo-wrap {
+  background:
+    radial-gradient(circle at 50% 35%, #343434, #101010 65%) !important;
+}
+
+.founder-placeholder {
+  background: linear-gradient(145deg, #e0e0e0, #777777) !important;
+}
+
+.founder-photo {
+  border-color: #bdbdbd !important;
+}
+
+.photo-upload {
+  background: #202020 !important;
+  color: #eeeeee !important;
+  border-color: #555555 !important;
+}
+
+.contact-form:before,
+.founder-photo-wrap:before {
+  background: linear-gradient(130deg, #eeeeee, #666666, transparent 70%) !important;
+  opacity: .35 !important;
+}
+
+/* AI / workforce cards and sliders */
+.why-card,
+.service-detail {
+  background: linear-gradient(145deg, #151515, #090909) !important;
+  border-color: #353535 !important;
+  box-shadow: 0 18px 55px #0008 !important;
+}
+
+.why-card:hover,
+.service-detail:hover {
+  border-color: #b0b0b0 !important;
+  box-shadow: 0 22px 55px #000b !important;
+}
+
+.why-icon,
+.service-detail-icon {
+  background: linear-gradient(145deg, #dedede, #777777) !important;
+  color: #080808 !important;
+}
+
+.why-card p,
+.service-detail p {
+  color: #aaaaaa !important;
+}
+
+.why-freelancer,
+.why-company,
+.why-manpower {
+  border-top-color: #999999 !important;
+}
+
+.why-audience {
+  background: #111111 !important;
+  color: #d8d8d8 !important;
+  border-color: #444444 !important;
+  box-shadow: none !important;
+}
+
+.slider-arrow {
+  background: #151515 !important;
+  color: #eeeeee !important;
+  border-color: #444444 !important;
+}
+
+.slider-arrow:hover {
+  background: #333333 !important;
+  border-color: #c0c0c0 !important;
+}
+
+.slider-progress {
+  background: #303030 !important;
+}
+
+.slider-progress span {
+  background: linear-gradient(90deg, #777777, #eeeeee) !important;
+}
+
+.workforce-estimator {
+  background: linear-gradient(120deg, #111111, #1a1a1a) !important;
+  border-color: #3b3b3b !important;
+}
+
+.estimator-control {
+  background: #090909 !important;
+  border-color: #363636 !important;
+}
+
+.estimator-value strong {
+  background: linear-gradient(90deg, #eeeeee, #999999);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.estimator-control input[type="range"] {
+  accent-color: #c0c0c0;
+}
+
+/* Admin tables, drawers, reports and dynamically generated panels */
+[class*="admin-"] .content-card,
+[class*="admin-"] .metric-card,
+[class*="admin-"] .project-item,
+[class*="admin-"] .talent-card-small,
+[class*="admin-"] .empty-state {
+  color: #eeeeee;
+}
+
+[class*="admin-"] input,
+[class*="admin-"] textarea,
+[class*="admin-"] select {
+  background: #0d0d0d !important;
+  color: #eeeeee !important;
+  border-color: #363636 !important;
+}
+
+[class*="admin-"] label,
+[class*="admin-"] h3,
+[class*="admin-"] h4,
+[class*="admin-"] strong {
+  color: #eeeeee;
+}
+
+[class*="admin-"] p,
+[class*="admin-"] small {
+  color: #a0a0a0;
+}
+
+.admin-factory-analytics-filters,
+.admin-company-analytics-filters,
+.admin-company-management-filters,
+.admin-request-candidate-card,
+.admin-feedback-company-group,
+.admin-feedback-column,
+.admin-feedback-mini-card {
+  background: #101010 !important;
+  border-color: #303030 !important;
+}
+
+.admin-factory-card-metrics strong,
+.admin-factory-card-progress-heading,
+.admin-request-candidate-card strong {
+  color: #eeeeee !important;
+}
+
+.admin-factory-card-progress,
+.admin-company-report-card .admin-company-report-progress,
+.admin-company-management-progress {
+  background: #303030 !important;
+}
+
+/* Toast, scrollbar, selection */
+.toast {
+  background: #eeeeee !important;
+  color: #080808 !important;
+  border: 1px solid #bdbdbd;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #484848;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #bdbdbd;
+}
+
+::selection {
+  background: #c0c0c0;
+  color: #000000;
+}
+
+/* Mobile: retain the original responsive layout */
+@media (max-width: 680px) {
+  .site-header {
+    background: rgba(0,0,0,.94) !important;
+  }
+
+  .sidebar {
+    background: #050505 !important;
+  }
+
+  .dash-main {
+    background: #000000 !important;
+  }
+
+  .auth-modal {
+    border-radius: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-starfall .falling-star {
+    animation: none;
+  }
+}
