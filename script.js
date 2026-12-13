@@ -1481,6 +1481,46 @@ document.addEventListener("click", function(event) {
   }
 });
 
+// Run the non-destructive, Admin-authenticated bulk reset identity preview.
+document.addEventListener("click", async function(event) {
+  const button = event.target.closest("#adminBulkResetPreviewButton");
+  if (!button) return;
+
+  const output = document.getElementById("adminBulkResetPreviewOutput");
+  const client = window.deekshaClient;
+  button.disabled = true;
+  button.textContent = "Checking targets...";
+  output.classList.remove("hidden");
+  output.textContent = "Verifying the five approved target IDs. No data will be changed.";
+
+  try {
+    const { data: { session }, error } = await client.auth.getSession();
+    if (error || !session?.access_token) throw new Error("Please sign in again with an Admin account.");
+
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({ action: "preview-bulk-reset" })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Unable to preview reset targets.");
+
+    output.textContent = JSON.stringify(result, null, 2);
+    output.style.borderLeft = result.success ? "4px solid #16834a" : "4px solid #b42318";
+    output.style.padding = "12px";
+  } catch (error) {
+    output.textContent = error.message || "Reset preview failed.";
+    output.style.borderLeft = "4px solid #b42318";
+    output.style.padding = "12px";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Preview Reset Targets";
+  }
+});
+
 // Open the reusable Admin Create Account form.
 document.addEventListener("click", function(event) {
 

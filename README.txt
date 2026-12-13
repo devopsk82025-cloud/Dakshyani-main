@@ -1,39 +1,42 @@
-Dakshyani Technologies - Admin Account Management Fix
+Dakshyani Technologies - Read-only Bulk Reset Preview Package
+
+This package is based on the latest supplied Dakshyani Admin Account Management ZIP.
 
 Included files:
-- index.html (current uploaded HTML; retained without unrelated edits)
-- style.css (current uploaded CSS plus Admin delete-button and Factory badge spacing styles)
-- script.js (Factory Directory rendering fix, Delete Account controls for all three account types, and the new shared confirmation modal)
-- api/accounts.js (existing secure Vercel API extended with Company/Factory deletion)
+- index.html
+- style.css
+- script.js
+- api/accounts.js
 
-Installation:
-1. Replace the matching files in the GitHub repository with these files.
-2. Keep api/accounts.js at exactly this path in the repository.
-3. Confirm the Vercel environment variables are configured:
-   - SUPABASE_URL
-   - SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY)
-   - SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)
-4. Deploy to Vercel, then test in Admin > Account Management.
+What changed:
+- Added an Admin-only "Read-only Account Reset Preview" card to Admin > Accounts Management.
+- Added the API action "preview-bulk-reset".
+- The preview checks the exact five account IDs approved in the conversation against public.profiles and checks whether each corresponding Supabase Auth user can be found.
+- The preview reports whether the stored email and role match the approved target list.
 
-Deletion safety:
-- Every delete action for Freelancer, Company and Factory uses the same compact in-page confirmation modal and requires typing DELETE.
-- Freelancer deletion continues to use the existing Freelancer-specific cleanup and verification workflow.
-- Company deletion is blocked if company engineer assignments or company feedback requests exist.
-- Factory deletion is blocked if manpower requests, Factory jobs, or Factory feedback requests exist.
-- These checks deliberately preserve recruitment/assignment/feedback history. Delete or reassign those records through the appropriate Admin workflows before deleting the account.
-- Company-owned files in company-documents and Factory-owned logo files in factory-company-logos are removed from the account's user-ID folder before the Auth account is deleted.
-- Server-side role verification prevents a non-Admin caller from invoking deletion.
+IMPORTANT SAFETY LIMITATIONS:
+- This is a READ-ONLY preview. It does not delete or update profiles, Auth users, database records, Storage objects, or roles.
+- This preview verifies account identities only. It does NOT yet enumerate all dependent database records or Storage objects. A successful identity preview is NOT approval to run a deletion.
+- No bulk deletion action is included or enabled in this package.
+- Admin accounts are not part of the hard-coded target list. The API still verifies the caller's Admin role before allowing the preview.
 
-Factory Directory fix:
-- The computed factoryUnitName is now returned from the directory mapping and destructured in the card renderer, avoiding accidental browser named-element resolution ([object HTMLInputElement]).
-- Address values equal to the organization or unit name are filtered from the card location.
-- Factory status and request badges receive explicit flex spacing and no-wrap styling.
+Approved identity targets:
+- 4df3439e-60f0-4a8a-b083-2ec0b318650e | company01@gmail.com | company
+- a4141d3a-9d89-44be-b26f-339f526b69a2 | kothapallideekshitha25@gmail.com | company
+- 11e77ef2-e3b5-4111-8444-bf572fee8e66 | kothapallideekshitha6@gmail.com | freelancer
+- e3067b3e-2c2c-4760-b8e6-24931adaee66 | factory01@gmail.com | partner (Factory UI)
+- 4744a4c3-c811-450e-ab8e-10d0f7565100 | kothapallideekshitha24@gmail.com | partner (Factory UI)
 
-Validation performed:
-- Node syntax check passed for script.js and api/accounts.js.
-- Confirmed the old native prompt was removed from the Admin account deletion handler.
+Installation / testing:
+1. Back up the current GitHub repository before replacing files.
+2. Copy the included files into the matching repository paths. Keep api/accounts.js in the api folder.
+3. Confirm Vercel has SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY), and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY) configured.
+4. Deploy to a preview environment first, if available.
+5. Sign in with an Admin account and open Admin > Accounts Management.
+6. Click "Preview Reset Targets" and inspect the returned JSON.
+7. If any identity or role does not match, stop and do not proceed.
 
-Important:
-- Do not put the Supabase secret/service-role key in frontend files.
-- The API endpoint URL in script.js is retained as supplied: local Live Server uses https://dakshyani.vercel.app/api/accounts; deployed site uses /api/accounts.
-- Company/Factory deletion is intentionally fail-closed if a history query or Storage listing cannot be verified.
+Existing API behavior and account creation/deletion code have otherwise been retained. Do not put the Supabase secret/service-role key in frontend files.
+
+API URL reminder:
+The existing script.js API URL configuration has been retained. Before final production deployment, confirm whether the absolute test URL should be changed back to the relative production path /api/accounts.

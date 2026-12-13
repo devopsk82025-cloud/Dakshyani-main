@@ -2086,6 +2086,17 @@
 
         <div id="adminAccountsMessage" class="empty-state hidden"></div>
 
+        <div class="content-card" id="adminBulkResetPreviewCard">
+          <div class="card-heading">
+            <div>
+              <h3>Read-only Account Reset Preview</h3>
+              <p>Verify the five preselected Freelancer, Company and Factory accounts. This preview does not delete accounts, records or files and does not change roles.</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary" id="adminBulkResetPreviewButton">Preview Reset Targets</button>
+          <pre id="adminBulkResetPreviewOutput" class="hidden" style="white-space:pre-wrap; overflow-wrap:anywhere; margin-top:12px;"></pre>
+        </div>
+
         <!-- Temporary button for testing Admin Accounts API authentication. -->
         <div class="form-actions" style="margin-bottom: 15px;">
           <button type="button" class="btn btn-secondary" id="testAdminAccountsAPIButton">

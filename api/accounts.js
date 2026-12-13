@@ -325,6 +325,63 @@ module.exports = async function handler(req, res) {
 
     const action = req.body?.action || "test";
 
+    // Read-only preview for the confirmed account reset. This action never mutates data.
+    if (action === "preview-bulk-reset") {
+
+      const resetTargets = [
+        { id: "4df3439e-60f0-4a8a-b083-2ec0b318650e", email: "company01@gmail.com", expectedRole: "company", label: "Company" },
+        { id: "a4141d3a-9d89-44be-b26f-339f526b69a2", email: "kothapallideekshitha25@gmail.com", expectedRole: "company", label: "Company" },
+        { id: "11e77ef2-e3b5-4111-8444-bf572fee8e66", email: "kothapallideekshitha6@gmail.com", expectedRole: "freelancer", label: "Freelancer" },
+        { id: "e3067b3e-2c2c-4760-b8e6-24931adaee66", email: "factory01@gmail.com", expectedRole: "partner", label: "Factory" },
+        { id: "4744a4c3-c811-450e-ab8e-10d0f7565100", email: "kothapallideekshitha24@gmail.com", expectedRole: "partner", label: "Factory" }
+      ];
+
+      const profileResults = await Promise.all(resetTargets.map(async target => {
+        const profile = await supabaseRequest(
+          `/rest/v1/profiles?select=id,email,role,account_status&id=eq.${encodeURIComponent(target.id)}`
+        );
+        const auth = await authAdminRequest(
+          `/auth/v1/admin/users/${encodeURIComponent(target.id)}`
+        );
+        const row = Array.isArray(profile.data) && profile.data.length === 1
+          ? profile.data[0]
+          : null;
+        return {
+          ...target,
+          profileFound: Boolean(row),
+          actualEmail: row?.email || null,
+          actualRole: row?.role || null,
+          accountStatus: row?.account_status || null,
+          roleMatches: Boolean(row && (row.role === target.expectedRole || (target.expectedRole === "partner" && row.role === "factory"))),
+          authUserFound: auth.ok,
+          authLookupStatus: auth.status,
+          profileLookupStatus: profile.status
+        };
+      }));
+
+      const checksPassed = profileResults.every(item =>
+        item.profileFound && item.roleMatches && item.actualEmail?.toLowerCase() === item.email.toLowerCase()
+      );
+
+      return res.status(200).json({
+        success: checksPassed,
+        readOnly: true,
+        deletionPerformed: false,
+        roleChangesPerformed: false,
+        adminAccountsIncluded: false,
+        message: checksPassed
+          ? "All five approved reset targets match the expected profile identity and role. This preview made no changes."
+          : "One or more reset targets do not match the expected profile identity or role. Do not proceed with deletion.",
+        targets: profileResults,
+        scope: {
+          targetAccountCount: resetTargets.length,
+          roles: ["freelancer", "company", "partner", "factory"],
+          adminAccountsExcluded: true,
+          note: "This first preview verifies account identity only. It does not yet enumerate every dependent database row or Storage object."
+        }
+      });
+    }
+
     // Verify a previously deleted Freelancer without changing anything.
     if (action === "verify-freelancer-deletion") {
 
