@@ -1481,21 +1481,76 @@ document.addEventListener("click", function(event) {
   }
 });
 
-// Run the non-destructive, Admin-authenticated bulk reset identity preview.
+// Permanently delete the five explicitly approved non-Admin accounts after typed confirmation.
+function showAdminBulkResetConfirmModal() {
+  return new Promise(resolve => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "admin-delete-modal-backdrop";
+    const modal = document.createElement("section");
+    modal.className = "admin-delete-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+    modal.innerHTML = `
+      <div class="admin-delete-modal-heading">
+        <span class="admin-delete-modal-icon" aria-hidden="true">!</span>
+        <div><h3>Delete All Five Non-Admin Accounts</h3>
+        <p>This permanently deletes two Company accounts, two Factory accounts and one Freelancer account.</p></div>
+      </div>
+      <div class="admin-delete-modal-section"><strong>Permanent deletion includes:</strong>
+        <ul><li>All five Supabase Auth users and profiles.</li>
+        <li>Dependent projects, tasks, applications, payments, assignments, recruitment and feedback records.</li>
+        <li>Company documents, Factory logos, Freelancer files and manpower candidate photos, including orphaned photos.</li>
+        <li>All related history. No archive will be retained.</li></ul>
+      </div>
+      <p class="admin-delete-modal-note">Admin accounts are excluded. No account roles will be changed. This operation cannot be undone.</p>
+      <label class="admin-delete-confirm-label" for="adminBulkResetConfirmInput">Type <strong>DELETE</strong> to confirm</label>
+      <input id="adminBulkResetConfirmInput" class="admin-delete-confirm-input" type="text" autocomplete="off" spellcheck="false" placeholder="Enter DELETE">
+      <div class="admin-delete-modal-actions">
+        <button type="button" class="btn btn-secondary admin-delete-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger admin-delete-confirm" disabled>Delete All Five Accounts</button>
+      </div>`;
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    const input = modal.querySelector("#adminBulkResetConfirmInput");
+    const confirmButton = modal.querySelector(".admin-delete-confirm");
+    let settled = false;
+    const finish = confirmed => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", handleKeydown);
+      backdrop.remove();
+      resolve(confirmed);
+    };
+    const handleKeydown = event => {
+      if (event.key === "Escape") finish(false);
+      if (event.key === "Enter" && !confirmButton.disabled) finish(true);
+    };
+    input.addEventListener("input", () => { confirmButton.disabled = input.value !== "DELETE"; });
+    confirmButton.addEventListener("click", () => finish(true));
+    modal.querySelector(".admin-delete-cancel").addEventListener("click", () => finish(false));
+    backdrop.addEventListener("click", event => { if (event.target === backdrop) finish(false); });
+    document.addEventListener("keydown", handleKeydown);
+    input.focus();
+  });
+}
+
 document.addEventListener("click", async function(event) {
-  const button = event.target.closest("#adminBulkResetPreviewButton");
+  const button = event.target.closest("#adminBulkResetDeleteButton");
   if (!button) return;
 
-  const output = document.getElementById("adminBulkResetPreviewOutput");
+  const confirmed = await showAdminBulkResetConfirmModal();
+  if (!confirmed) return;
+
+  const output = document.getElementById("adminBulkResetDeleteOutput");
   const client = window.deekshaClient;
   button.disabled = true;
-  button.textContent = "Checking targets...";
+  button.textContent = "Deleting accounts and related data...";
   output.classList.remove("hidden");
-  output.textContent = "Verifying the five approved target IDs. No data will be changed.";
+  output.textContent = "The permanent deletion request is running. Do not close this page or retry while it is processing.";
 
   try {
-    const { data: { session }, error } = await client.auth.getSession();
-    if (error || !session?.access_token) throw new Error("Please sign in again with an Admin account.");
+    const { data: { session }, error: sessionError } = await client.auth.getSession();
+    if (sessionError || !session?.access_token) throw new Error("Please sign in again with an Admin account.");
 
     const response = await fetch(apiUrl, {
       method: "POST",
@@ -1503,21 +1558,23 @@ document.addEventListener("click", async function(event) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${session.access_token}`
       },
-      body: JSON.stringify({ action: "preview-bulk-reset" })
+      body: JSON.stringify({ action: "delete-bulk-reset" })
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || "Unable to preview reset targets.");
-
     output.textContent = JSON.stringify(result, null, 2);
     output.style.borderLeft = result.success ? "4px solid #16834a" : "4px solid #b42318";
     output.style.padding = "12px";
+    if (!response.ok || !result.success) throw new Error(result.message || "Bulk deletion did not complete. Review the result before retrying.");
+
+    alert("All five approved non-Admin accounts and their related data were permanently deleted.");
+    await loadAdminAccountLists();
   } catch (error) {
-    output.textContent = error.message || "Reset preview failed.";
-    output.style.borderLeft = "4px solid #b42318";
-    output.style.padding = "12px";
+    console.error("Permanent bulk account deletion error:", error);
+    if (!output.textContent || output.textContent.includes("is running")) output.textContent = error.message || "Bulk deletion failed.";
+    alert(error.message || "Bulk deletion failed. Review the deletion result before retrying.");
   } finally {
     button.disabled = false;
-    button.textContent = "Preview Reset Targets";
+    button.textContent = "Permanently Delete All Five Accounts";
   }
 });
 

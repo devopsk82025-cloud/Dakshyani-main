@@ -2086,15 +2086,15 @@
 
         <div id="adminAccountsMessage" class="empty-state hidden"></div>
 
-        <div class="content-card" id="adminBulkResetPreviewCard">
+        <div class="content-card" id="adminBulkResetCard">
           <div class="card-heading">
             <div>
-              <h3>Read-only Account Reset Preview</h3>
-              <p>Verify the five preselected Freelancer, Company and Factory accounts. This preview does not delete accounts, records or files and does not change roles.</p>
+              <h3>Permanent Non-Admin Account Reset</h3>
+              <p>Permanently deletes the five approved Freelancer, Company and Factory accounts, all dependent database records and related Storage files, including orphaned manpower candidate photos. Admin accounts are excluded. This cannot be undone.</p>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary" id="adminBulkResetPreviewButton">Preview Reset Targets</button>
-          <pre id="adminBulkResetPreviewOutput" class="hidden" style="white-space:pre-wrap; overflow-wrap:anywhere; margin-top:12px;"></pre>
+          <button type="button" class="btn btn-danger" id="adminBulkResetDeleteButton">Permanently Delete All Five Accounts</button>
+          <pre id="adminBulkResetDeleteOutput" class="hidden" style="white-space:pre-wrap; overflow-wrap:anywhere; margin-top:12px;"></pre>
         </div>
 
         <!-- Temporary button for testing Admin Accounts API authentication. -->
