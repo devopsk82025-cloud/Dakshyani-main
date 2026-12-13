@@ -5693,3 +5693,263 @@ select option {
     animation: none;
   }
 }
+
+
+
+/* ==========================================================
+   FINAL CONTRAST PASS — TRUE PITCH BLACK + SILVER TEXT
+   All visible wording/icons use silver; surfaces stay black.
+   ========================================================== */
+
+:root {
+  --paper: #000000;
+  --ink: #c0c0c0;
+  --muted: #a6a6a6;
+  --white: #000000;
+  --purple: #c0c0c0;
+  --pink: #c0c0c0;
+  --cyan: #c0c0c0;
+  --line: #292929;
+  --navy: #000000;
+}
+
+/* Keep the entire page pitch black */
+html,
+body,
+main,
+section,
+.site-header,
+.dashboard,
+.dash-main,
+.sidebar,
+.footer,
+.modal-backdrop {
+  background-color: #000000 !important;
+}
+
+/* Remove colored/bright section gradients and decorative surface fills */
+.hero,
+.section,
+.about-company-section,
+.founder-section,
+.contact-section,
+.why-section,
+.stats-strip,
+.match-section,
+.staffing-band,
+.workforce-estimator,
+.welcome-banner,
+.company-banner,
+.auth-modal,
+.path-card,
+.about-feature,
+.metric-card,
+.content-card,
+.project-item,
+.talent-card-small,
+.service-detail,
+.contact-form,
+.founder-support,
+.founder-facts div,
+.dashboard-choice,
+.role-option {
+  background: #000000 !important;
+  color: #c0c0c0 !important;
+}
+
+/* Silver wording everywhere, including nested labels and generated content */
+body,
+body *,
+body *::before,
+body *::after {
+  color: #c0c0c0 !important;
+}
+
+/* Stronger silver for important text */
+h1, h2, h3, h4, h5, h6,
+strong, b,
+.brand,
+.main-nav a,
+.section-heading h2,
+.card-heading h3,
+.panel-title h2,
+.metric-card strong,
+.project-item h4,
+.talent-card-small h4,
+.auth-modal h2,
+.welcome-banner h2,
+.company-banner h2 {
+  color: #e0e0e0 !important;
+}
+
+/* Secondary copy: softer silver, never white or colored */
+p, small, label, li,
+.hero-lede,
+.section-heading p,
+.stats-strip span,
+.metric-card small,
+.project-item p,
+.auth-modal > p,
+.role-option small,
+.footer p {
+  color: #a6a6a6 !important;
+}
+
+/* All interactive text and icons remain silver */
+a,
+a:hover,
+button,
+button *,
+.btn,
+.btn *,
+.btn-primary,
+.btn-primary *,
+.btn-ghost,
+.btn-ghost *,
+.btn-outline,
+.btn-outline *,
+.text-link,
+.text-link *,
+svg,
+svg *,
+i,
+.icon {
+  color: #c0c0c0 !important;
+  fill: currentColor;
+}
+
+/* Black buttons with silver outlines and silver labels */
+button,
+.btn,
+.btn-primary,
+.btn-ghost,
+.btn-outline,
+.mini-btn,
+.theme-toggle,
+.mobile-menu,
+.slider-arrow,
+.photo-upload,
+.modal-close,
+.modal-back-link {
+  background: #000000 !important;
+  color: #c0c0c0 !important;
+  border: 1px solid #777777 !important;
+  box-shadow: none !important;
+}
+
+button:hover,
+.btn:hover,
+.btn-primary:hover,
+.btn-ghost:hover,
+.btn-outline:hover,
+.mini-btn:hover,
+.slider-arrow:hover {
+  background: #151515 !important;
+  color: #eeeeee !important;
+  border-color: #d0d0d0 !important;
+}
+
+/* Inputs: black surface, silver text and silver border */
+input,
+textarea,
+select,
+input *,
+textarea *,
+select * {
+  background: #000000 !important;
+  color: #c0c0c0 !important;
+  border-color: #555555 !important;
+  caret-color: #e0e0e0;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #858585 !important;
+}
+
+/* Keep brand marks and avatars monochrome */
+.brand-mark,
+.modal-mark,
+.user-avatar,
+.company-avatar,
+.path-icon,
+.why-icon,
+.service-detail-icon,
+.founder-placeholder,
+.talent-avatar {
+  background: #111111 !important;
+  color: #d0d0d0 !important;
+  border: 1px solid #777777 !important;
+  box-shadow: none !important;
+}
+
+/* Silver-only accents, borders and progress indicators */
+.brand-accent,
+.eyebrow,
+.eyebrow-dot,
+.banner-tag,
+.path-number,
+.why-card small,
+.service-detail small,
+.stats-note em,
+.project-meta,
+.form-note,
+.side-label {
+  color: #c0c0c0 !important;
+}
+
+.eyebrow-dot,
+.progress-track i,
+.slider-progress span,
+.admin-factory-card-progress span,
+.admin-company-report-progress span,
+.admin-company-management-progress span {
+  background: #c0c0c0 !important;
+}
+
+.card,
+.box,
+.project-card,
+.path-card,
+.metric-card,
+.content-card,
+.project-item,
+.talent-card-small,
+.service-detail,
+.auth-modal,
+.contact-form,
+.sidebar,
+.founder-photo-wrap {
+  border-color: #303030 !important;
+  box-shadow: none !important;
+}
+
+/* No colored status pills or badges */
+.status,
+.mini-btn.applied,
+.why-audience,
+.match-node,
+.floating-chip,
+.user-pill {
+  background: #080808 !important;
+  color: #c0c0c0 !important;
+  border: 1px solid #444444 !important;
+}
+
+/* Browser selection and scrollbars */
+::selection {
+  background: #c0c0c0 !important;
+  color: #000000 !important;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000 !important;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #555555 !important;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c0c0c0 !important;
+}
