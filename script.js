@@ -2141,14 +2141,29 @@ async function loadAssignedProjects() {
 // ========================================
 
 async function loadFreelancerTasks() {
-  const userResult = await authClient.auth.getUser();
 
-  if (userResult.error) {
-    console.error("User error:", userResult.error);
+  // Only execute when the Freelancer task board exists.
+  const hasTaskBoard = [
+    "todoTaskList",
+    "inProgressTaskList",
+    "checkingTaskList",
+    "doneTaskList"
+  ].some(id => document.getElementById(id));
+
+  if (!hasTaskBoard) return;
+
+  // Check for an active authentication session first.
+  const { data: sessionData, error: sessionError } =
+    await authClient.auth.getSession();
+
+  if (sessionError) {
+    console.error("Session error:", sessionError);
     return;
   }
 
-  const user = userResult.data.user;
+  if (!sessionData.session) return;
+
+  const user = sessionData.session.user;
 
   if (!user) return;
 
