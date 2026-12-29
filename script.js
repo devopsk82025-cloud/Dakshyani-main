@@ -128,6 +128,7 @@ $("#authModal").addEventListener("click",e=>{
  if(e.target.id==="authModal") closeAuth();
 });
 
+
 function chooseRole(role) {
   console.log("SELECTED LOGIN TYPE:", role);
   selectedRole = role;
@@ -136,48 +137,40 @@ function chooseRole(role) {
   $("#authForm").classList.remove("hidden");
   $("#changeRole").classList.remove("hidden");
 
-  // Always start with Sign In mode.
+  // Always use Sign In mode.
   authMode = "signin";
 
-  $("#signInMode").classList.add("active");
-  $("#signUpMode").classList.remove("active");
-
+  // Hide account creation fields.
   $("#authNameLabel").classList.add("hidden");
   $("#authName").required = false;
 
   $("#authSubmit").textContent = "Sign In ↗";
 
   // Admin accounts cannot register through the website.
-  if (role === "admin") {
-    $("#signUpMode").classList.add("hidden");
+  $("#authTitle").textContent =
+    role === "admin"
+      ? "Admin Login"
+      : role === "freelancer"
+      ? "Your talent journey starts here."
+      : role === "factory"
+      ? "Let’s build your factory workforce."
+      : "Let’s build your team.";
 
-    $("#authTitle").textContent = "Admin Login";
-    $("#authSubtitle").textContent =
-      "Sign in to manage Dakshyani Technologies.";
+  $("#authSubtitle").textContent =
+    role === "admin"
+      ? "Sign in to manage Dakshyani Technologies."
+      : role === "freelancer"
+      ? "Sign in to your freelancer workspace."
+      : role === "factory"
+      ? "Sign in to your factory workspace."
+      : "Sign in to your company workspace.";
 
-    $("#authMessage").textContent =
-      "Use your existing approved Admin account.";
-  } else {
-    $("#signUpMode").classList.remove("hidden");
-
-    $("#authTitle").textContent =
-      role === "freelancer"
-        ? "Your talent journey starts here."
-        : role === "factory"
-        ? "Let’s build your factory workforce."
-        : "Let’s build your team.";
-
-    $("#authSubtitle").textContent =
-      role === "freelancer"
-        ? "Create your demo freelancer workspace."
-        : role === "factory"
-        ? "Create your demo factory workspace."
-        : "Create your demo company workspace.";
-
-    $("#authMessage").textContent =
-      "Sign in using your existing account credentials.";
-  }
+  $("#authMessage").textContent =
+    role === "admin"
+      ? "Use your existing approved Admin account."
+      : "Sign in using your existing account credentials.";
 }
+
 
 $$("[data-role-choice]").forEach(b=>b.addEventListener("click",()=>chooseRole(b.dataset.roleChoice)));
 $("#changeRole").addEventListener("click",()=>{$(".role-options").classList.remove("hidden");$("#authForm").classList.add("hidden");$("#changeRole").classList.add("hidden");$("#authTitle").textContent="Choose your space."});
@@ -539,35 +532,8 @@ if (factoryProfileForm && !factoryProfileForm.dataset.saveHandlerBound) {
   });
 }
 
-// Switch the form to Sign In mode.
-$("#signInMode").addEventListener("click", () => {
-  authMode = "signin";
-
-  $("#signInMode").classList.add("active");
-  $("#signUpMode").classList.remove("active");
-
-  $("#authNameLabel").classList.add("hidden");
-  $("#authName").required = false;
-
-  $("#authSubmit").textContent = "Sign In ↗";
-  $("#authMessage").textContent =
-    "Sign in using your existing account credentials.";
-});
-
-// Switch the form to Create Account mode.
-$("#signUpMode").addEventListener("click", () => {
-  authMode = "signup";
-
-  $("#signUpMode").classList.add("active");
-  $("#signInMode").classList.remove("active");
-
-  $("#authNameLabel").classList.remove("hidden");
-  $("#authName").required = true;
-
-  $("#authSubmit").textContent = "Create Account ↗";
-  $("#authMessage").textContent =
-    "Your new account will require approval.";
-});
+// Authentication mode is Sign In only for now.
+authMode = "signin";
 
 // Submit Sign In or Create Account.
 $("#authForm").addEventListener("submit", async (e) => {
@@ -4595,31 +4561,43 @@ async function loadFreelancerFiles() {
 
     if (profileError) throw profileError;
 
-    // The canonical object paths are also checked for older uploads whose
-    // metadata was not written to freelancer_profiles.
-    const photoPath = profile?.profile_photo_path || `${user.id}/profile-photo`;
-    const resumePath = profile?.resume_path || `${user.id}/resume`;
+    // Use saved file paths only. Do not assume that an object exists.
+    const photoPath = profile?.profile_photo_path || null;
+    const resumePath = profile?.resume_path || null;
 
-    // Profile photo: request a fresh signed URL each time the dashboard opens.
-    const { data: photoData, error: photoError } = await authClient.storage
-      .from(freelancerFilesBucket)
-      .createSignedUrl(photoPath, 3600);
+    // Profile photo: request a signed URL only when a saved path exists.
+    if (photoPath) {
+      const { data: photoData, error: photoError } = await authClient.storage
+        .from(freelancerFilesBucket)
+        .createSignedUrl(photoPath, 3600);
 
-    if (!photoError && photoData?.signedUrl) {
-      freelancerPhotoUploaded = true;
+      if (!photoError && photoData?.signedUrl) {
+        freelancerPhotoUploaded = true;
 
-      if (photoPreview) {
-        photoPreview.src = photoData.signedUrl;
-        photoPreview.classList.remove("hidden");
+        if (photoPreview) {
+          photoPreview.src = photoData.signedUrl;
+          photoPreview.classList.remove("hidden");
+        }
+        if (overviewPhoto) {
+          overviewPhoto.src = photoData.signedUrl;
+          overviewPhoto.classList.remove("hidden");
+        }
+        photoPlaceholder?.classList.add("hidden");
+        overviewPlaceholder?.classList.add("hidden");
+      } else {
+        if (photoError) console.warn("Profile photo could not be signed:", photoError);
+        if (photoPreview) {
+          photoPreview.removeAttribute("src");
+          photoPreview.classList.add("hidden");
+        }
+        if (overviewPhoto) {
+          overviewPhoto.removeAttribute("src");
+          overviewPhoto.classList.add("hidden");
+        }
+        photoPlaceholder?.classList.remove("hidden");
+        overviewPlaceholder?.classList.remove("hidden");
       }
-      if (overviewPhoto) {
-        overviewPhoto.src = photoData.signedUrl;
-        overviewPhoto.classList.remove("hidden");
-      }
-      photoPlaceholder?.classList.add("hidden");
-      overviewPlaceholder?.classList.add("hidden");
     } else {
-      if (photoError) console.warn("Profile photo could not be signed:", photoError);
       if (photoPreview) {
         photoPreview.removeAttribute("src");
         photoPreview.classList.add("hidden");
@@ -4632,40 +4610,32 @@ async function loadFreelancerFiles() {
       overviewPlaceholder?.classList.remove("hidden");
     }
 
-    // Resume: generate a new private download URL on every login.
-    const { data: resumeData, error: resumeError } = await authClient.storage
-      .from(freelancerFilesBucket)
-      .createSignedUrl(resumePath, 3600, { download: true });
+    // Resume: request a signed download URL only when a saved path exists.
+    if (resumePath) {
+      const { data: resumeData, error: resumeError } = await authClient.storage
+        .from(freelancerFilesBucket)
+        .createSignedUrl(resumePath, 3600, { download: true });
 
-    if (!resumeError && resumeData?.signedUrl) {
-      freelancerResumeUploaded = true;
-      if (resumeName) resumeName.textContent = "Your resume is uploaded.";
-      if (resumeLink) {
-        resumeLink.href = resumeData.signedUrl;
-        resumeLink.classList.remove("hidden");
+      if (!resumeError && resumeData?.signedUrl) {
+        freelancerResumeUploaded = true;
+        if (resumeName) resumeName.textContent = "Your resume is uploaded.";
+        if (resumeLink) {
+          resumeLink.href = resumeData.signedUrl;
+          resumeLink.classList.remove("hidden");
+        }
+      } else {
+        if (resumeError) console.warn("Resume could not be signed:", resumeError);
+        if (resumeName) resumeName.textContent = "No resume uploaded yet.";
+        if (resumeLink) {
+          resumeLink.removeAttribute("href");
+          resumeLink.classList.add("hidden");
+        }
       }
     } else {
-      if (resumeError) console.warn("Resume could not be signed:", resumeError);
       if (resumeName) resumeName.textContent = "No resume uploaded yet.";
       if (resumeLink) {
         resumeLink.removeAttribute("href");
         resumeLink.classList.add("hidden");
-      }
-    }
-
-    // Repair missing metadata without changing any other Freelancer profile fields.
-    if ((!profile?.profile_photo_path && freelancerPhotoUploaded) ||
-        (!profile?.resume_path && freelancerResumeUploaded)) {
-      const repairData = { user_id: user.id, updated_at: new Date().toISOString() };
-      if (freelancerPhotoUploaded) repairData.profile_photo_path = photoPath;
-      if (freelancerResumeUploaded) repairData.resume_path = resumePath;
-
-      const { error: repairError } = await authClient
-        .from("freelancer_profiles")
-        .upsert(repairData, { onConflict: "user_id" });
-
-      if (repairError) {
-        console.warn("Could not repair freelancer file metadata:", repairError);
       }
     }
 
@@ -7257,6 +7227,26 @@ async function loadAdminFreelancers() {
 
     const uniqueFreelancers = Array.from(freelancerGroups.values());
 
+    // Read actual uploaded-file paths instead of assuming every freelancer
+    // has objects at the canonical profile-photo and resume paths.
+    const freelancerIds = uniqueFreelancers.flatMap(freelancer => freelancer.profileIds);
+    const freelancerFileMetadata = new Map();
+
+    if (freelancerIds.length) {
+      const { data: fileRows, error: fileMetadataError } = await authClient
+        .from("freelancer_profiles")
+        .select("user_id, profile_photo_path, resume_path")
+        .in("user_id", freelancerIds);
+
+      if (fileMetadataError) {
+        console.warn("Could not load freelancer file metadata:", fileMetadataError);
+      } else {
+        (fileRows || []).forEach(row => {
+          freelancerFileMetadata.set(row.user_id, row);
+        });
+      }
+    }
+
     const count = document.getElementById("adminFreelancerCount");
 
     if (count) {
@@ -7305,14 +7295,26 @@ async function loadAdminFreelancers() {
       photo.className = "admin-freelancer-photo";
       photo.alt = "Freelancer profile photo";
 
-      const photoPath = `${freelancer.id}/profile-photo`;
+      const freelancerFileInfo = freelancer.profileIds
+        .map(id => freelancerFileMetadata.get(id))
+        .find(info => info?.profile_photo_path);
 
-      const { data: photoData } = await authClient.storage
-        .from("freelancer-private-files")
-        .createSignedUrl(photoPath, 3600);
+      const photoPath = freelancerFileInfo?.profile_photo_path || null;
 
-      if (photoData?.signedUrl) {
-        photo.src = photoData.signedUrl;
+      if (photoPath) {
+        const { data: photoData, error: photoError } = await authClient.storage
+          .from("freelancer-private-files")
+          .createSignedUrl(photoPath, 3600);
+
+        if (!photoError && photoData?.signedUrl) {
+          photo.src = photoData.signedUrl;
+        } else {
+          if (photoError) {
+            console.warn("Admin freelancer photo loading error:", photoError);
+          }
+          photo.alt = "No profile photo uploaded";
+          photo.classList.add("no-profile-photo");
+        }
       } else {
         photo.alt = "No profile photo uploaded";
         photo.classList.add("no-profile-photo");
@@ -7339,19 +7341,32 @@ async function loadAdminFreelancers() {
       profileContent.appendChild(about);
 
       // RESUME
-      const resumePath = `${freelancer.id}/resume`;
+      const resumeInfo = freelancer.profileIds
+        .map(id => freelancerFileMetadata.get(id))
+        .find(info => info?.resume_path);
 
-      const { data: resumeData } = await authClient.storage
-        .from("freelancer-private-files")
-        .createSignedUrl(resumePath, 3600, { download: true });
+      const resumePath = resumeInfo?.resume_path || null;
 
-      if (resumeData?.signedUrl) {
-        const resumeLink = document.createElement("a");
-        resumeLink.href = resumeData.signedUrl;
-        resumeLink.textContent = "View / Download Resume";
-        resumeLink.target = "_blank";
-        resumeLink.rel = "noopener noreferrer";
-        profileContent.appendChild(resumeLink);
+      if (resumePath) {
+        const { data: resumeData, error: resumeError } = await authClient.storage
+          .from("freelancer-private-files")
+          .createSignedUrl(resumePath, 3600, { download: true });
+
+        if (!resumeError && resumeData?.signedUrl) {
+          const resumeLink = document.createElement("a");
+          resumeLink.href = resumeData.signedUrl;
+          resumeLink.textContent = "View / Download Resume";
+          resumeLink.target = "_blank";
+          resumeLink.rel = "noopener noreferrer";
+          profileContent.appendChild(resumeLink);
+        } else {
+          if (resumeError) {
+            console.warn("Admin freelancer resume loading error:", resumeError);
+          }
+          const noResume = document.createElement("p");
+          noResume.textContent = "No resume uploaded.";
+          profileContent.appendChild(noResume);
+        }
       } else {
         const noResume = document.createElement("p");
         noResume.textContent = "No resume uploaded.";
@@ -9929,33 +9944,45 @@ async function loadCompanyAssignedEngineerProfiles() {
       const photoPath = photoMap.get(engineer.id);
       let photoUrl = "";
 
+      // Profile photo: generate a signed URL only when a saved path exists.
       if (photoPath) {
-        // Keep engineer photo URLs separate for each logged-in company.
-        const cacheKey = `freelancer-private-files:${user.id}:${photoPath}`;
-        const cached = window.dakshyaniPhotoCache.get(cacheKey);
+        const { data: photoData, error: photoError } =
+          await authClient.storage
+            .from(freelancerFilesBucket)
+            .createSignedUrl(photoPath, 3600);
 
-        if (cached && cached.expiresAt > Date.now()) {
-          photoUrl = cached.url;
+        if (!photoError && photoData?.signedUrl) {
+          freelancerPhotoUploaded = true;
+
+          if (photoPreview) {
+            photoPreview.src = photoData.signedUrl;
+            photoPreview.classList.remove("hidden");
+          }
+
+          if (overviewPhoto) {
+            overviewPhoto.src = photoData.signedUrl;
+            overviewPhoto.classList.remove("hidden");
+          }
+
+          photoPlaceholder?.classList.add("hidden");
+          overviewPlaceholder?.classList.add("hidden");
 
         } else {
-          // Generate a new signed URL only when the cache is empty or expired.
-          const { data: signedData, error: signedError } =
-            await photoBucket.createSignedUrl(photoPath, 3600);
-
-          if (!signedError) {
-            photoUrl = signedData?.signedUrl || "";
-
-            // Cache the URL for 55 minutes.
-            if (photoUrl) {
-              window.dakshyaniPhotoCache.set(cacheKey, {
-                url: photoUrl,
-                expiresAt: Date.now() + (55 * 60 * 1000)
-              });
-            }
-          } else {
-            console.warn("Could not load engineer profile photo:", signedError);
+          if (photoError) {
+            console.warn("Profile photo could not be signed:", photoError);
           }
+
+          photoPlaceholder?.classList.remove("hidden");
+          overviewPlaceholder?.classList.remove("hidden");
         }
+
+      } else {
+        freelancerPhotoUploaded = false;
+
+        photoPreview?.classList.add("hidden");
+        overviewPhoto?.classList.add("hidden");
+        photoPlaceholder?.classList.remove("hidden");
+        overviewPlaceholder?.classList.remove("hidden");
       }
 
       // Show the profile photo when available, otherwise show initials.
