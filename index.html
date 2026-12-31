@@ -16,6 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
         rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="newyear-winter.css">
 <style>
   /* Freelancer Project Feedback - compact 4-column layout */
   #freelancerProjectFeedbackList {
@@ -85,13 +86,19 @@
   <div class="loader" id="loader"><div class="loader-orbit"><span class="loader-core">✦</span></div><p>Connecting talent to opportunity<span class="dots">...</span></p></div>
 
   <header class="site-header" id="siteHeader">
-    <a class="brand" href="#" data-home><span class="brand-mark">DT</span><span>Dakshyani <span class="brand-accent">Technologies</span></span></a>
-    <nav class="main-nav">
-      <a href="#home">Home</a><a href="#about">About Us</a><a href="#services">Services</a><a href="#why-us">Why Us</a><a href="#founder">Founder</a><a href="#contact">Contact</a>
-    </nav>
-    <div class="header-actions">
-      <button class="btn btn-ghost nav-login" data-open-auth="login">Log in</button>
-      <button class="btn btn-primary" data-open-auth="signup">Get started <span>↗</span></button>
+    <div class="nav-glass-shell">
+      <a class="brand" href="#" data-home aria-label="Dakshyani Technologies home"><span class="brand-mark">DT</span><span>Dakshyani <span class="brand-accent">Technologies</span></span></a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#home">Home</a><a href="#about">About Us</a><a href="#services">Services</a>
+        <a href="#why-us">Why Us</a>
+        <a href="#founder">Founder</a>
+        <a href="#contact">Contact</a>
+        <div class="header-actions">
+          <!-- <button class="btn btn-ghost nav-login" data-open-auth="login">Log in</button> -->
+          <button class="btn btn-primary" data-open-auth="signup">Login<span>↗</span></button>
+        </div>
+      </nav>
+      
     </div>
     <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
   </header>
@@ -170,7 +177,9 @@
       <div class="founder-topline reveal"><span class="eyebrow">THE PERSON BEHIND THE VISION</span><span class="founder-index">01 / FOUNDER</span></div>
       <div class="founder-editorial-layout reveal">
         <div class="founder-portrait-column founder-watermark-column"><div class="founder-portrait-frame founder-watermark-frame"><img id="founderPhoto" src="founder-photo.jpeg" alt="Founder portrait" class="founder-photo"><span class="portrait-caption">DAKSHYANI TECHNOLOGIES</span><span class="watermark-label">FOUNDER • VISION • LEADERSHIP</span></div></div>
-        <div class="founder-editorial-copy"><span class="founder-kicker">FOUNDER &amp; WOMEN ENTREPRENEUR</span><h2>Deekshitha<br><em>Kothapalli.</em></h2><p class="founder-lede">Building a consultancy that creates meaningful connections between people and businesses.</p><div class="founder-story-rule"></div><p>With experience across human resources and business operations, Deekshitha brings a people-focused perspective to workforce and talent solutions. As a woman entrepreneur, she is working to build an inclusive, opportunity-led consultancy that values reliable partnerships, clear communication and professional growth.</p>
+        <div class="founder-editorial-copy"><span class="founder-kicker">FOUNDER &amp; WOMEN ENTREPRENEUR</span>
+          <h2><em>Deekshitha Kothapalli</em>
+          </h2><p class="founder-lede">Building a consultancy that creates meaningful connections between people and businesses.</p><div class="founder-story-rule"></div><p>With experience across human resources and business operations, Deekshitha brings a people-focused perspective to workforce and talent solutions. As a woman entrepreneur, she is working to build an inclusive, opportunity-led consultancy that values reliable partnerships, clear communication and professional growth.</p>
           <div class="founder-credentials"><div><span>01</span><small>QUALIFICATION</small><b>MBA — HR &amp; Marketing</b></div><div><span>02</span><small>PROFESSIONAL EXPERIENCE</small><b>Worked as an HR professional in the US</b></div><div><span>03</span><small>LEADERSHIP EXPERIENCE</small><b>HR at Rentzoo; later Chief Managing Officer</b></div></div>
         </div>
       </div><div class="founder-signature-line"><span>VISION • TRUST • MEANINGFUL WORK</span><span>DAKSHYANI TECHNOLOGIES</span></div>
@@ -189,7 +198,10 @@
       <form class="contact-form reveal" id="contactForm"><div class="form-row"><label>Your name<input name="name" required placeholder="Full name"></label><label>Work email<input name="email" type="email" required placeholder="name@company.com"></label></div><div class="form-row"><label>Company / organisation<input name="company" placeholder="Organisation name"></label><label>Enquiry type<select name="type"><option>Manpower requirement</option><option>Factory staffing</option><option>Freelance project</option><option>Partnership</option><option>General enquiry</option></select></label></div><label>How can we help?<textarea name="message" rows="5" required placeholder="Share your requirement, roles, number of people, location or project details..."></textarea></label><button class="btn btn-primary btn-large">Send enquiry ↗</button><small class="form-note">Demo form: connect an email service or backend before accepting live enquiries.</small></form>
     </section>
 
-    <footer class="footer"><a class="brand" href="#" data-home><span class="brand-mark">DT</span><span>Dakshyani <span class="brand-accent">Technologies</span></span></a><p>Connecting skilled freelancers, companies and workforce teams. Building meaningful opportunities.</p><div class="footer-links"><a href="#about">About Us</a><a href="#services">Services</a><a href="#why-us">Why Us</a><a href="#founder">Founder</a><a href="#contact">Contact</a></div><span>© 2026 Dakshyani Technologies. All rights reserved.</span></footer>
+    <footer class="footer"><a class="brand" href="#" data-home><span class="brand-mark">DT</span><span>Dakshyani <span class="brand-accent">Technologies</span></span></a><p>Connecting skilled freelancers, companies and workforce teams. Building meaningful opportunities.</p><div class="footer-links"><a href="#about">About Us</a><a href="#services">Services</a>
+      <a href="#why-us">Why Us</a>
+      <a href="#founder">Founder</a>
+      <a href="#contact">Contact</a></div><span>© 2026 Dakshyani Technologies. All rights reserved.</span></footer>
   </main>
 
   
@@ -2653,6 +2665,7 @@
   <script src="script.js"></script>
   <!-- Tawk.to Live Chat -->
   <script src="./tawk.js"></script>
+  <script src="newyear-winter.js"></script>
 
 </body>
 </html>

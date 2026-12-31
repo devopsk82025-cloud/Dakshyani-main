@@ -1,3 +1,27 @@
+/* Sliding light under the menu */
+(function () {
+  const shell = document.querySelector('.site-header .nav-glass-shell');
+  if (!shell) return;
+  const nav = shell.querySelector('.main-nav');
+  const shade = document.createElement('span');
+  shade.className = 'nav-shade';
+  shade.setAttribute('aria-hidden', 'true');
+  shell.appendChild(shade);
+  function show(e) {
+    const link = e.target.closest('a');
+    if (!link) return;
+    const a = link.getBoundingClientRect(), s = shell.getBoundingClientRect();
+    shade.style.width = a.width + 'px';
+    shade.style.transform = 'translateX(' + (a.left - s.left - shell.clientLeft) + 'px)';
+    shade.classList.add('on');
+  }
+  const hide = () => shade.classList.remove('on');
+  nav.addEventListener('mouseover', show);
+  nav.addEventListener('focusin', show);
+  nav.addEventListener('mouseleave', hide);
+  nav.addEventListener('focusout', hide);
+})();
+
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 
@@ -4389,44 +4413,127 @@ if(starField && !matchMedia('(prefers-reduced-motion: reduce)').matches){
   }
 }
 
-// Why Choose Us: continuous automatic card slider with pause on hover/focus
-const whyTrack=document.getElementById("whyTrack");
-const whyProgress=document.getElementById("whyProgress");
-const updateWhyProgress=()=>{
-  if(!whyTrack||!whyProgress)return;
-  const max=whyTrack.scrollWidth-whyTrack.clientWidth;
-  whyProgress.style.width=(max>0?Math.max(12,(whyTrack.scrollLeft/max)*88+12):100)+"%";
+// Why Choose Us: responsive card slider
+const whyTrack = document.getElementById("whyTrack");
+const whyProgress = document.getElementById("whyProgress");
+
+const getWhyCards = () => {
+  return whyTrack
+    ? Array.from(whyTrack.querySelectorAll(".why-card"))
+    : [];
 };
-const moveWhySlider=(direction=1)=>{
-  if(!whyTrack)return;
-  const card=whyTrack.querySelector('.why-card');
-  const step=card?card.getBoundingClientRect().width+18:310;
-  const max=whyTrack.scrollWidth-whyTrack.clientWidth;
-  if(max<=4)return;
-  let next=whyTrack.scrollLeft+step*direction;
-  if(direction>0 && next>=max-8)next=0;
-  else if(direction<0 && next<=8)next=max;
-  whyTrack.scrollTo({left:next,behavior:'smooth'});
+
+const getWhyCardPositions = () => {
+  if (!whyTrack) return [];
+
+  const trackRect = whyTrack.getBoundingClientRect();
+
+  return getWhyCards().map(card =>
+    card.getBoundingClientRect().left -
+    trackRect.left +
+    whyTrack.scrollLeft
+  );
 };
-document.getElementById("whyPrev")?.addEventListener("click",()=>moveWhySlider(-1));
-document.getElementById("whyNext")?.addEventListener("click",()=>moveWhySlider(1));
-whyTrack?.addEventListener("scroll",updateWhyProgress,{passive:true});
-window.addEventListener("resize",updateWhyProgress);
+
+const updateWhyProgress = () => {
+  if (!whyTrack || !whyProgress) return;
+
+  const max = whyTrack.scrollWidth - whyTrack.clientWidth;
+
+  const progress = max > 0
+    ? 12 + (whyTrack.scrollLeft / max) * 88
+    : 100;
+
+  whyProgress.style.width = progress + "%";
+};
+
+const moveWhySlider = (direction = 1) => {
+  if (!whyTrack) return;
+
+  const positions = getWhyCardPositions();
+
+  if (positions.length < 2) return;
+
+  const current = whyTrack.scrollLeft;
+  const tolerance = 8;
+
+  let target;
+
+  if (direction > 0) {
+    target = positions.find(position =>
+      position > current + tolerance
+    );
+
+    if (target === undefined) target = positions[0];
+  } else {
+    const previous = positions.filter(position =>
+      position < current - tolerance
+    );
+
+    target = previous.length
+      ? previous[previous.length - 1]
+      : positions[positions.length - 1];
+  }
+
+  whyTrack.scrollTo({
+    left: target,
+    behavior: "smooth"
+  });
+};
+
+document.getElementById("whyPrev")
+  ?.addEventListener("click", () => moveWhySlider(-1));
+
+document.getElementById("whyNext")
+  ?.addEventListener("click", () => moveWhySlider(1));
+
+whyTrack?.addEventListener(
+  "scroll",
+  updateWhyProgress,
+  { passive: true }
+);
+
+window.addEventListener("resize", updateWhyProgress);
+
 updateWhyProgress();
-let whyAutoTimer=null;
-const startWhyAuto=()=>{
-  if(!whyTrack||whyAutoTimer||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  whyAutoTimer=setInterval(()=>{
-    if(!document.hidden && !whyTrack.matches(':hover') && !whyTrack.contains(document.activeElement))moveWhySlider(1);
-  },3200);
+
+let whyAutoTimer = null;
+
+const startWhyAuto = () => {
+  if (
+    !whyTrack ||
+    whyAutoTimer ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) return;
+
+  whyAutoTimer = setInterval(() => {
+    if (
+      !document.hidden &&
+      !whyTrack.matches(":hover") &&
+      !whyTrack.contains(document.activeElement)
+    ) {
+      moveWhySlider(1);
+    }
+  }, 3200);
 };
-const stopWhyAuto=()=>{if(whyAutoTimer){clearInterval(whyAutoTimer);whyAutoTimer=null;}};
+
+const stopWhyAuto = () => {
+  if (whyAutoTimer) {
+    clearInterval(whyAutoTimer);
+    whyAutoTimer = null;
+  }
+};
+
 startWhyAuto();
-whyTrack?.addEventListener('mouseenter',stopWhyAuto);
-whyTrack?.addEventListener('mouseleave',startWhyAuto);
-whyTrack?.addEventListener('focusin',stopWhyAuto);
-whyTrack?.addEventListener('focusout',startWhyAuto);
-document.addEventListener('visibilitychange',()=>document.hidden?stopWhyAuto():startWhyAuto());
+
+whyTrack?.addEventListener("mouseenter", stopWhyAuto);
+whyTrack?.addEventListener("mouseleave", startWhyAuto);
+whyTrack?.addEventListener("focusin", stopWhyAuto);
+whyTrack?.addEventListener("focusout", startWhyAuto);
+
+document.addEventListener("visibilitychange", () => {
+  document.hidden ? stopWhyAuto() : startWhyAuto();
+});
 const peopleSlider=document.getElementById("peopleSlider");const peopleCount=document.getElementById("peopleCount");
 peopleSlider?.addEventListener("input",()=>{if(peopleCount)peopleCount.textContent=Number(peopleSlider.value).toLocaleString("en-IN")});
 
