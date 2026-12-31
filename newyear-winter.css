@@ -426,3 +426,192 @@
         animation: none !important;
     }
 }
+
+
+/* =========================================
+   SHARED SANTA HAT DESIGN
+   Used on navigation and DT logo
+========================================= */
+
+/* Common hat artwork */
+.main-nav > a,
+.site-header .brand-mark {
+    position: relative;
+    overflow: visible !important;
+}
+
+/* Santa hat body */
+.main-nav > a::before,
+.site-header .brand-mark::before {
+    content: "";
+    position: absolute;
+
+    width: 25px;
+    height: 20px;
+
+    top: -17px;
+    left: 50%;
+
+    transform: translateX(-50%) rotate(-12deg);
+
+    background:
+        radial-gradient(
+            circle at 93% 10%,
+            #fff 0 3px,
+            #eee 4px,
+            transparent 5px
+        ),
+        linear-gradient(
+            145deg,
+            #ff5260 0%,
+            #ed1c35 45%,
+            #b90020 100%
+        );
+
+    border-radius: 85% 15% 8% 8%;
+
+    clip-path: polygon(
+        0 100%,
+        13% 62%,
+        38% 25%,
+        72% 0,
+        68% 58%,
+        100% 100%
+    );
+
+    z-index: 15;
+    pointer-events: none;
+}
+
+/* White fluffy brim */
+.main-nav > a::after,
+.site-header .brand-mark::after {
+    content: "";
+    position: absolute;
+
+    width: 22px;
+    height: 6px;
+
+    top: -3px;
+    left: 50%;
+
+    transform: translateX(-50%) rotate(-12deg);
+
+    background: #fff;
+    border-radius: 50%;
+
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+
+    z-index: 16;
+    pointer-events: none;
+}
+
+/* Logo hat: larger, same artwork */
+.site-header .brand-mark::before {
+    width: 34px;
+    height: 27px;
+    top: -23px;
+}
+
+.site-header .brand-mark::after {
+    width: 30px;
+    height: 8px;
+    top: -2px;
+}
+/* Christmas garland: connected wire + lights */
+.site-header .nav-glass-shell::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 95px;
+    z-index: 25;
+    pointer-events: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 110' preserveAspectRatio='none'%3E%3Cpath d='M0 0 Q60 110 120 0 Q180 110 240 0 Q300 110 360 0 Q420 110 480 0 Q540 110 600 0 Q660 110 720 0 Q780 110 840 0 Q900 110 960 0 Q1020 110 1080 0 Q1140 110 1200 0' fill='none' stroke='%232d5738' stroke-width='4'/%3E%3Cg stroke='%232d5738' stroke-width='2' fill='none'%3E%3Cpath d='M30 47 L30 52 M90 47 L90 52 M150 47 L150 52 M210 47 L210 52 M270 47 L270 52 M330 47 L330 52 M390 47 L390 52 M450 47 L450 52 M510 47 L510 52 M570 47 L570 52 M630 47 L630 52 M690 47 L690 52 M750 47 L750 52 M810 47 L810 52 M870 47 L870 52 M930 47 L930 52 M990 47 L990 52 M1050 47 L1050 52 M1110 47 L1110 52 M1170 47 L1170 52'/%3E%3C/g%3E%3Cg stroke='%232d5738' stroke-width='2'%3E%3Ccircle cx='30' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='90' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='150' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='210' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='270' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='330' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='390' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='450' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='510' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='570' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='630' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='690' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='750' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='810' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='870' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='930' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='990' cy='47' r='6' fill='%23ffd84d'/%3E%3Ccircle cx='1050' cy='47' r='6' fill='%2349d9ff'/%3E%3Ccircle cx='1110' cy='47' r='6' fill='%23ff394d'/%3E%3Ccircle cx='1170' cy='47' r='6' fill='%23ffd84d'/%3E%3C/g%3E%3C/svg%3E");
+
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+/* Disable the old separate bulb layer */
+.site-header .nav-glass-shell::after {
+    content: none;
+}
+
+
+/* ==========================================
+   MULTIPLE LONG U-SHAPED CHRISTMAS GARLAND
+   DT LOGO TO LOGIN
+========================================== */
+
+.site-header .nav-glass-shell {
+    position: relative;
+    overflow: visible !important;
+}
+
+/* Multiple connected U curves */
+.site-header .nav-glass-shell::before {
+    content: "";
+    position: absolute;
+    left: 4%;
+    width: 92%;
+    top: 0;
+    height: 100px;
+    z-index: 20;
+    pointer-events: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 110' preserveAspectRatio='none'%3E%3Cpath d='M0 0 Q50 100 100 0 Q150 100 200 0 Q250 100 300 0 Q350 100 400 0 Q450 100 500 0 Q550 100 600 0 Q650 100 700 0 Q750 100 800 0 Q850 100 900 0 Q950 100 1000 0' fill='none' stroke='%23175a2e' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E");
+
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.25));
+}
+
+/* Closely spaced coloured bulbs */
+/* Bulbs aligned precisely with the garland wire */
+.site-header .nav-glass-shell::after {
+    content: "";
+    position: absolute;
+    left: 4%;
+    width: 92%;
+    top: 0;
+    height: 100px;
+    z-index: 21;
+    pointer-events: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 110' preserveAspectRatio='none'%3E%3Cg stroke='%23e9d8a0' stroke-width='1'%3E%3Ccircle cx='15' cy='51' r='5' fill='%23ff3939'/%3E%3Ccircle cx='35' cy='84' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='55' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='75' cy='51' r='5' fill='%234da9ff'/%3E%3Ccircle cx='95' cy='0' r='5' fill='%23ff3939'/%3E%3Ccircle cx='115' cy='51' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='135' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='155' cy='84' r='5' fill='%234da9ff'/%3E%3Ccircle cx='175' cy='51' r='5' fill='%23ff3939'/%3E%3Ccircle cx='195' cy='0' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='215' cy='51' r='5' fill='%2348ed83'/%3E%3Ccircle cx='235' cy='84' r='5' fill='%234da9ff'/%3E%3Ccircle cx='255' cy='84' r='5' fill='%23ff3939'/%3E%3Ccircle cx='275' cy='51' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='295' cy='0' r='5' fill='%2348ed83'/%3E%3Ccircle cx='315' cy='51' r='5' fill='%234da9ff'/%3E%3Ccircle cx='335' cy='84' r='5' fill='%23ff3939'/%3E%3Ccircle cx='355' cy='84' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='375' cy='51' r='5' fill='%2348ed83'/%3E%3Ccircle cx='395' cy='0' r='5' fill='%234da9ff'/%3E%3Ccircle cx='415' cy='51' r='5' fill='%23ff3939'/%3E%3Ccircle cx='435' cy='84' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='455' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='475' cy='51' r='5' fill='%234da9ff'/%3E%3Ccircle cx='495' cy='0' r='5' fill='%23ff3939'/%3E%3Ccircle cx='515' cy='51' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='535' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='555' cy='84' r='5' fill='%234da9ff'/%3E%3Ccircle cx='575' cy='51' r='5' fill='%23ff3939'/%3E%3Ccircle cx='595' cy='0' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='615' cy='51' r='5' fill='%2348ed83'/%3E%3Ccircle cx='635' cy='84' r='5' fill='%234da9ff'/%3E%3Ccircle cx='655' cy='84' r='5' fill='%23ff3939'/%3E%3Ccircle cx='675' cy='51' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='695' cy='0' r='5' fill='%2348ed83'/%3E%3Ccircle cx='715' cy='51' r='5' fill='%234da9ff'/%3E%3Ccircle cx='735' cy='84' r='5' fill='%23ff3939'/%3E%3Ccircle cx='755' cy='84' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='775' cy='51' r='5' fill='%2348ed83'/%3E%3Ccircle cx='795' cy='0' r='5' fill='%234da9ff'/%3E%3Ccircle cx='815' cy='51' r='5' fill='%23ff3939'/%3E%3Ccircle cx='835' cy='84' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='855' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='875' cy='51' r='5' fill='%234da9ff'/%3E%3Ccircle cx='895' cy='0' r='5' fill='%23ff3939'/%3E%3Ccircle cx='915' cy='51' r='5' fill='%23ffe36e'/%3E%3Ccircle cx='935' cy='84' r='5' fill='%2348ed83'/%3E%3Ccircle cx='955' cy='84' r='5' fill='%234da9ff'/%3E%3Ccircle cx='975' cy='51' r='5' fill='%23ff3939'/%3E%3C/g%3E%3C/svg%3E");
+
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+
+    animation: christmasLightsBlink 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes christmasLightsBlink {
+    0% {
+        opacity: .65;
+        filter: brightness(.8);
+    }
+
+    100% {
+        opacity: 1;
+        filter: brightness(1.7) drop-shadow(0 0 6px #ffe477);
+    }
+}
+
+/* Mobile */
+@media(max-width: 860px) {
+    .site-header .nav-glass-shell::before,
+    .site-header .nav-glass-shell::after {
+        height: 70px;
+    }
+}
+
+@media(prefers-reduced-motion: reduce) {
+    .site-header .nav-glass-shell::after {
+        animation: none;
+    }
+}
