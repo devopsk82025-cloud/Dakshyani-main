@@ -615,3 +615,70 @@
         animation: none;
     }
 }
+
+
+/* Christmas Santa Hat for DT Robot */
+.robot-head {
+  overflow: visible;
+}
+
+.santa-hat {
+  position: absolute;
+  top: -39px;
+  left: 30px;
+  width: 90px;
+  height: 55px;
+  z-index: 10;
+  transform: rotate(12deg);
+  pointer-events: none;
+}
+
+/* Red Santa hat */
+.santa-hat::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 0;
+  width: 76px;
+  height: 46px;
+  background: linear-gradient(
+    120deg,
+    #ff3333,
+    #c90018 65%,
+    #8e0012
+  );
+  clip-path: polygon(0 100%, 100% 100%, 72% 0);
+  border-radius: 12px;
+  filter: drop-shadow(2px 3px 4px #0008);
+}
+
+/* Fluffy white hat border */
+.santa-hat::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  width: 90px;
+  height: 15px;
+  background: linear-gradient(
+    180deg,
+    #ffffff,
+    #e8e8ef
+  );
+  border-radius: 50%;
+  box-shadow: 0 3px 5px #0005;
+}
+
+/* White pom-pom */
+.santa-hat-pom {
+  position: absolute;
+  top: -7px;
+  right: 7px;
+  width: 19px;
+  height: 19px;
+  background: radial-gradient(circle at 35% 30%, #fff, #e5e5ec);
+  border-radius: 50%;
+  box-shadow: 0 2px 7px #ffffff80;
+  z-index: 2;
+}
+
